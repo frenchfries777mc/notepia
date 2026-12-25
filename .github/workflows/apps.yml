@@ -53,7 +53,7 @@ jobs:
             KEY_PASS="$(openssl rand -hex 16)"; keytool -genkeypair -keystore "$RUNNER_TEMP/key.jks" -storepass "$KEY_PASS" -keypass "$KEY_PASS" -alias notepia -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Notepia; echo "::warning::임시 열쇠로 서명했어요"; fi
           APK="$(find src-tauri/gen/android -name '*release*.apk' | head -1)"; mkdir out
           "$B/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/a.apk"
-          export KEY_PASS; "$B/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:KEY_PASS --out out/Notepia.apk "$RUNNER_TEMP/a.apk"
+          export KEY_PASS; "$B/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias notepia --ks-pass env:KEY_PASS --out out/Notepia.apk "$RUNNER_TEMP/a.apk"
           "$B/apksigner" verify out/Notepia.apk
           "$B/aapt" dump xmltree out/Notepia.apk AndroidManifest.xml | grep -q '"notepia"' || { echo '로그인 뒤 돌아올 주소(notepia://)가 앱에 없어요'; exit 1; }
       - uses: actions/upload-artifact@v4
