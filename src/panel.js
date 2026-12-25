@@ -15,7 +15,7 @@ export class AiPanel {
   constructor({ editor, host, signedIn, login, title }) {
     Object.assign(this, { editor, host, signedIn, login, title });
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite' });
-    this.quote = h('div', { class: 'ai-quote' });
+    this.quote = h('mark', {}); const quote = h('div', { class: 'ai-quote' }, this.quote);
     this.input = h('textarea', { rows: '2', maxlength: '1000', placeholder: '궁금한 점이나 고칠 방법을 적어 주세요', 'aria-label': 'AI에게 물어보기' });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.go('ask'); } });
     this.fix = h('button', { type: 'button', onclick: () => this.go('edit') }, '이렇게 고치기');
@@ -24,7 +24,7 @@ export class AiPanel {
     this.quick = h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => this.go('summary') }, '요약'), h('button', { type: 'button', onclick: () => this.go('analyze') }, '분석'));
     this.el = h('section', { class: 'ai', hidden: true, 'aria-label': '탈로릭 AI' },
       h('div', { class: 'dlg-head' }, h('h2', {}, '탈로릭 AI'), this.left, h('button', { type: 'button', class: 'ghost', 'aria-label': '닫기', onclick: () => this.close() }, icon('close'))),
-      this.quote, this.log, this.quick, this.input, h('div', { class: 'row end' }, this.stop, this.fix, h('button', { type: 'button', class: 'primary', onclick: () => this.go('ask') }, '묻기')));
+      quote, this.log, this.quick, this.input, h('div', { class: 'row end' }, this.stop, this.fix, h('button', { type: 'button', class: 'primary', onclick: () => this.go('ask') }, '묻기')));
     host.append(this.el);
   }
   show() {

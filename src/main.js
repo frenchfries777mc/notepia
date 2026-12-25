@@ -23,8 +23,8 @@ const themeBtn = h('button', { type: 'button', class: 'ghost', 'aria-label': '�
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t; try { localStorage.setItem('notepia.theme', t); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ }
 } }, icon('theme'));
-const newBtn = h('button', { type: 'button', class: 'primary new', onclick: create }, icon('plus'), '새 메모');
-const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn), h('div', { class: 'side-tools' }, newBtn, search), listEl, account);
+const newBtn = h('button', { type: 'button', class: 'primary new', onclick: create }, '새 메모');
+const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
 const main = h('main', {});
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
