@@ -1,0 +1,98 @@
+// 시험용 가짜 Supabase: 함수는 로컬 Postgres(test/db.sh keep)의 진짜 마이그레이션을 부르고, 로그인·저장소·실시간·AI 는 흉내만 낸다.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+
+export const SB = 'https://kebsbuvuutilitwlvxzv.supabase.co', AI = 'https://ff-ai.frenchfries777mc.workers.dev';
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const uidOf = (auth) => { try { return JSON.parse(Buffer.from(String(auth).split('.')[1], 'base64url')).sub || null; } catch (e) { return null; } };
+
+export async function start() {
+  const pool = new pg.Pool({ host: '/tmp', port: 54399, user: 'postgres', database: 'e2e', max: 8 });
+  const as = async (uid, topic, fn) => {
+    const c = await pool.connect();
+    try {
+      await c.query('begin'); await c.query(`set local role ${uid ? 'authenticated' : 'anon'}`);
+      await c.query("select set_config('request.jwt.claim.sub', $1, true), set_config('realtime.topic', $2, true)", [uid || '', topic || '']);
+      const r = await fn(c); await c.query('commit'); return r;
+    } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+  };
+  const socks = new Set(), files = new Map(), aiCalls = [];
+  const cast = (topic, event, payload, except) => { for (const s of socks) if (s !== except && s.topics.has(topic)) s.ws.send(JSON.stringify([null, null, 'realtime:' + topic, 'broadcast', { type: 'broadcast', event, payload }])); };
+  const lis = await pool.connect(); await lis.query('listen rt');
+  lis.on('notification', (n) => { const m = JSON.parse(n.payload); cast(m.topic, m.event, m.payload); });
+
+  const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+  const web = http.createServer(async (q, s) => {
+    const p = q.url.split('?')[0].replace(/^\/notepia\/?/, '') || 'index.html';
+    try { const b = await readFile(new URL('../' + p, import.meta.url)); s.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }); s.end(b); } catch (e) { s.writeHead(404); s.end(); }
+  }).listen(0);
+  await new Promise((r) => web.once('listening', r));
+  const url = `http://localhost:${web.address().port}/notepia/`;
+
+  async function addUser(name, display) {
+    const { rows: [u] } = await pool.query("insert into auth.users (email) values ($1) returning id", [name + '@frenchfries777.com']);
+    await pool.query('insert into public.profiles values ($1, $2, $3)', [u.id, name, display]);
+    return { id: u.id, name, display };
+  }
+  // 사용자(없으면 로그인 안 함)로 연 화면
+  async function open(browser, user, opts = {}) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR', permissions: ['clipboard-read', 'clipboard-write'], ...opts });
+    const net = { down: false };
+    if (user) await ctx.addInitScript(([key, val]) => { if (!localStorage.getItem('t.out')) localStorage.setItem(key, val); }, ['sb-kebsbuvuutilitwlvxzv-auth-token', JSON.stringify({ access_token: [b64u({ alg: 'HS256' }), b64u({ sub: user.id, exp: 4e9, role: 'authenticated' }), 'x'].join('.'), refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 4e9, user: { id: user.id, email: user.name + '@frenchfries777.com', user_metadata: {}, app_metadata: {}, aud: 'authenticated' } })]);
+    await ctx.route(SB + '/**', async (route) => {
+      const q = route.request(), u = new URL(q.url()), uid = uidOf(q.headers().authorization), json = (body, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+      if (net.down) return route.abort();
+      if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+      const m = /^\/rest\/v1\/rpc\/(notepia_[a-z_]+)$/.exec(u.pathname);
+      try {
+        if (m) { const a = q.postDataJSON() || {}, k = Object.keys(a); return json(await as(uid, '', async (c) => (await c.query(`select public.${m[1]}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as v`, Object.values(a))).rows[0].v)); }
+        if (u.pathname === '/rest/v1/profiles') return json((await pool.query('select username, display_name from profiles where id = $1', [u.searchParams.get('id').slice(3)])).rows[0] || null);
+        if (u.pathname.startsWith('/auth/v1/')) return json({});
+        const f = /^\/storage\/v1\/object\/(sign\/|authenticated\/)?notepia\/(.+)$/.exec(u.pathname);
+        if (f && q.method() === 'POST' && !f[1]) {
+          await as(uid, '', (c) => c.query("insert into storage.objects (bucket_id, name, owner_id) values ('notepia', $1, $2)", [f[2], uid]));
+          const raw = q.postDataBuffer(), at = raw.indexOf('\r\n\r\n', raw.indexOf('filename=')) + 4, end = raw.lastIndexOf('\r\n--');
+          files.set(f[2], raw.subarray(at, end)); return json({ Id: '1', Key: 'notepia/' + f[2] });
+        }
+        if (f) {
+          const ok = u.searchParams.get('token') === 't' || (await as(uid, '', (c) => c.query("select 1 from storage.objects where bucket_id = 'notepia' and name = $1", [f[2]]))).rowCount;
+          if (!ok) return json({ message: 'Object not found' }, 400);
+          if (q.method() === 'POST') return json({ signedURL: `/object/sign/notepia/${f[2]}?token=t` });
+          return route.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: files.get(f[2]) });
+        }
+        if (u.pathname.startsWith('/storage/v1/object/')) return json([]);
+        return json({}, 404);
+      } catch (e) { return json({ message: e.message, code: e.code || 'P0001' }, 400); }
+    });
+    await ctx.routeWebSocket(/supabase\.co\/realtime/, (ws) => {
+      const me = { ws, topics: new Set() }; socks.add(me); ws.onClose(() => socks.delete(me));
+      ws.onMessage(async (d) => {
+        if (typeof d !== 'string') {   // 커서: supabase-js 의 이진 꼴
+          const [, jl, rl, tl, el, ml] = d; let o = 7 + jl + rl; const topic = d.subarray(o, o += tl).toString().replace('realtime:', ''), ev = d.subarray(o, o += el).toString();
+          try { await as(user && user.id, topic, (c) => c.query("insert into realtime.messages (topic, extension, event) values ($1, 'broadcast', $2)", [topic, ev])); cast(topic, ev, JSON.parse(d.subarray(o + ml)), me); } catch (e) { /* 권한 없음 */ }
+          return;
+        }
+        const [jr, ref, t, ev] = JSON.parse(d), topic = t.replace('realtime:', ''), ack = (status) => ws.send(JSON.stringify([jr, ref, t, 'phx_reply', { status, response: status === 'ok' ? { postgres_changes: [] } : { reason: 'Unauthorized' } }]));
+        if (ev === 'phx_join') {
+          const ok = (await as(user && user.id, topic, (c) => c.query("select notepia_role(notepia_uuid(substr($1, 9))) r", [topic]))).rows[0].r;
+          if (ok) me.topics.add(topic); ack(ok ? 'ok' : 'error');
+        } else { if (ev === 'phx_leave') me.topics.delete(topic); ack('ok'); }
+      });
+    });
+    await ctx.route(AI + '/**', (route) => {
+      const q = route.request();
+      if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+      if (q.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: { on: true, me: { left: 0.8 } } });
+      const b = q.postDataJSON(); aiCalls.push(b);
+      const text = opts.ai ? opts.ai(b) : '**답**이에요';
+      if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });
+      return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: text.match(/[\s\S]{1,12}/g).map((t) => 'data: ' + JSON.stringify({ t }) + '\n\n').join('') + 'data: ' + JSON.stringify({ done: 1, stop: opts.stop || 'end_turn', q: { left: 0.75 } }) + '\n\n' });
+    });
+    const page = await ctx.newPage(); page.setDefaultTimeout(8000); page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
+    return { page, ctx, net };
+  }
+  return { url, pool, addUser, open, aiCalls, as, stop: async () => { lis.release(true); web.close(); await pool.end(); } };
+}

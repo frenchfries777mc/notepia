@@ -1,0 +1,76 @@
+// 브라우저 시험. 먼저 sh test/db.sh keep, node build.mjs. 두 사람이 같은 메모를 쓰는 상황을 진짜 화면으로 확인한다.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { start } from './fake.mjs';
+const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('playwright');
+const f = await start(), b = await chromium.launch(), tag = Date.now().toString(36).slice(-6);
+const A = await f.addUser('a' + tag, '주인'), B = await f.addUser('b' + tag, '친구');
+const wait = async (fn, what) => { for (let i = 0; i < 80; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('기다렸지만 안 됨: ' + what); };
+const body = (p) => p.locator('.tiptap'), text = (p) => body(p).innerText();
+const step = async (name, fn) => { await fn(); console.log('ok', name); };
+// 커서 이름표를 뺀 첫 문단
+const first = (pg) => pg.locator('.tiptap > p').first().evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('.collaboration-carets__caret').forEach((x) => x.remove()); return c.textContent.replace(/[\u2060\ufeff]/g, ''); });
+let aiText = '고친 글이에요.';
+const a = await f.open(b, A, { ai: (r) => (r.task === 'photo.read' ? '사진 설명. 글자: 안녕' : typeof aiText === 'function' ? aiText(r) : aiText) }), bb = await f.open(b, B), p = a.page, q = bb.page;
+let id;
+try {
+  await step('새 메모, 제목, 저장, 다시 열기', async () => {
+    await p.goto(f.url); await p.getByRole('button', { name: '새 메모' }).first().click(); await p.locator('.title').fill('시험 메모'); await body(p).click(); await p.keyboard.type('첫 줄이에요');
+    await wait(async () => (await p.locator('.status').innerText()) === '저장됨', '저장'); await wait(async () => (await p.locator('.note').first().innerText()).includes('시험 메모'), '목록 제목');
+    id = p.url().split('/n/')[1]; await p.reload(); await wait(async () => (await text(p)).includes('첫 줄이에요'), '다시 열기');
+  });
+  await step('초대 전에는 못 봄', async () => { await q.goto(f.url + '#/n/' + id); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); });
+  await step('열람으로 초대하면 읽기만', async () => {
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('초대할 사람').fill(B.name); await p.getByRole('button', { name: '초대', exact: true }).click(); await p.locator('.members').getByText('친구').waitFor();
+    await q.getByRole('button', { name: '다시 열기' }).click(); await wait(async () => (await text(q)).includes('첫 줄'), '친구가 읽음'); assert.equal(await body(q).getAttribute('contenteditable'), 'false'); assert.equal(await q.locator('.tools').count(), 0);
+  });
+  await step('편집으로 바꾸면 바로 쓸 수 있음', async () => { await p.getByLabel('친구 권한').selectOption('edit'); await q.locator('.tiptap[contenteditable=true]').waitFor(); await p.locator('dialog [aria-label=닫기]').click(); });
+  await step('동시 편집이 합쳐지고 커서가 보임', async () => {
+    await body(p).click(); await p.keyboard.press('Control+End'); await body(q).click(); await q.keyboard.press('Control+Home');
+    await Promise.all([p.keyboard.type(' 주인이 쓴 글', { delay: 25 }), q.keyboard.type('친구가 쓴 글 ', { delay: 25 })]);
+    await wait(async () => (await body(p).textContent()).includes('친구가 쓴 글') && (await body(q).textContent()).includes('주인이 쓴 글'), '합쳐짐');
+    const clean = (pg) => body(pg).evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('.collaboration-carets__caret').forEach((x) => x.remove()); return c.textContent.replace(/[\u2060\ufeff]/g, ''); });
+    await wait(async () => (await clean(p)) === (await clean(q)), '같은 글'); await p.locator('.collaboration-carets__label', { hasText: '친구' }).waitFor({ state: 'attached' });
+  });
+  await step('끊겼다 이어져도 글이 남음', async () => {
+    bb.net.down = true; await q.keyboard.type('[끊긴 동안]'); await q.getByText('연결 끊김').waitFor(); bb.net.down = false; await q.evaluate(() => window.dispatchEvent(new Event('online')));
+    await wait(async () => (await body(p).textContent()).includes('[끊긴 동안]'), '늦게 도착');
+  });
+  await step('표, 수식, / 메뉴', async () => {
+    await body(p).click(); await p.keyboard.press('Control+End'); await p.keyboard.press('Enter'); await p.keyboard.type('/표'); await p.locator('.slash button').first().waitFor(); await p.keyboard.press('Enter');
+    await p.keyboard.type('이름'); await q.locator('.tiptap table th', { hasText: '이름' }).waitFor();
+    await body(p).locator('p').first().click(); await p.keyboard.press('End'); await p.getByRole('button', { name: '수식', exact: true }).click(); await p.locator('dialog textarea').fill('E=mc^2'); await p.getByRole('button', { name: '넣기' }).click(); await q.locator('.tiptap .katex').first().waitFor();
+  });
+  const pick = async (pg) => { await pg.locator('.tiptap > p').first().click({ clickCount: 3 }); await pg.locator('.bubble').waitFor({ state: 'visible' }); };
+  await step('다듬기는 단추를 눌러야만 바뀜', async () => {
+    await pick(p); const before = await first(p); await p.locator('.bubble').getByText('다듬기').click(); await p.getByRole('button', { name: '바꾸기', exact: true }).waitFor();
+    assert.equal(await first(p), before); await p.getByRole('button', { name: '바꾸기', exact: true }).click(); await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜');
+    assert.equal(f.aiCalls.at(-1).task, 'free.ask');
+  });
+  await step('답을 기다리는 동안 글이 바뀌면 덮어쓰지 않음', async () => {
+    await pick(p); await p.locator('.bubble').getByText('다듬기').click(); await p.getByRole('button', { name: '바꾸기', exact: true }).waitFor();
+    await q.locator('.tiptap > p').first().click(); await q.keyboard.press('End'); await q.keyboard.press('ArrowLeft'); await q.keyboard.type('XX'); await wait(async () => (await first(p)).includes('XX'), 'XX');
+    await p.getByRole('button', { name: '바꾸기', exact: true }).click(); await p.getByText('그 사이 고른 글이 바뀌었어요').waitFor(); assert.ok((await first(p)).includes('XX'));
+  });
+  await step('AI 답 속 위험한 글은 실행되지 않음', async () => {
+    aiText = '<img src=x onerror="window.__bad=1"><script>window.__bad=1</script>[눌러](javascript:window.__bad=1) 끝'; await p.locator('.ai textarea').fill('질문'); await p.locator('.ai').getByText('묻기', { exact: true }).click();
+    await wait(async () => (await p.locator('.ai article').count()) === 2 && (await p.locator('.ai article').last().getByText('아래에 넣기').count()) === 1, '답'); await p.locator('.ai article').last().getByText('아래에 넣기').click(); await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => window.__bad), undefined); assert.equal(await p.locator('main a[href^="javascript"]').count(), 0); await p.locator('.ai [aria-label=닫기]').click();
+  });
+  await step('사진 올리기, 상대에게 보이기, 글자 읽기', async () => {
+    aiText = '안녕'; const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await body(p).click(); await p.keyboard.press('Control+End'); await p.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png });
+    await q.waitForFunction(() => { const i = document.querySelector('.photo img'); return i && i.naturalWidth > 0; }); await p.locator('.photo').hover(); await p.locator('.photo').getByText('글자 읽기').click(); await p.locator('.ai').getByText('아래에 넣기').click();
+    await wait(async () => (await p.locator('.photo + p').first().textContent()) === '안녕', '사진 아래에 들어감'); assert.equal(f.aiCalls.at(-2).task, 'photo.read'); await p.locator('.ai [aria-label=닫기]').click();
+  });
+  await step('공개 메모는 로그인 없이 읽기만', async () => {
+    const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + id); await g.getByText('로그인이 필요한 메모예요').waitFor();
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('공개 메모로 만들기').check(); await p.waitForTimeout(400); await p.locator('dialog [aria-label=닫기]').click(); await g.reload(); await g.locator('.tiptap table').waitFor(); assert.equal(await body(g).getAttribute('contenteditable'), 'false');
+    assert.deepEqual(g.errors, []);
+  });
+  await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('공개 메모로 만들기').uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
+  });
+  await step('휴지통, 되살리기', async () => { await p.getByRole('button', { name: '휴지통으로' }).click(); await p.locator('.bin').click(); await p.locator('.note', { hasText: '시험 메모' }).click(); await p.getByRole('button', { name: '되살리기' }).click(); await p.locator('.tiptap[contenteditable=true]').waitFor(); });
+  assert.deepEqual([...p.errors, ...q.errors], []); console.log('E2E_OK');
+} catch (e) { await p.screenshot({ path: '/tmp/e2e-a.png' }); await q.screenshot({ path: '/tmp/e2e-b.png' }); console.error(e.message, p.errors, q.errors); process.exitCode = 1; } finally { await b.close(); await f.stop(); }
