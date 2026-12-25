@@ -346,3 +346,9 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ---------- 확인: 표 4, 함수 22, 파일 저장소 1, 정책 5 가 나오면 끝 ----------
+select (select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname like 'notepia\_%') as "표",
+       (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'notepia\_%') as "함수",
+       (select count(*) from storage.buckets where id = 'notepia') as "파일 저장소",
+       (select count(*) from pg_policies where policyname like 'notepia\_%') as "정책";
