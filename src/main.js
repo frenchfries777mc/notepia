@@ -1,11 +1,12 @@
 import 'katex/dist/katex.min.css';
 import './app.css';
 import katex from 'katex';
-import { sb, rpc, loginFF, loginGoogle, logout, profile, upload, removeFiles, FILE_MAX } from './api.js';
+import { sb, rpc, loginFF, loginGoogle, finishLogin, logout, profile, upload, removeFiles, FILE_MAX } from './api.js';
 import { NoteSync } from './sync.js';
 import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel } from './panel.js';
+import { webBase, onLoginCode, beforeClose } from './shell.js';
 
 const root = document.getElementById('app');
 const state = { user: null, name: '', notes: [], q: '', trash: false, cur: null, opening: 0 };
@@ -73,7 +74,8 @@ function loginForm(done) {
     h('button', { type: 'button', class: 'wide', onclick: () => { sessionStorage.setItem('notepia.back', location.hash); loginGoogle().then((r) => { if (r.error) err.textContent = 'Google 로그인을 열지 못했어요.'; }); } }, 'Google로 계속하기'),
     h('p', { class: 'dim' }, '탈로릭, Frenchfries777 사이트와 같은 계정이에요. ', h('a', { href: 'https://frenchfries777.com/log-in/?m=up', target: '_blank', rel: 'noopener' }, '계정 만들기')));
 }
-function loginBox() { const d = dialog('로그인', loginForm(() => d.close())); }
+let loginDlg = null;
+function loginBox() { const d = loginDlg = dialog('로그인', loginForm(() => d.close())); }
 
 // ---------- 빈 화면 ----------
 function blank(...kids) { main.replaceChildren(h('header', { class: 'top' }, menuBtn()), h('div', { class: 'blank' }, ...kids)); }
@@ -233,7 +235,7 @@ function drawTools(ed, box, act) {
 
 // ---------- 공유 ----------
 function shareBox(c) {
-  const link = location.origin + location.pathname + '#/n/' + c.id;
+  const link = webBase + '#/n/' + c.id;
   const list = h('ul', { class: 'members' }), who = h('input', { placeholder: 'Frenchfries777 아이디 또는 구글 이메일', 'aria-label': '초대할 사람', autocapitalize: 'none' });
   let role = c.info.default_role;
   const slot = h('span', {}), err = h('p', { class: 'error', role: 'alert' });
@@ -273,6 +275,8 @@ async function onSession(session) {
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', (e) => { if (state.cur && (state.cur.sync.dirty || state.cur.saveName)) { state.cur.sync.flush(); if (state.cur.saveName) state.cur.saveName(); e.preventDefault(); } });
+beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
+onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast('Google 로그인을 마치지 못했어요. 다시 해 주세요.'); else if (loginDlg) loginDlg.close(); }).catch(console.error);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) refresh(); });
 drawAccount(); drawList();
 sb.auth.getSession().then(({ data }) => {

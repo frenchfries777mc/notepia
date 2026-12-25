@@ -1,12 +1,13 @@
 // 서버 연결: Supabase 로그인(taloric·frenchfries777.com 과 같은 계정), notepia_* 함수, 파일 저장소.
 import { createClient } from '@supabase/supabase-js';
 import FF from './ffaccount.cjs';
+import { inApp, LOGIN_URL, openOutside, webBase } from './shell.js';
 
 export const SB_URL = 'https://kebsbuvuutilitwlvxzv.supabase.co';
 const SB_KEY = 'sb_publishable_4Egu0zm3p6cxWGvP_-GlIw_mlCpO1Nf';   // 공개용 키(비밀 아님). 권한은 DB 가 정한다
 export const FILE_MAX = 10 * 1024 * 1024;
 
-export const sb = createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
+export const sb = createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: !inApp, persistSession: true, autoRefreshToken: true } });
 
 const MESSAGES = {
   notepia_login: '로그인이 필요해요.',
@@ -37,7 +38,12 @@ export async function rpc(name, args) {
 }
 
 // ---- 로그인 ----
-export const loginGoogle = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+export async function loginGoogle() {
+  const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: inApp ? LOGIN_URL : webBase, skipBrowserRedirect: inApp } });
+  if (inApp && !r.error) try { await openOutside(r.data.url); } catch (error) { return { error }; }
+  return r;
+}
+export const finishLogin = (code) => sb.auth.exchangeCodeForSession(code);
 export const logout = () => sb.auth.signOut({ scope: 'local' });
 export async function token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; }
 

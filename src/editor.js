@@ -1,4 +1,5 @@
 // 편집기: Tiptap. 표, 수식(KaTeX), 할 일, 사진·파일, "/" 메뉴, 공동 편집 커서.
+import { inApp, openOutside } from './shell.js';
 import { Editor, Extension, Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
@@ -52,6 +53,7 @@ const Attachment = Node.create({
   renderMarkdown: (n) => '[파일: ' + (n.attrs.name || '이름 없음') + ']',
   addNodeView: () => ({ node }) => {
     const open = async () => {
+      if (inApp) { try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); await openOutside(u.href); } catch (e) { dom.classList.add('broken'); } return; }
       const w = window.open('', '_blank');   // 누른 순간에 열어야 팝업으로 막히지 않는다
       try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); w.opener = null; w.location = u.href; } catch (e) { if (w) w.close(); dom.classList.add('broken'); }
     };
