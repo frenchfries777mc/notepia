@@ -4,8 +4,8 @@ import katex from 'katex';
 import { sb, rpc, loginFF, loginGoogle, finishLogin, logout, profile, upload, removeFiles, FILE_MAX } from './api.js';
 import { NoteSync } from './sync.js';
 import { makeEditor, BLOCKS, anchor } from './editor.js';
-import { h, icon, toast, dialog, confirmBox } from './dom.js';
-import { AiPanel } from './panel.js';
+import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
+import { AiPanel, dropChat } from './panel.js';
 import { webBase, onLoginCode, beforeClose } from './shell.js';
 
 const root = document.getElementById('app');
@@ -192,21 +192,19 @@ function show(c) {
 
   main.replaceChildren(
     h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
-      h('button', { type: 'button', class: 'ghost', onclick: () => c.panel.open({}) }, icon('ai'), h('span', { class: 'wide-only' }, 'AI')),
+      h('button', { type: 'button', class: 'ghost', onclick: () => c.panel.toggle() }, icon('ai'), h('span', { class: 'wide-only' }, 'AI')),
       info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
       info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', 'aria-label': '휴지통으로', onclick: () => rpc('trash', { p_note: c.id, p_on: true }).then(() => { toast('휴지통으로 옮겼어요.'); location.hash = ''; refresh(); }, say) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
     ...(info.trashed ? [h('div', { class: 'notice' }, h('button', { type: 'button', onclick: () => rpc('trash', { p_note: c.id, p_on: false }).then(() => { c.stale = true; route(); refresh(); }, say) }, '되살리기'),
-      h('button', { type: 'button', onclick: async () => { if (!(await confirmBox('완전히 지우기', '되돌릴 수 없어요.', '완전히 지우기'))) return; try { await removeFiles(c.id); await rpc('delete', { p_note: c.id }); location.hash = ''; refresh(); } catch (e) { say(e); } } }, '완전히 지우기'))] : []),
+      h('button', { type: 'button', onclick: async () => { if (!(await confirmBox('완전히 지우기', '되돌릴 수 없어요.', '완전히 지우기'))) return; try { await removeFiles(c.id); await rpc('delete', { p_note: c.id }); dropChat(state.user.id, c.id); location.hash = ''; refresh(); } catch (e) { say(e); } } }, '완전히 지우기'))] : []),
     ...(canEdit ? [tools, picker] : []),
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, signedIn: () => !!state.user, login: loginBox, title: () => title.value });
-  const ask = (kind) => () => { const { from, to } = c.editor.state.selection; c.panel.open({ from, to, kind }); };
-  const keep = (e) => e.preventDefault();   // 단추를 눌러도 고른 글이 풀리지 않게
-  bubble.append(h('button', { type: 'button', class: 'strong', onmousedown: keep, onclick: ask(null) }, icon('ai'), '물어보기'), h('button', { type: 'button', onmousedown: keep, onclick: ask('summary') }, '요약'), h('button', { type: 'button', onmousedown: keep, onclick: ask('analyze') }, '분석'),
-    canEdit && h('button', { type: 'button', onmousedown: keep, onclick: ask('edit') }, '다듬기'));
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, login: loginBox, title: () => title.value });
+  c.panel.auto();
+  bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
   if (canEdit) drawTools(c.editor, tools, act);
   c.drawInfo(); drawPeople();
   if (canEdit && !info.title && !c.editor.getText().trim()) title.focus();

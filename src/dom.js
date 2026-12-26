@@ -9,7 +9,18 @@ export function h(tag, attrs, ...kids) {
   e.append(...kids.flat().filter((x) => x != null && x !== false));
   return e;
 }
+// 편집기 안의 단추. 아이폰·아이패드에서는 누르는 동안 자판이 올라오거나 끌기로 바뀌면 click 이 오지 않으므로, 손을 떼는 순간을 직접 받는다
+export function tap(fn) {
+  let at = null;
+  return {
+    onmousedown: (e) => e.preventDefault(),
+    ontouchstart: (e) => { const t = e.touches[0]; at = e.touches.length === 1 ? [t.clientX, t.clientY] : null; },
+    ontouchend: (e) => { const t = e.changedTouches[0], from = at; at = null; if (!from || !e.cancelable || Math.hypot(t.clientX - from[0], t.clientY - from[1]) > 12) return; e.preventDefault(); fn(); },
+    onclick: fn
+  };
+}
 const P = {
+  send: 'M12 2.5a1.4 1.4 0 0 1 1 .42l7.2 7.4a1.4 1.4 0 0 1-1 2.38H15v7.8a1.4 1.4 0 0 1-1.4 1.4h-3.2A1.4 1.4 0 0 1 9 20.5v-7.8H4.8a1.4 1.4 0 0 1-1-2.38L11 2.92a1.4 1.4 0 0 1 1-.42z', stop: 'M8.5 6h7A2.5 2.5 0 0 1 18 8.500v7a2.5 2.5 0 0 1-2.500 2.500h-7A2.5 2.5 0 0 1 6 15.500v-7A2.5 2.5 0 0 1 8.500 6z',
   plus: 'M12 5v14M5 12h14', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7',
   theme: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18', back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', file: 'M6 3h8l4 4v14H6zM14 3v4h4', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
   scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 10h8M8 14h5', table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M12 5v14', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', num: 'M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14h3l-3 4h3',

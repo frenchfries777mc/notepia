@@ -42,26 +42,35 @@ try {
     await body(p).locator('p').first().click(); await p.keyboard.press('End'); await p.getByRole('button', { name: '수식', exact: true }).click(); await p.locator('dialog textarea').fill('E=mc^2'); await p.getByRole('button', { name: '넣기' }).click(); await q.locator('.tiptap .katex').first().waitFor();
   });
   const pick = async (pg) => { await pg.locator('.tiptap > p').first().click({ clickCount: 3 }); await pg.locator('.bubble').waitFor({ state: 'visible' }); };
-  await step('다듬기는 단추를 눌러야만 바뀜', async () => {
-    await pick(p); const before = await first(p); await p.locator('.bubble').getByText('다듬기').click(); await p.getByRole('button', { name: '바꾸기', exact: true }).waitFor();
-    assert.equal(await first(p), before); await p.getByRole('button', { name: '바꾸기', exact: true }).click(); await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜');
-    assert.equal(f.aiCalls.at(-1).task, 'free.ask');
+  const chat = p.locator('.ai'), say = async (t) => { await chat.locator('textarea').fill(t); await p.keyboard.press('Enter'); }, last = () => chat.locator('.bot').last();
+  await step('고른 글을 대화창에 붙여 묻고, 단추를 눌러야만 바뀜', async () => {
+    aiText = '맞춤법을 고쳤어요.\n<edit>\n고친 글이에요.\n</edit>'; await pick(p); const before = await first(p); assert.equal(await p.locator('.bubble button').count(), 1); await p.locator('.bubble').getByText('물어보기').click(); await chat.locator('.ai-card').waitFor(); await p.locator('.bubble').waitFor({ state: 'hidden' });
+    await say('맞춤법 고쳐 줘'); await last().getByText('바꾸기').waitFor(); assert.equal(await first(p), before); assert.ok(!(await last().innerText()).includes('<edit>')); const c = f.aiCalls.at(-1); assert.equal(c.task, 'free.ask'); assert.ok(c.prompt.includes('<selection>'));
+    await last().getByText('바꾸기').click(); await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜'); assert.equal(await chat.locator('.ai-card').isVisible(), false);
   });
   await step('답을 기다리는 동안 글이 바뀌면 덮어쓰지 않음', async () => {
-    await pick(p); await p.locator('.bubble').getByText('다듬기').click(); await p.getByRole('button', { name: '바꾸기', exact: true }).waitFor();
+    await pick(p); await p.locator('.bubble').getByText('물어보기').click(); await say('더 짧게'); await wait(async () => (await chat.locator('.bot').count()) === 2 && (await last().getByText('바꾸기').count()) === 1, '답'); assert.ok(f.aiCalls.at(-1).prompt.includes('User: (about: '));
     await q.locator('.tiptap > p').first().click(); await q.keyboard.press('End'); await q.keyboard.press('ArrowLeft'); await q.keyboard.type('XX'); await wait(async () => (await first(p)).includes('XX'), 'XX');
-    await p.getByRole('button', { name: '바꾸기', exact: true }).click(); await p.getByText('그 사이 고른 글이 바뀌었어요').waitFor(); assert.ok((await first(p)).includes('XX'));
+    await last().getByText('바꾸기').click(); await p.getByText('그 사이 글이 바뀌었어요').waitFor(); assert.ok((await first(p)).includes('XX')); await chat.getByLabel('선택한 글 빼기').click();
   });
   await step('AI 답 속 위험한 글은 실행되지 않음', async () => {
-    aiText = '<img src=x onerror="window.__bad=1"><script>window.__bad=1</script>[눌러](javascript:window.__bad=1) 끝'; await p.locator('.ai textarea').fill('질문'); await p.locator('.ai').getByText('묻기', { exact: true }).click();
-    await wait(async () => (await p.locator('.ai article').count()) === 2 && (await p.locator('.ai article').last().getByText('아래에 넣기').count()) === 1, '답'); await p.locator('.ai article').last().getByText('아래에 넣기').click(); await p.waitForTimeout(300);
-    assert.equal(await p.evaluate(() => window.__bad), undefined); assert.equal(await p.locator('main a[href^="javascript"]').count(), 0); await p.locator('.ai [aria-label=닫기]').click();
+    aiText = '<img src=x onerror="window.__bad=1"><script>window.__bad=1</script>[눌러](javascript:window.__bad=1) 값은 $a$ 예요. 끝'; await say('질문');
+    await wait(async () => (await chat.locator('.bot').count()) === 3 && (await last().getByText('메모에 넣기').count()) === 1, '답'); assert.ok(!f.aiCalls.at(-1).prompt.includes('<selection>')); await last().getByText('메모에 넣기').click(); await p.waitForTimeout(300);
+    assert.equal(await last().locator('.katex').count(), 1); assert.equal(await last().locator('.ai-bubble br').count(), 0); assert.equal(await p.evaluate(() => window.__bad), undefined); assert.equal(await p.locator('main a[href^="javascript"]').count(), 0);
   });
-  await step('사진 올리기, 상대에게 보이기, 글자 읽기', async () => {
+  await step('대화는 메모마다 따로 남음', async () => {
+    await p.getByRole('button', { name: '새 메모' }).first().click(); await p.waitForURL((u) => !u.href.includes(id)); await chat.locator('.ai-empty').waitFor(); assert.equal(await chat.locator('article').count(), 0);
+    aiText = '둘째 답'; await say('둘째 메모 질문'); await last().getByText('복사').waitFor(); await p.goto(f.url + '#/n/' + id); await wait(async () => (await chat.locator('.bot').count()) === 3, '첫 메모 대화');
+    await p.reload(); await wait(async () => (await chat.locator('.bot').count()) === 3 && !(await chat.innerText()).includes('둘째'), '다시 열어도'); await chat.getByLabel('대화창 닫기').click(); await p.reload(); await p.locator('.tiptap').waitFor(); assert.equal(await chat.isVisible(), false);
+  });
+  await step('사진 올리기, 상대에게 보이기, 글자 읽기, 지우기', async () => {
     aiText = '안녕'; const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await body(p).click(); await p.keyboard.press('Control+End'); await p.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png });
-    await q.waitForFunction(() => { const i = document.querySelector('.photo img'); return i && i.naturalWidth > 0; }); await p.locator('.photo').hover(); await p.locator('.photo').getByText('글자 읽기').click(); await p.locator('.ai').getByText('아래에 넣기').click();
-    await wait(async () => (await p.locator('.photo + p').first().textContent()) === '안녕', '사진 아래에 들어감'); assert.equal(f.aiCalls.at(-2).task, 'photo.read'); await p.locator('.ai [aria-label=닫기]').click();
+    await q.waitForFunction(() => { const i = document.querySelector('.photo img'); return i && i.naturalWidth > 0; }); await p.locator('.photo').hover(); await p.locator('.photo').getByText('글자 읽기').click(); await last().getByText('메모에 넣기').waitFor(); await wait(async () => (await last().innerText()).includes('안녕'), '읽음'); await last().getByText('메모에 넣기').click();
+    await wait(async () => (await p.locator('.photo + p').first().textContent()) === '안녕', '사진 아래에 들어감'); assert.equal(f.aiCalls.at(-2).task, 'photo.read');
+    await p.locator('.photo').hover(); await p.locator('.photo').getByText('지우기').click(); await wait(async () => (await q.locator('.photo').count()) === 0, '상대에게도 지워짐');
+    const t = (await f.open(b, A, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })).page; await t.goto(f.url + '#/n/' + id); await t.locator('.tiptap[contenteditable=true]').waitFor(); assert.equal(await t.locator('.ai').isVisible(), false);
+    await t.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png }); await t.locator('.photo').getByText('지우기').tap(); await wait(async () => (await t.locator('.photo').count()) === 0, '손가락으로 지움'); assert.deepEqual(t.errors, []); await t.close();
   });
   await step('공개 메모는 로그인 없이 읽기만', async () => {
     const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + id); await g.getByText('로그인이 필요한 메모예요').waitFor();

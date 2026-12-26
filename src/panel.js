@@ -1,92 +1,153 @@
-// AI 창: 고른 글(없으면 메모 전체)에 묻기·요약·분석·고치기, 사진 글자 읽기. 메모를 바꾸는 일은 사용자가 단추를 눌러야만 한다.
+// AI 대화창: 화면 오른쪽에 붙는 탈로릭 대화. 대화는 메모마다 따로 이 기기에 남는다. 메모를 바꾸는 일은 사용자가 단추를 눌러야만 한다.
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import { h, icon, toast } from './dom.js';
-import { ask, scan, usage, isEdit, POLISH } from './ai.js';
+import { ask, scan, usage, splitEdit } from './ai.js';
 import { selectionOf, anchor, replaceWith, insertBelow } from './editor.js';
 
-const mathExt = (name, level, re, displayMode) => ({ name, level, start: (s) => { const i = s.indexOf('$'); return i < 0 ? undefined : i; },
+const mathExt = (name, level, re, displayMode) => ({ name, level, start: (s) => { const i = displayMode ? s.indexOf('\n$$') + 1 || -1 : s.indexOf('$'); return i < 0 ? undefined : i; },   // 블록 수식은 줄 처음에서만 시작한다. 아니면 문장 속 $ 마다 문단이 끊긴다
   tokenizer: (s) => { const m = re.exec(s); return m ? { type: name, raw: m[0], latex: m[1] } : undefined; }, renderer: (t) => katex.renderToString(t.latex.trim(), { throwOnError: false, displayMode, maxSize: 20, maxExpand: 200 }) });
 marked.use({ gfm: true, breaks: true, extensions: [mathExt('mb', 'block', /^\$\$([^$]+)\$\$(?:\n|$)/, true), mathExt('mi', 'inline', /^\$([^$\n]+)\$(?!\d)/, false)] });
 export const toHtml = (md) => DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'button', 'iframe', 'video', 'audio'], ADD_ATTR: ['target'] });
 
-export class AiPanel {
-  constructor({ editor, host, signedIn, login, title }) {
-    Object.assign(this, { editor, host, signedIn, login, title });
-    this.log = h('div', { class: 'ai-log', 'aria-live': 'polite' });
-    this.quote = h('mark', {}); const quote = h('div', { class: 'ai-quote' }, this.quote);
-    this.input = h('textarea', { rows: '2', maxlength: '1000', placeholder: '물어보기', 'aria-label': 'AI에게 물어보기' });
-    this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.go('ask'); } });
-    this.fix = h('button', { type: 'button', onclick: () => this.go('edit') }, '이렇게 고치기');
-    this.left = h('span', { class: 'dim' });
-    this.stop = h('button', { type: 'button', hidden: true, onclick: () => this.abort && this.abort.abort() }, '멈추기');
-    this.quick = h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => this.go('summary') }, '요약'), h('button', { type: 'button', onclick: () => this.go('analyze') }, '분석'));
-    this.el = h('section', { class: 'ai', hidden: true, 'aria-label': '탈로릭 AI' },
-      h('div', { class: 'dlg-head' }, h('h2', {}, '탈로릭 AI'), this.left, h('button', { type: 'button', class: 'ghost', 'aria-label': '닫기', onclick: () => this.close() }, icon('close'))),
-      quote, this.log, this.quick, this.input, h('div', { class: 'row end' }, this.stop, this.fix, h('button', { type: 'button', class: 'primary', onclick: () => this.go('ask') }, '묻기')));
-    host.append(this.el);
+// ---- 메모마다 따로 남기는 대화: [{ r: 'me' | 'ai', t: 글, q: 고른 글 }] ----
+const KEEP = 80, keyOf = (uid, note) => 'notepia.chat.' + uid + '.' + note;
+function loadChat(key) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.filter((m) => m && typeof m.t === 'string' && (m.r === 'me' || m.r === 'ai')) : []; } catch (e) { return []; }
+}
+function saveChat(key, list) {
+  for (let n = Math.min(KEEP, list.length); n > 0; n = Math.floor(n / 2)) {   // 자리가 모자라면 오래된 말부터 뺀다
+    try { localStorage.setItem(key, JSON.stringify(list.slice(-n).map(({ r, t, q }) => ({ r, t, q })))); return; } catch (e) { /* 줄여서 다시 */ }
   }
+}
+export function dropChat(uid, note) { try { localStorage.removeItem(keyOf(uid, note)); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } }
+
+// 오늘 남은 양은 메모를 옮길 때마다 묻지 않고 5분 동안 기억한다
+let left = null, leftAt = 0;
+
+// 휴대폰·태블릿 자판이 올라오면 입력창이 가려지지 않게, 실제로 보이는 높이에 맞춘다
+const vv = window.visualViewport;
+if (vv) {
+  const fit = () => { const s = document.documentElement.style; s.setProperty('--vh', vv.height + 'px'); s.setProperty('--vt', vv.offsetTop + 'px'); };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+}
+
+export class AiPanel {
+  constructor({ editor, host, uid, note, login, title }) {
+    Object.assign(this, { editor, host, uid, login, title, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
+    this.log = h('div', { class: 'ai-log', 'aria-live': 'polite' });
+    this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));
+    this.stage = h('div', { class: 'ai-stage' }, this.empty, this.log);
+    this.cardText = h('span', { class: 'ai-card-t' });
+    this.card = h('div', { class: 'ai-card', role: 'group', 'aria-label': '선택한 글', hidden: true }, h('span', { class: 'dim' }, '선택'), this.cardText,
+      h('button', { type: 'button', 'aria-label': '선택한 글 빼기', onclick: () => { this.pick(null); this.input.focus(); } }, '×'));
+    this.input = h('textarea', { rows: '1', maxlength: '3000', placeholder: '메시지를 입력하세요', 'aria-label': '메시지', oninput: () => this.fit() });
+    this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!this.abort) this.send(); } });
+    this.sendBtn = h('button', { class: 'ai-send' });
+    this.left = h('span', { class: 'dim' });
+    this.clearBtn = h('button', { type: 'button', class: 'ghost', onclick: () => this.clear() });
+    this.el = h('section', { class: 'ai', hidden: true, 'aria-label': '탈로릭' },
+      h('header', {}, h('img', { class: 'logo-l', src: 'img/logo-light-360.png', alt: 'Taloric' }), h('img', { class: 'logo-d', src: 'img/logo-dark-360.png', alt: 'Taloric' }), this.left, this.clearBtn,
+        h('button', { type: 'button', class: 'ghost', 'aria-label': '대화창 닫기', onclick: () => { this.close(); remember(false); } }, icon('close'))),
+      this.stage,
+      h('form', { class: 'ai-composer', onsubmit: (e) => { e.preventDefault(); if (this.abort) this.halt(); else this.send(); } }, this.card, h('div', { class: 'ai-pill' }, this.input, this.sendBtn)));
+    host.append(this.el);
+    this.chat.forEach((m) => this.draw(m)); this.fit(); this.sync();
+  }
+  // 넓은 화면에서는 닫아 둔 적이 없으면 처음부터 옆에 떠 있다
+  auto() { if (this.uid && window.innerWidth >= 1100 && remembered() !== '0') this.show(); }
+  toggle() { if (this.el.hidden) { if (this.show()) { remember(true); this.input.focus(); } } else { this.close(); remember(false); } }
   show() {
-    if (!this.signedIn()) { this.login(); return false; }
-    if (this.el.hidden) { this.el.hidden = false; this.host.classList.add('asking'); usage().then((v) => this.setLeft(v)); }
+    if (!this.uid) { this.login(); return false; }
+    if (!this.el.hidden) return true;
+    this.el.hidden = false; this.host.classList.add('asking'); this.fit(); this.down(); this.setLeft(left);
+    if (Date.now() - leftAt > 300000) { leftAt = Date.now(); usage().then((v) => this.setLeft(v)); }
     return true;
   }
-  setLeft(v) { if (v != null) this.left.textContent = '오늘 ' + (v <= 0 ? 0 : Math.max(1, Math.round(v * 100))) + '% 남음'; }
-  open({ from, to, kind }) {
-    if (!this.show()) return;
-    this.halt(); this.log.replaceChildren(); this.history = [];
-    this.sel = from != null && from !== to ? { ...selectionOf(this.editor, from, to), at: anchor(this.editor, from, to) } : null;
-    this.quote.textContent = this.sel ? this.sel.md.slice(0, 200) : '메모 전체';
-    this.fix.hidden = !this.sel || this.sel.media || !this.editor.isEditable;
-    if (kind) this.go(kind, kind === 'edit' ? POLISH : ''); else this.input.focus();
+  close() { this.halt(); this.el.hidden = true; this.host.classList.remove('asking'); }
+  halt() { if (this.abort) this.abort.abort(); }
+  setLeft(v) { if (v == null) return; left = v; leftAt = Date.now(); this.left.textContent = '오늘 ' + (v <= 0 ? 0 : Math.max(1, Math.round(v * 100))) + '% 남음'; }
+  down() { this.stage.scrollTop = this.stage.scrollHeight; }
+  fit() { const i = this.input; i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; this.sync(); }
+  sync() {
+    const busy = !!this.abort;
+    this.sendBtn.replaceChildren(icon(busy ? 'stop' : 'send')); this.sendBtn.setAttribute('aria-label', busy ? '멈추기' : '보내기'); this.sendBtn.disabled = !busy && !this.input.value.trim();
+    this.empty.hidden = !!this.log.childElementCount; this.clearBtn.hidden = !this.log.childElementCount; this.unsure();
   }
-  go(kind, preset) {
-    const request = preset != null ? preset : kind === 'ask' || kind === 'edit' ? this.input.value.trim() : '';
-    if ((kind === 'ask' || kind === 'edit') && !request) { this.input.focus(); return; }
-    if (isEdit(kind) && this.fix.hidden) { toast(this.sel && this.sel.media ? '사진이나 파일이 들어간 곳은 글만 골라서 고쳐 주세요.' : '고칠 글을 먼저 골라 주세요.'); return; }
-    const size = this.editor.state.doc.content.size, note = selectionOf(this.editor, 0, size).md;
-    if (!this.sel && !note) { toast('메모에 아직 글이 없어요.'); return; }
-    if (preset == null) this.input.value = '';
-    const sel = this.sel, label = kind === 'summary' ? '요약' : kind === 'analyze' ? '분석' : preset != null ? '다듬기' : request;
-    this.run(label, (on, signal) => ask({ kind, request, selection: sel && sel.md, note, title: this.title(), history: this.history }, on, signal), (text) => {
-      this.history.push({ q: label, a: text });
-      return { replace: isEdit(kind) ? sel : null, below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } };
-    });
+  unsure() { clearTimeout(this.sureT); this.sure = false; this.clearBtn.replaceChildren(icon('trash')); this.clearBtn.setAttribute('aria-label', '대화 지우기'); this.clearBtn.classList.remove('sure'); }
+  clear() {
+    if (!this.sure) { this.sure = true; this.clearBtn.replaceChildren('지우기'); this.clearBtn.classList.add('sure'); this.sureT = setTimeout(() => this.unsure(), 3000); return; }
+    this.halt(); this.chat = []; this.log.replaceChildren(); try { localStorage.removeItem(this.key); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } this.sync();
+  }
+
+  // 메모에서 고른 글을 입력창 위에 붙인다
+  open({ from, to }) { if (!this.show()) return false; remember(true); this.pick({ ...selectionOf(this.editor, from, to), at: anchor(this.editor, from, to) }); this.input.focus(); return true; }
+  pick(sel) { this.sel = sel; this.card.hidden = !sel; this.cardText.textContent = sel ? sel.md.replace(/\s+/g, ' ').slice(0, 300) : ''; }
+
+  bubble(m) {
+    const b = h('div', { class: 'ai-bubble' }), me = m.r === 'me';
+    if (me) b.append(...(m.q ? [h('div', { class: 'ai-quote' }, h('mark', {}, m.q))] : []), m.t); else b.innerHTML = toHtml(m.t);   // toHtml 이 DOMPurify 로 거른다
+    const item = h('article', { class: me ? 'me' : 'bot' }, !me && h('img', { class: 'ai-face', src: 'img/taloric.svg', alt: '' }), b);
+    this.log.append(item); return { item, b };
+  }
+  draw(m) { const { item } = this.bubble(m); if (m.r === 'ai') this.acts(item, m.t, { below: () => this.editor.state.doc.content.size }); }
+  acts(item, text, { edit, at, below }) {
+    const can = this.editor.isEditable;
+    item.append(h('div', { class: 'ai-acts' },
+      can && edit && at && h('button', { type: 'button', class: 'on', onclick: () => {
+        if (!at.same()) { toast('그 사이 글이 바뀌었어요. 다시 골라 주세요.'); return; }
+        replaceWith(this.editor, at.range(), edit); if (this.sel && this.sel.at === at) this.pick(null); toast('바꿨어요.');
+      } }, '바꾸기'),
+      can && h('button', { type: 'button', onclick: () => { insertBelow(this.editor, below(), edit || text); toast('메모에 넣었어요.'); } }, '메모에 넣기'),
+      h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(edit || text).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요.')) }, '복사')));
+  }
+
+  send() {
+    const request = this.input.value.trim(); if (!request) return;
+    const sel = this.sel, size = this.editor.state.doc.content.size, all = selectionOf(this.editor, 0, size), can = this.editor.isEditable;
+    // 고칠 수 있는 자리: 고른 글, 없으면 짧은 메모 전체. 사진이나 파일이 끼어 있으면 글로 바꿀 때 사라지므로 뺀다
+    const target = !can ? null : sel ? (sel.media ? null : 'selection') : all.md && !all.media && all.md.length <= 1500 ? 'note' : null;
+    const at = !target ? null : sel ? sel.at : anchor(this.editor, 0, size), history = this.chat.slice(-12);
+    this.input.value = '';
+    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, '생각하는 중…', (on, signal) => ask({ request, selection: sel && sel.md, note: all.md, title: this.title(), history, target }, on, signal),
+      { at, below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   scan(photo, after) {
     if (!this.show()) return;
-    this.halt(); this.sel = null; this.history = []; this.log.replaceChildren(); this.fix.hidden = true; this.quote.textContent = '사진: ' + (photo.name || '이름 없음');
     const at = anchor(this.editor, after() - 1, after());
-    this.run('사진 글자 읽기', (on, signal) => scan(photo.path, on, signal), () => ({ replace: null, below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } }));
+    this.run({ r: 'me', t: '글자 읽기', q: '사진: ' + (photo.name || '이름 없음') }, '사진 읽는 중…', (on, signal) => scan(photo.path, on, signal), { below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
-  async run(label, job, done) {
+  async run(mine, label, job, act) {
     this.halt();
-    const abort = this.abort = new AbortController(), out = h('div', { class: 'ai-text' }, '읽는 중…'), item = h('article', {}, h('h3', {}, label), out);
-    this.log.append(item); item.scrollIntoView({ block: 'nearest' }); this.stop.hidden = false;
+    const abort = this.abort = new AbortController(), chat = this.chat;
+    const add = (m) => { chat.push(m); if (this.chat === chat) saveChat(this.key, chat); };
+    this.bubble(mine); add(mine);
+    const { item, b } = this.bubble({ r: 'ai', t: '' }), face = item.querySelector('.ai-face');
+    let k = 0; const wait = h('span', { class: 'ai-spin' }, '-'), spin = setInterval(() => { wait.textContent = '-\\|/'[++k % 4]; }, 140);
+    b.className = 'ai-wait'; b.append(wait, label); face.src = 'img/taloric-think.png'; this.fit(); this.down();
     let text = '', raf = 0;
-    const draw = () => { raf = 0; out.innerHTML = toHtml(text); this.log.scrollTop = this.log.scrollHeight; };   // toHtml 이 DOMPurify 로 거른다
+    const draw = () => {
+      raf = 0; const low = this.stage.scrollHeight - this.stage.scrollTop - this.stage.clientHeight < 80;   // 위를 읽고 있으면 끌어내리지 않는다
+      b.className = 'ai-bubble'; b.innerHTML = toHtml(splitEdit(text).text); if (low) this.down();
+    };
+    const bad = (t) => { if (text) { draw(); item.append(h('p', { class: 'error' }, t)); } else { b.className = 'ai-bubble bad'; b.textContent = t; } };
     try {
       const r = await job((t) => { text = t; if (!raf) raf = requestAnimationFrame(draw); }, abort.signal);
       cancelAnimationFrame(raf); text = r.text; draw(); this.setLeft(r.left);
-      const { replace, below } = done(text), notes = [];
-      if (r.partial) notes.push('메모가 길어서 앞부분만 읽었어요.');
-      if (r.cut) notes.push('답이 길어서 중간에 끊겼어요.' + (replace ? ' 더 짧게 골라 주세요.' : ''));
-      if (notes.length) item.append(h('p', { class: 'dim' }, notes.join(' ')));
-      const edit = this.editor.isEditable;
-      item.append(h('div', { class: 'row' },
-        edit && replace && !r.cut && h('button', { type: 'button', class: 'primary', onclick: () => {
-          if (!replace.at.same()) { toast('그 사이 고른 글이 바뀌었어요. 아래에 넣거나 다시 골라 주세요.'); return; }
-          replaceWith(this.editor, replace.at.range(), text); this.close();
-        } }, '바꾸기'),
-        edit && h('button', { type: 'button', onclick: () => { insertBelow(this.editor, below(), text); toast('메모에 넣었어요.'); } }, '아래에 넣기'),
-        h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(text).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요.')) }, '복사')));
-      this.log.scrollTop = this.log.scrollHeight;
+      const cut = splitEdit(text); add({ r: 'ai', t: cut.text });
+      const note = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
+      if (note) item.append(h('p', { class: 'dim' }, note));
+      this.acts(item, cut.text, { ...act, edit: cut.edit });
     } catch (e) {
       cancelAnimationFrame(raf);
-      if (e.name === 'AbortError') { if (text) draw(); else out.textContent = '멈췄어요.'; } else { if (text) draw(); else out.replaceChildren(); item.append(h('p', { class: 'error' }, e.message)); }
-    } finally { if (this.abort === abort) { this.abort = null; this.stop.hidden = true; } }
+      if (e.name === 'AbortError') { if (text) { draw(); add({ r: 'ai', t: splitEdit(text).text }); this.acts(item, splitEdit(text).text, { below: act.below }); } else item.remove(); } else bad(e.message);
+    } finally {
+      clearInterval(spin); face.src = 'img/taloric.svg';
+      if (this.abort === abort) { this.abort = null; this.sync(); }
+      this.stage.scrollBy({ top: 60 });
+    }
   }
-  halt() { if (this.abort) this.abort.abort(); this.abort = null; }
-  close() { this.halt(); this.el.hidden = true; this.host.classList.remove('asking'); }
 }
+function remembered() { try { return localStorage.getItem('notepia.ai'); } catch (e) { return null; } }
+function remember(on) { try { localStorage.setItem('notepia.ai', on ? '1' : '0'); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ } }
