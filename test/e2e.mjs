@@ -65,11 +65,11 @@ try {
   });
   await step('공개 메모는 로그인 없이 읽기만', async () => {
     const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + id); await g.getByText('로그인이 필요한 메모예요').waitFor();
-    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('공개 메모로 만들기').check(); await p.waitForTimeout(400); await p.locator('dialog [aria-label=닫기]').click(); await g.reload(); await g.locator('.tiptap table').waitFor(); assert.equal(await body(g).getAttribute('contenteditable'), 'false');
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).check(); await p.waitForTimeout(400); await p.locator('dialog [aria-label=닫기]').click(); await g.reload(); await g.locator('.tiptap table').waitFor(); assert.equal(await body(g).getAttribute('contenteditable'), 'false');
     assert.deepEqual(g.errors, []);
   });
   await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
-    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('공개 메모로 만들기').uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
   });
   await step('휴지통, 되살리기', async () => { await p.getByRole('button', { name: '휴지통으로' }).click(); await p.locator('.bin').click(); await p.locator('.note', { hasText: '시험 메모' }).click(); await p.getByRole('button', { name: '되살리기' }).click(); await p.locator('.tiptap[contenteditable=true]').waitFor(); });
   assert.deepEqual([...p.errors, ...q.errors], []); console.log('E2E_OK');
