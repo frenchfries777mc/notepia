@@ -119,6 +119,29 @@ try {
     w.ai = (r) => (looked(r) ? '봤어요' : '<look>open 0:' + /this was part 1.* of (\d+)/.exec(r.prompt)[1] + '</look>'); await ask('끝에 뭐라고 썼지'); assert.ok(looked(f.aiCalls.at(-1)).includes('꼬리말')); assert.equal(await c.getByText('앞부분만 읽었어요').count(), 0);
     assert.ok(f.aiCalls.every((r) => r.images || Buffer.byteLength(JSON.stringify(r)) < 38000)); assert.deepEqual(me.page.errors, []); await me.ctx.close(); await q.goto(f.url + '#/n/' + id);
   });
+  await step('본문까지 찾고, 누르면 그 자리로 감', async () => {
+    const C = await f.addUser('c' + tag, '찾는이'), D = await f.addUser('d' + tag, '남'), me = await f.open(b, C), other = await f.open(b, D), m = me.page, box = m.getByLabel('메모 찾기'), rows = m.locator('.note');
+    const make = async (pg, title, lines) => {
+      await pg.goto(f.url); await pg.getByRole('button', { name: '새 메모' }).first().click(); await pg.locator('.title').fill(title); await pg.locator('.tiptap').click();
+      for (const l of lines) { await pg.keyboard.type(l); await pg.keyboard.press('Enter'); }
+      await wait(async () => (await pg.locator('.status').innerText()) === '저장됨' && (await pg.locator('.note', { hasText: title }).count()) === 1, title); return pg.url().split('/n/')[1];
+    };
+    await make(other.page, '남의 비밀', ['얼룩말 9마리']); const ours = await make(other.page, '같이 쓰는 글', ['얼룩말 공동 관찰']); await f.as(D.id, '', (k) => k.query('select notepia_invite($1, $2)', [ours, C.name]));
+    const long = await make(m, '관찰 일지', [...Array.from({ length: 60 }, (_, i) => '줄 ' + i), 'Big (얼룩말) 사진 <b>', '끝']); await make(m, '얼룩말 계획', ['내용 없음']); await make(m, '장보기', ['사과']);
+    await m.goto(f.url); await rows.first().waitFor(); let pulls = 0; m.on('request', (r) => { if (r.url().endsWith('/notepia_pull') && r.method() === 'POST') pulls++; });
+    const names = async (want) => { await wait(async () => (await m.getByText('찾는 중…').count()) === 0 && JSON.stringify(await rows.locator('.name').allInnerTexts()) === JSON.stringify(want), want.join()); };
+    await box.fill('얼룩말'); await names(['얼룩말 계획', '관찰 일지', '같이 쓰는 글']); assert.equal(pulls, 4); 
+    assert.ok((await rows.nth(1).locator('.found').innerText()).includes('Big (얼룩말) 사진 <b> 끝')); assert.equal(await rows.nth(1).locator('mark').innerText(), '얼룩말');
+    await box.fill('big (얼'); await names(['관찰 일지']); await box.fill('사진 일지'); await names(['관찰 일지']); await box.fill('얼룩말 사과'); await names([]); await m.getByText('메모 없음').waitFor(); assert.equal(pulls, 4);
+    await box.fill('얼룩말'); await rows.filter({ hasText: '관찰 일지' }).click(); await m.locator('.tiptap').waitFor();
+    await wait(() => m.evaluate(() => { const r = [...(CSS.highlights.get('found') || [])][0]; if (!r) return false; const y = r.getBoundingClientRect().top; return r.toString() === '얼룩말' && y > 100 && y < innerHeight; }), '그 자리로');
+    await m.locator('.tiptap > p').first().click(); await m.keyboard.type('기린'); await rows.filter({ hasText: '같이 쓰는 글' }).click(); await m.waitForURL((u) => u.href.endsWith(ours)); await box.fill('기린'); await names(['관찰 일지']);
+    await box.fill(''); assert.equal(await rows.count(), 4); assert.equal(await m.locator('.note .found, .note mark').count(), 0);
+    await m.goto(f.url); await m.reload(); await rows.first().waitFor(); await m.route('**/rpc/notepia_pull', (r) => r.abort()); await box.fill('사과'); await m.getByText('메모 4개는 못 읽었어요').waitFor();
+    await m.unroute('**/rpc/notepia_pull'); await m.getByRole('button', { name: '다시 찾기' }).click(); await names(['장보기']);
+    await f.as(D.id, '', (k) => k.query('select notepia_remove($1, $2)', [ours, C.id])); await box.fill(''); await box.fill('공동'); await names([]);
+    assert.deepEqual(m.errors, []); await me.ctx.close(); await other.ctx.close();
+  });
   await step('새 버전이 나오면 열어 둔 탭도 저절로 바뀜', async () => {
     const d = (await f.open(b, A)).page; await d.goto(f.url + '#/n/' + id); await d.locator('.tiptap[contenteditable=true]').waitFor(); await d.evaluate(() => { window.__old = 1; });
     await d.route((u) => u.pathname === '/notepia/', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/app\.js\?v=\w+/, 'app.js?v=next1') }); });
