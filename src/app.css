@@ -49,6 +49,9 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .note .marks { display: flex; gap: 4px; color: var(--gold-line); align-items: center; }
 .note .marks .icon { width: 14px; height: 14px; display: block; }
 .note .dim { grid-column: 1 / -1; font-size: 13px; }
+.note .found { grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note mark { background: var(--mark); color: inherit; }
+::highlight(found) { background: var(--mark); }
 .pad { padding: 0 10px; }
 .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); }
 .account .name { flex: 1; }
