@@ -1,0 +1,102 @@
+// 서버 연결: Supabase 로그인(taloric·frenchfries777.com 과 같은 계정), notepia_* 함수, 파일 저장소.
+import { createClient } from '@supabase/supabase-js';
+import FF from './ffaccount.cjs';
+import { inApp, LOGIN_URL, openOutside, webBase } from './shell.js';
+
+export const SB_URL = 'https://kebsbuvuutilitwlvxzv.supabase.co';
+const SB_KEY = 'sb_publishable_4Egu0zm3p6cxWGvP_-GlIw_mlCpO1Nf';   // 공개용 키(비밀 아님). 권한은 DB 가 정한다
+export const FILE_MAX = 10 * 1024 * 1024;
+
+export const sb = createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: !inApp, persistSession: true, autoRefreshToken: true } });
+
+const MESSAGES = {
+  notepia_login: '로그인이 필요해요.',
+  notepia_not_found: '메모가 없거나 볼 수 있는 권한이 없어요.',
+  notepia_forbidden: '이 메모에서는 할 수 없는 일이에요.',
+  notepia_note_limit: '메모는 500개까지 만들 수 있어요. 휴지통을 비워 주세요.',
+  notepia_member_limit: '한 메모에는 50명까지 초대할 수 있어요.',
+  notepia_no_user: '그 아이디를 찾지 못했어요.',
+  notepia_self: '나는 이미 이 메모의 주인이에요.',
+  notepia_bad_email: '구글 이메일 주소를 확인해 주세요. Frenchfries777 계정은 아이디로 초대해 주세요.',
+  notepia_too_big: '메모가 너무 커요. 나눠서 저장해 주세요.',
+  notepia_not_trashed: '휴지통에 있는 메모만 완전히 지울 수 있어요.'
+};
+export class ApiError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+function toError(e) {
+  const code = (/notepia_[a-z_]+/.exec(String(e && e.message)) || [])[0];
+  if (code) return new ApiError(code, MESSAGES[code] || '요청을 처리하지 못했어요.');
+  if (e && /PGRST202|42883/.test(String(e.code))) return new ApiError('setup', '서버 준비가 아직 끝나지 않았어요. (DB 에 Notepia 표가 필요해요)');
+  return new ApiError('net', '서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.');
+}
+export async function rpc(name, args) {
+  let r;
+  try { r = await sb.rpc('notepia_' + name, args); } catch (e) { throw toError(e); }
+  if (r.error) throw toError(r.error);
+  return r.data;
+}
+
+// ---- 로그인 ----
+export async function loginGoogle() {
+  const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: inApp ? LOGIN_URL : webBase, skipBrowserRedirect: inApp } });
+  if (inApp && !r.error) try { await openOutside(r.data.url); } catch (error) { return { error }; }
+  return r;
+}
+export const finishLogin = (code) => sb.auth.exchangeCodeForSession(code);
+export const logout = () => sb.auth.signOut({ scope: 'local' });
+export async function token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; }
+
+// Frenchfries777 아이디: 사이트와 같은 규칙(예전 이메일 꼬리, 한글 키보드의 ₩)으로 차례로 시도한다.
+export async function loginFF(id, pw) {
+  const wrong = '아이디나 비밀번호가 맞지 않아요.';
+  const left = FF.lockLeft(localStorage);
+  if (left > 0) throw new Error(FF.lockText(left));
+  if (!FF.idOk(id) || !pw) throw new Error(wrong);
+  for (const email of FF.emails(id)) for (const password of FF.pwVariants(pw)) {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (!error && data.session) { FF.lockClear(localStorage); return; }
+    if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)) continue;
+    if (error.status === 429) throw new Error('요청이 너무 많아요. 잠시 뒤에 다시 해 주세요.');
+    throw new Error('로그인하지 못했어요. 연결을 확인하고 다시 해 주세요.');
+  }
+  FF.lockFail(localStorage);
+  throw new Error(wrong);
+}
+export async function profile(user) {
+  const { data } = await sb.from('profiles').select('username,display_name').eq('id', user.id).maybeSingle();
+  return FF.profileOf(user, data, null).name || '이름 없음';
+}
+
+// ---- 파일 ----
+const urls = new Map();   // 경로 → { url, exp }
+export async function fileUrl(path) {
+  const hit = urls.get(path);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  const { data, error } = await sb.storage.from('notepia').createSignedUrl(path, 3600);
+  if (error) throw toError(error);
+  urls.set(path, { url: data.signedUrl, exp: Date.now() + 50 * 60e3 });
+  return data.signedUrl;
+}
+export async function fileBlob(path) {
+  const { data, error } = await sb.storage.from('notepia').download(path);
+  if (error) throw toError(error);
+  return data;
+}
+export async function upload(noteId, file) {
+  if (file.size > FILE_MAX) throw new Error('파일은 하나에 10MB까지 올릴 수 있어요.');
+  const ext = (/\.([a-z0-9]{1,8})$/i.exec(file.name) || [])[1];
+  const path = noteId + '/' + crypto.randomUUID() + (ext ? '.' + ext.toLowerCase() : '');
+  const { error } = await sb.storage.from('notepia').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+  if (error) throw new Error(/row-level security|unauthorized/i.test(error.message) ? '올리지 못했어요. 편집 권한이 없거나 저장 공간(한 사람 100MB)이 찼어요.' : '파일을 올리지 못했어요. 잠시 뒤에 다시 해 주세요.');
+  return path;
+}
+export async function removeFiles(noteId) {
+  for (;;) {
+    const { data, error } = await sb.storage.from('notepia').list(noteId, { limit: 100 });
+    if (error) throw toError(error);
+    if (!data.length) return;
+    const r = await sb.storage.from('notepia').remove(data.map((f) => noteId + '/' + f.name));
+    if (r.error || !r.data.length) throw toError(r.error);
+  }
+}

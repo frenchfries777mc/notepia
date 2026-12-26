@@ -1,0 +1,89 @@
+-- 권한 시험. test/db.sh 가 돌린다. 하나라도 틀리면 멈춘다.
+\set ON_ERROR_STOP on
+create function pg_temp.login(p uuid) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce(p::text, ''), false) $$;
+create function pg_temp.fails(q text, want text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm like '%' || want || '%' then return; end if;
+    raise exception 'wrong error for [%]: %', q, sqlerrm;
+  end;
+  raise exception 'should have failed: %', q;
+end $$;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'owner@frenchfries777.com'), ('00000000-0000-0000-0000-00000000000b', 'bob@frenchfries777.com'),
+  ('00000000-0000-0000-0000-00000000000c', 'c@gmail.com'), ('00000000-0000-0000-0000-00000000000d', 'c@gmail.com');
+insert into public.profiles values ('00000000-0000-0000-0000-00000000000a', 'owner', '주인'), ('00000000-0000-0000-0000-00000000000b', 'Bob', '밥');
+insert into auth.identities values ('00000000-0000-0000-0000-00000000000c', 'google', '{"email":"C@gmail.com","email_verified":true}'),
+  ('00000000-0000-0000-0000-00000000000d', 'email', '{"email":"c@gmail.com","email_verified":true}');   -- 구글이 아닌데 같은 이메일을 적은 사람
+\set A '''00000000-0000-0000-0000-00000000000a'''
+\set B '''00000000-0000-0000-0000-00000000000b'''
+\set C '''00000000-0000-0000-0000-00000000000c'''
+\set D '''00000000-0000-0000-0000-00000000000d'''
+set role authenticated;
+select pg_temp.login(:A);
+select notepia_create() as n \gset
+select set_config('t.n', :'n', false);
+do $$ begin assert notepia_push(current_setting('t.n')::uuid, 'AAAA') = 1; assert notepia_push(current_setting('t.n')::uuid, 'BBBB') = 2; end $$;
+select pg_temp.fails('select * from notepia_notes', 'permission denied');
+select pg_temp.fails(format('select notepia_signal(%L, ''u'', ''{}'')', :'n'), 'permission denied');
+
+-- 남: 비공개 메모는 없는 것처럼
+select pg_temp.login(:B);
+select pg_temp.fails(format('select notepia_pull(%L, 0)', :'n'), 'not_found');
+select pg_temp.fails(format('select notepia_push(%L, ''AAAA'')', :'n'), 'not_found');
+select pg_temp.fails(format('select notepia_share_info(%L)', :'n'), 'not_found');
+
+-- 열람으로 초대: 읽기만
+select pg_temp.login(:A); do $$ begin assert notepia_invite(current_setting('t.n')::uuid, 'bob') = 'added'; end $$;
+select pg_temp.login(:B);
+do $$ declare n uuid := current_setting('t.n')::uuid; begin
+  assert notepia_role(n) = 'view'; assert jsonb_array_length(notepia_pull(n, 0) -> 'updates') = 2; assert jsonb_array_length(notepia_pull(n, 1) -> 'updates') = 1; assert jsonb_array_length(notepia_list()) = 1;
+  assert not notepia_can_upload(n || '/11111111-1111-1111-1111-111111111111.png'); end $$;
+select pg_temp.fails(format('select notepia_push(%L, ''AAAA'')', :'n'), 'forbidden');
+select pg_temp.fails(format('select notepia_compact(%L, 1, ''AAAA'')', :'n'), 'forbidden');
+select pg_temp.fails(format('select notepia_rename(%L, ''x'')', :'n'), 'forbidden');
+select pg_temp.fails(format('select notepia_set_role(%L, %L, ''edit'')', :'n', :B), 'forbidden');
+select pg_temp.fails(format('select notepia_settings(%L, true, ''edit'')', :'n'), 'forbidden');
+
+-- 편집으로 바꾸면 쓸 수 있지만 공유 설정은 못 한다
+select pg_temp.login(:A); select notepia_set_role(:'n', :B, 'edit');
+select pg_temp.login(:B);
+do $$ declare n uuid := current_setting('t.n')::uuid; begin
+  assert notepia_push(n, 'CCCC') = 3; assert notepia_can_upload(n || '/11111111-1111-1111-1111-111111111111.png');
+  assert not notepia_can_upload(n || '/../x.png'); assert notepia_compact(n, 2, 'DDDD'); assert not notepia_compact(n, 1, 'EEEE'); assert not notepia_compact(n, 99, 'EEEE');
+  assert notepia_pull(n, 0) ->> 'snapshot' = 'DDDD'; assert jsonb_array_length(notepia_pull(n, 0) -> 'updates') = 1; assert notepia_pull(n, 2) ->> 'snapshot' is null; end $$;
+select pg_temp.fails(format('select notepia_invite(%L, ''bob'')', :'n'), 'forbidden');
+select pg_temp.fails(format('select notepia_trash(%L, true)', :'n'), 'forbidden');
+
+-- 실시간 채널과 파일 정책
+select set_config('realtime.topic', 'notepia:' || :'n', false);
+insert into realtime.messages (topic, extension, event) values ('notepia:' || :'n', 'broadcast', 'cursor');
+reset role; insert into storage.objects (bucket_id, name) values ('notepia', :'n' || '/11111111-1111-1111-1111-111111111111.png'), ('other', :'n' || '/x'); set role authenticated;
+do $$ begin assert (select count(*) from realtime.messages) > 0; assert (select count(*) from storage.objects) = 1; end $$;
+select pg_temp.login(:C);
+do $$ begin assert (select count(*) from realtime.messages) = 0; assert (select count(*) from storage.objects) = 0; end $$;
+select pg_temp.fails(format('insert into realtime.messages (topic, extension, event) values (%L, ''broadcast'', ''cursor'')', 'notepia:' || :'n'), 'row-level security');
+
+-- 이메일 초대는 구글이 확인한 계정만 받는다
+select pg_temp.login(:A); do $$ begin assert notepia_invite(current_setting('t.n')::uuid, 'c@gmail.com', 'edit') = 'invited'; end $$;
+select pg_temp.login(:D); do $$ begin assert jsonb_array_length(notepia_list()) = 0; end $$;
+select pg_temp.login(:C); do $$ begin assert jsonb_array_length(notepia_list()) = 1; assert notepia_role(current_setting('t.n')::uuid) = 'edit'; end $$;
+select notepia_remove(:'n', :C);   -- 스스로 나가기
+do $$ begin assert notepia_role(current_setting('t.n')::uuid) is null; end $$;
+
+-- 공개: 로그인 없으면 읽기만, 기본 권한이 편집이면 로그인한 사람은 편집
+select pg_temp.login(:A); select notepia_settings(:'n', true, 'edit'); select notepia_set_role(:'n', :B, 'view');
+select pg_temp.login(:C); do $$ begin assert notepia_role(current_setting('t.n')::uuid) = 'edit'; end $$;
+select pg_temp.login(:B); do $$ begin assert notepia_role(current_setting('t.n')::uuid) = 'view'; end $$;   -- 직접 정한 권한이 먼저
+set role anon; select pg_temp.login(null);
+do $$ declare n uuid := current_setting('t.n')::uuid; begin assert notepia_role(n) = 'view'; assert notepia_info(n) ->> 'owner' = '주인'; assert jsonb_array_length(notepia_pull(n, 0) -> 'updates') = 1; end $$;
+select pg_temp.fails(format('select notepia_push(%L, ''AAAA'')', :'n'), 'permission denied');
+
+-- 휴지통: 주인 말고는 못 본다. 비운 뒤에만 완전히 지운다
+set role authenticated; select pg_temp.login(:A);
+select pg_temp.fails(format('select notepia_delete(%L)', :'n'), 'not_trashed');
+select notepia_trash(:'n', true);
+select pg_temp.login(:B); do $$ begin assert notepia_role(current_setting('t.n')::uuid) is null; end $$;
+select pg_temp.login(:A); select notepia_delete(:'n');
+do $$ begin assert jsonb_array_length(notepia_list()) = 0; end $$;
+reset role; do $$ begin assert (select count(*) from notepia_updates) + (select count(*) from notepia_members) = 0; end $$;
+\echo SQL_OK
