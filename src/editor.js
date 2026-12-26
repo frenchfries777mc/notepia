@@ -10,11 +10,14 @@ import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { Markdown } from '@tiptap/markdown';
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
-import Suggestion from '@tiptap/suggestion';
+import Suggestion, { exitSuggestion } from '@tiptap/suggestion';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap';
 import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
+import { NoteLink, linkNotes } from './notelink.js';
+import { popup } from './popup.js';
+import { rank } from './hangul.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -63,50 +66,35 @@ const Attachment = Node.create({
 });
 
 export const BLOCKS = [
-  { id: 'p', label: '본문', key: 'text', run: (c) => c.setParagraph() },
-  { id: 'h1', label: '제목 1', key: 'h1 heading', run: (c) => c.setHeading({ level: 1 }) },
-  { id: 'h2', label: '제목 2', key: 'h2 heading', run: (c) => c.setHeading({ level: 2 }) },
-  { id: 'h3', label: '제목 3', key: 'h3 heading', run: (c) => c.setHeading({ level: 3 }) },
-  { id: 'ul', label: '글머리 목록', key: 'bullet list', run: (c) => c.toggleBulletList() },
-  { id: 'ol', label: '번호 목록', key: 'number list', run: (c) => c.toggleOrderedList() },
-  { id: 'todo', label: '할 일 목록', key: 'todo check', run: (c) => c.toggleTaskList() },
-  { id: 'quote', label: '인용', key: 'quote', run: (c) => c.toggleBlockquote() },
-  { id: 'code', label: '코드', key: 'code', run: (c) => c.toggleCodeBlock() },
-  { id: 'table', label: '표', key: 'table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
-  { id: 'math', label: '수식', key: 'math latex', act: 'math' },
-  { id: 'file', label: '사진·파일', key: 'image photo file', act: 'file' },
-  { id: 'hr', label: '구분선', key: 'line divider', run: (c) => c.setHorizontalRule() }
+  { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
+  { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
+  { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
+  { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
+  { id: 'ul', label: '글머리 목록', icon: 'list', key: '리스트 bullet list', run: (c) => c.toggleBulletList() },
+  { id: 'ol', label: '번호 목록', icon: 'num', key: '리스트 number list', run: (c) => c.toggleOrderedList() },
+  { id: 'h1', label: '제목 1', icon: 'h1', key: 'h1 heading', run: (c) => c.setHeading({ level: 1 }) },
+  { id: 'h2', label: '제목 2', icon: 'h2', key: 'h2 heading', run: (c) => c.setHeading({ level: 2 }) },
+  { id: 'h3', label: '제목 3', icon: 'h3', key: 'h3 heading', run: (c) => c.setHeading({ level: 3 }) },
+  { id: 'p', label: '본문', icon: 'text', key: '텍스트 text', run: (c) => c.setParagraph() },
+  { id: 'quote', label: '인용', icon: 'quote', key: 'quote', run: (c) => c.toggleBlockquote() },
+  { id: 'code', label: '코드', icon: 'code', key: 'code', run: (c) => c.toggleCodeBlock() },
+  { id: 'hr', label: '구분선', icon: 'hr', key: '가로줄 line divider hr', run: (c) => c.setHorizontalRule() }
 ];
 
+const slashKey = new PluginKey('slash');
 const Slash = Extension.create({
   name: 'slash',
   addOptions: () => ({ act: null }),
+  onBlur() { const s = slashKey.getState(this.editor.state); if (s && s.active) exitSuggestion(this.editor.view, slashKey); },
   addProseMirrorPlugins() {
-    let box, items = [], at = 0, pick;
-    const draw = (p) => {
-      items = p.items; pick = p.command; at = Math.min(at, Math.max(0, items.length - 1));
-      box.replaceChildren(...items.map((it, i) => h('button', { type: 'button', class: i === at ? 'on' : '', onmousedown: (e) => { e.preventDefault(); pick(it); } }, it.label)));
-      box.hidden = !items.length;
-      const r = p.clientRect && p.clientRect(); if (!r) return;
-      box.style.left = Math.min(r.left, innerWidth - box.offsetWidth - 8) + 'px';
-      box.style.top = (r.bottom + box.offsetHeight + 8 > innerHeight ? Math.max(8, r.top - box.offsetHeight - 6) : r.bottom + 6) + 'px';
-    };
     return [Suggestion({
-      editor: this.editor, char: '/', pluginKey: new PluginKey('slash'),
+      editor: this.editor, char: '/', pluginKey: slashKey,
       allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === 'paragraph',
-      items: ({ query }) => BLOCKS.filter((b) => (b.label.replace(/\s/g, '') + ' ' + b.key).toLowerCase().includes(query.toLowerCase())),
+      items: ({ editor, query }) => BLOCKS.filter((b) => b.id !== 'table' || !editor.isActive('table'))
+        .map((b) => [rank(b.label.replace(/\s/g, '') + ' ' + b.label + ' ' + b.key, query), b]).filter(([r]) => r >= 0).sort((x, y) => x[0] - y[0]).map(([, b]) => b),
       command: ({ editor, range, props }) => { const c = editor.chain().focus().deleteRange(range); if (props.act) { c.run(); this.options.act(props.act); } else props.run(c).run(); },
-      render: () => ({
-        onStart: (p) => { at = 0; box = h('div', { class: 'menu slash' }); document.body.append(box); draw(p); },
-        onUpdate: draw,
-        onKeyDown: ({ event }) => {
-          if (!items.length) return false;
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { at = (at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; [...box.children].forEach((b, i) => b.classList.toggle('on', i === at)); box.children[at].scrollIntoView({ block: 'nearest' }); return true; }
-          if (event.key === 'Enter') { pick(items[at]); return true; }
-          return false;
-        },
-        onExit: () => { if (box) box.remove(); }
-      })
+      render: () => popup({ label: '넣기', row: (b) => [icon(b.icon), b.label] })
     })];
   }
 });
@@ -127,7 +115,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       Photo.configure({ onScan }), Attachment, Markdown,
-      Slash.configure({ act: onAct }),
+      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
@@ -171,7 +159,7 @@ export function anchor(editor, from, to) {
 }
 export function parseMd(editor, md) {
   const text = md.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return editor.markdown.parse(text).content || [];
+  return linkNotes(editor.markdown.parse(text).content || []);
 }
 export function replaceWith(editor, range, md) {
   const nodes = parseMd(editor, md), $f = editor.state.doc.resolve(range.from), $t = editor.state.doc.resolve(range.to);

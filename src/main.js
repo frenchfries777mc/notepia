@@ -8,6 +8,10 @@ import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
 import { forget } from './library.js';
+import { Shelf } from './shelf.js';
+import { Bodies, matcher, cut, jump, plain } from './search.js';
+import { setNotes, forgetNames } from './notelink.js';
+import { History } from './history.js';
 import { exportBox } from './export.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
@@ -22,42 +26,50 @@ const roleSelect = (value, onchange, label) => h('select', { 'aria-label': label
 // ---------- 틀 ----------
 const listEl = h('nav', { class: 'notes', 'aria-label': '메모 목록' });
 const account = h('div', { class: 'account' });
-const search = h('input', { type: 'search', placeholder: '제목 찾기', 'aria-label': '제목 찾기', oninput: () => { state.q = search.value; drawList(); } });
+const search = h('input', { type: 'search', placeholder: '찾기', 'aria-label': '메모 찾기', oninput: () => { const was = state.q.trim(); state.q = search.value; if (!state.q.trim()) { bodies.stop(); jump(null, null); } else if (!was) { bodies.retry(); refresh(); } drawList(); } });
+const bodies = new Bodies({ rpc, onChange: () => { if (state.q.trim()) drawList(); } });
 const themeBtn = h('button', { type: 'button', class: 'ghost', 'aria-label': '밝은 화면과 어두운 화면 바꾸기', onclick: () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t; try { localStorage.setItem('notepia.theme', t); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ }
 } }, icon('theme'));
 const newBtn = h('button', { type: 'button', class: 'primary new', onclick: create }, '새 메모');
-const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
+const shelf = new Shelf({ rpc, say, draw: () => drawList(), create: (folder) => create(null, folder) });
+const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
 const main = h('main', {});
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
 
 // ---------- 목록 ----------
 async function refresh() {
-  if (!state.user) { state.notes = []; drawList(); return; }
-  try { state.notes = await rpc('list'); } catch (e) { say(e); }
+  if (!state.user) { state.notes = []; shelf.reset(); drawList(); return; }
+  try { [state.notes] = await Promise.all([rpc('list'), shelf.load()]); setNotes(state.notes); } catch (e) { say(e); }
   drawList();
 }
 function drawList() {
   newBtn.hidden = search.hidden = !state.user;
-  const q = state.q.trim().toLowerCase(), hit = state.notes.filter((n) => !q || titleOf(n).toLowerCase().includes(q));
-  const row = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => root.classList.remove('open'), 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
-    h('span', { class: 'name' }, titleOf(n)), h('span', { class: 'marks' }, n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
-    h('span', { class: 'dim' }, (n.owner ? n.owner + ' · ' : '') + when(n.updated_at)));
-  const group = (label, list) => list.length ? [h('h2', {}, label), ...list.map(row)] : [];
-  const mine = hit.filter((n) => n.role === 'owner'), shared = hit.filter((n) => n.role !== 'owner');
-  listEl.replaceChildren(...group('내 메모', mine), ...group('공유받은 메모', shared),
-    ...(state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
+  const m = matcher(state.q), cur = state.cur, live = m && cur ? plain(cur.editor.getJSON()) : '', body = (n) => (cur && cur.id === n.id ? live : bodies.text(n.id));
+  if (m) bodies.fill(state.notes.filter((n) => !cur || cur.id !== n.id));
+  const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n))).sort((a, b) => inTitle(b) - inTitle(a));
+  const lit = (text, s, ...room) => { if (!s) return [text]; const [a, b, c] = cut(text, s, ...room); return [a, h('mark', {}, b), c]; };
+  const found = (n) => { const s = m && m.spot(body(n)); return s && h('span', { class: 'found' }, lit(body(n), s)); };
+  const link = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => { root.classList.remove('open'); state.jump = m && n.id; if (m && cur && cur.id === n.id) jump(cur.editor, m); }, 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
+    h('span', { class: 'name' }, lit(titleOf(n), m && m.spot(titleOf(n)), 200, 200)), h('span', { class: 'marks' }, shelf.place(n.id).star && h('i', { class: 'star', title: '즐겨찾기' }, icon('star')), n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
+    found(n), h('span', { class: 'dim' }, (n.owner ? n.owner + ' · ' : '') + when(n.updated_at)));
+  const row = (n) => shelf.row(n, link(n)), group = (label, list) => list.length ? [shelf.target(h('section', {}, h('h2', {}, label), list.map(row)), (id) => shelf.put(id, null))] : [];
+  const { top, rest } = m ? { top: [], rest: hit } : shelf.split(hit, row);   // 찾는 동안에는 폴더를 펼쳐 한 번에 보여 준다
+  const mine = rest.filter((n) => n.role === 'owner'), shared = rest.filter((n) => n.role !== 'owner');
+  listEl.replaceChildren(...top, ...group('내 메모', mine), ...group('공유받은 메모', shared),
+    ...(m && bodies.loading ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(state.notes) ? [h('p', { class: 'dim pad' }, '메모 ' + bodies.missed(state.notes) + '개는 못 읽었어요. ', h('button', { type: 'button', onclick: () => { bodies.retry(); drawList(); } }, '다시 찾기'))]
+      : state.user && !hit.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
 }
 function when(iso) {
   const d = new Date(iso), s = (Date.now() - d) / 1000;
   if (s < 60) return '방금'; if (s < 3600) return Math.floor(s / 60) + '분 전'; if (s < 86400) return Math.floor(s / 3600) + '시간 전';
   return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
-async function create() {
+async function create(_, folder) {
   newBtn.disabled = true;
-  try { const id = await rpc('create'); await refresh(); location.hash = '#/n/' + id; } catch (e) { say(e); } finally { newBtn.disabled = false; }
+  try { const id = await rpc('create'); if (folder) await shelf.put(id, folder); await refresh(); location.hash = '#/n/' + id; } catch (e) { say(e); } finally { newBtn.disabled = false; }
 }
 
 // ---------- 로그인 ----------
@@ -91,7 +103,9 @@ function home() {
 async function closeNote() {
   const c = state.cur; state.cur = null;
   if (!c) return;
+  bodies.keep(c.id, (state.notes.find((n) => n.id === c.id) || {}).updated_at, c.editor.getJSON()); jump(null, null);
   c.panel.close(); clearTimeout(c.nameT); if (c.saveName) c.saveName();
+  if (c.history) c.history.close();
   c.editor.destroy(); await c.sync.close().catch(() => {});
 }
 // 서버는 표시(trash)해 둔 메모만 지운다. 표시하면 함께 보던 사람이 먼저 나가고, 그다음 파일과 메모를 지운다.
@@ -129,7 +143,8 @@ async function route() {
         error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
     await sync.open();
     if (turn !== state.opening) { sync.close(); return; }
-    show(c); state.cur = c; drawList();
+    show(c); state.cur = c; drawList(); if (state.jump === id) jump(c.editor, matcher(state.q)); state.jump = null;
+    if (state.user && main.querySelector('.note-link')) refresh();   // 그 사이 바뀐 제목
   } catch (e) {
     if (sync) sync.close();
     if (turn !== state.opening) return;
@@ -173,7 +188,7 @@ function show(c) {
 
   const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': '편집 도구' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
-  const act = (what) => (what === 'math' ? mathBox() : picker.click());
+  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : picker.click());
   async function addFiles(files, pos) {
     for (const f of files) {
       if (f.size > FILE_MAX) { toast(f.name + ': 파일은 하나에 10MB까지 올릴 수 있어요.'); continue; }
@@ -185,7 +200,8 @@ function show(c) {
         const photo = /^image\/(png|jpeg|webp|gif)$/.test(f.type);
         const node = photo ? { type: 'photo', attrs: { path, name: f.name.slice(0, 200) } } : { type: 'attachment', attrs: { path, name: f.name.slice(0, 200), bytes: f.size } };
         const at = Math.min(mark == null ? c.editor.state.selection.to : mark, c.editor.state.doc.content.size), $p = c.editor.state.doc.resolve(at);
-        c.editor.chain().insertContentAt($p.depth ? $p.after(1) : at, [node, { type: 'paragraph' }]).run();
+        const empty = $p.depth === 1 && $p.parent.type.name === 'paragraph' && !$p.parent.content.size;   // 빈 줄이면 그 자리에 넣는다
+        c.editor.chain().insertContentAt(empty ? { from: $p.before(1), to: $p.after(1) } : $p.depth ? $p.after(1) : at, [node, { type: 'paragraph' }]).run();
         toast(f.name + ' 올렸어요.');
       } catch (e) { say(e); }
     }
@@ -220,9 +236,10 @@ function show(c) {
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value, who: state.name });
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value, who: state.name, onNote: refresh });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
+  if (canEdit) c.history = new History({ id: c.id, editor: c.editor, sync: c.sync, rpc, at: info.updated_at, title: () => title.value, setTitle: (t) => { title.value = t; title.dispatchEvent(new Event('input')); } });
   if (canEdit) drawTools(c.editor, tools, act);
   c.drawInfo(); drawPeople();
   if (canEdit && !info.title && !c.editor.getText().trim()) title.focus();
@@ -238,7 +255,8 @@ function drawTools(ed, box, act) {
     btn('글머리 목록', icon('list'), run(byId('ul')), () => ed.isActive('bulletList')), btn('번호 목록', icon('num'), run(byId('ol')), () => ed.isActive('orderedList')), btn('할 일 목록', icon('todo'), run(byId('todo')), () => ed.isActive('taskList')),
     btn('인용', icon('quote'), run(byId('quote')), () => ed.isActive('blockquote')), btn('코드', icon('code'), run(byId('code')), () => ed.isActive('codeBlock')),
     btn('표', icon('table'), run(byId('table')), () => ed.isActive('table')), btn('수식', icon('math'), () => act('math')), btn('사진·파일 올리기', icon('image'), () => act('file')),
-    btn('되돌리기', icon('undo'), run((c) => c.undo())), btn('다시 하기', icon('redo'), run((c) => c.redo()))];
+    btn('되돌리기', icon('undo'), run((c) => c.undo())), btn('다시 하기', icon('redo'), run((c) => c.redo())),
+    btn('이전 버전', icon('history'), () => act('history'))];
   const cell = (t, f) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: run(f) }, t);
   const table = h('div', { class: 'table-tools', hidden: true }, cell('행 추가', (c) => c.addRowAfter()), cell('열 추가', (c) => c.addColumnAfter()), cell('행 지우기', (c) => c.deleteRow()), cell('열 지우기', (c) => c.deleteColumn()), cell('칸 합치기·나누기', (c) => c.mergeOrSplit()), cell('제목 행', (c) => c.toggleHeaderRow()), cell('표 지우기', (c) => c.deleteTable()));
   box.append(head, ...all, table);
@@ -284,7 +302,7 @@ function shareBox(c) {
 async function onSession(session) {
   const user = session ? session.user : null;
   if ((user && user.id) === (state.user && state.user.id)) return;
-  await closeNote(); forget();
+  await closeNote(); forget(); forgetNames(); bodies.clear(); state.q = search.value = '';
   state.user = user; state.name = user ? await profile(user).catch(() => '이름 없음') : '';
   drawAccount(); await refresh(); state.opening++; route();
 }

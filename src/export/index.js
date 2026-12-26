@@ -13,6 +13,7 @@ export function fileName(title) {
 }
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+const HOME = location.origin + location.pathname;   // 다른 메모로 가는 링크는 파일 밖에서도 열리게 온전한 주소로 적는다
 const photoText = (name) => '[사진: ' + (name || '이름 없음') + ']';
 
 // 저장소가 알려 준 형식 대신 내용의 첫머리로 사진 형식을 정한다
@@ -55,7 +56,7 @@ function clean(dom, pics) {
     n.append(...(body || li).childNodes); li.replaceWith(n);
   }
   for (const u of box.querySelectorAll('ul[data-type=taskList]')) { u.removeAttribute('data-type'); u.className = 'todo'; }
-  for (const a of box.querySelectorAll('a')) { const url = a.getAttribute('href') || ''; if (/^(https?|mailto|tel):/i.test(url)) { for (const x of [...a.attributes]) if (x.name !== 'href') a.removeAttribute(x.name); } else a.replaceWith(...a.childNodes); }
+  for (const a of box.querySelectorAll('a')) { let url = a.getAttribute('href') || ''; if (/^#\/n\//.test(url)) a.setAttribute('href', url = HOME + url); if (/^(https?|mailto|tel):/i.test(url)) { for (const x of [...a.attributes]) if (x.name !== 'href') a.removeAttribute(x.name); } else a.replaceWith(...a.childNodes); }
   for (const t of box.querySelectorAll('table')) {   // 열 너비는 모두 정해졌을 때만 비율로 옮긴다
     const cols = [...t.querySelectorAll(':scope > colgroup > col')], w = cols.map((c) => parseFloat(c.style.width) || 0), sum = w.reduce((a, b) => a + b, 0);
     t.removeAttribute('style'); cols.forEach((c, i) => { c.removeAttribute('style'); if (w.every(Boolean)) c.style.width = (w[i] / sum * 100).toFixed(2) + '%'; });
@@ -95,7 +96,7 @@ function toMarkdown({ json, title, markdown }, pics) {
   };
   const walk = (n) => (n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.map(walk) } : n);
   let md = markdown(walk(json)).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
-  md = md.replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
+  md = md.replace(/\]\((#\/n\/[\w-]+)\)/g, (_, u) => '](' + HOME + u + ')').replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
   return { md: (title ? '# ' + title.replace(/([\\`*_[\]~])/g, '\\$1') + '\n\n' : '') + md + '\n', files };
 }
 

@@ -12,7 +12,7 @@ p.on('console', (m) => { if (m.type() === 'warning') console.log('경고', m.tex
 const wait = async (fn, what) => { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('기다렸지만 안 됨: ' + what); };
 const m = (x) => `<span data-type="inline-math" data-latex="${x}"></span>`, M = (x) => `<div data-type="block-math" data-latex="${x}"></div>`;
 const HTML = `<h1>1장 한글과 서식</h1><p>가나다 <strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s> <code>let 값 = 1</code> <a href="https://example.com/길?q=(1)">링크</a> 이모지 👨‍👩‍👧 한자 漢字 뷁</p>
-<p>${'아주 긴 문단이 줄을 넘어가도 낱말이 잘리지 않아야 해요. '.repeat(6)}</p><p>${'한글'.normalize('NFD')} 풀어쓴 글</p>
+<p>${'아주 긴 문단이 줄을 넘어가도 낱말이 잘리지 않아야 해요. '.repeat(6)}</p><p>${'한글'.normalize('NFD')} 풀어쓴 글 <a href="#/n/00000000-0000-4000-8000-000000000000">이어진 메모</a></p>
 <ul><li><p>첫째</p><ul><li><p>안쪽</p></li></ul></li><li><p>둘째</p></li></ul><ol start="3"><li><p>셋</p></li><li><p>넷</p></li></ol>
 <ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>끝낸 일</p></li><li data-type="taskItem" data-checked="false"><p>남은 일</p></li></ul>
 <blockquote><p>인용한 글</p></blockquote><pre><code>if (a &lt; b) {\n  return "값";\n}</code></pre><hr>
@@ -21,7 +21,7 @@ const HTML = `<h1>1장 한글과 서식</h1><p>가나다 <strong>굵게</strong>
 ${M('\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}')}${M('\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}')}${M('\\begin{pmatrix} a &amp; b \\\\ c &amp; d \\end{pmatrix}\\begin{cases} x, &amp; x \\ge 0 \\\\ -x, &amp; x &lt; 0 \\end{cases}')}${M('\\sqrt[3]{\\frac{1+\\sqrt{x}}{\\left(\\dfrac{a}{b}\\right)}}\\quad \\overbrace{a+b}^{2}\\ \\cancel{x}\\ \\overline{AB}\\ \\lim_{x\\to 0}\\ \\boxed{y}\\ \\hat{x}\\ \\mathbb{R}')}${M('a_1+a_2+a_3+a_4+a_5+a_6+a_7+a_8+a_9+a_{10}+a_{11}+a_{12}+a_{13}+a_{14}+a_{15}+a_{16}+a_{17}+a_{18}+a_{19}+a_{20}+a_{21}+a_{22}=\\text{긴 수식}')}${M('\\frac{')}
 <h2>긴 글</h2>${Array.from({ length: 45 }, (_, i) => `<p>${i + 1}번째 줄이에요.</p>`).join('')}<p>마지막 줄</p>`;
 const get = async (label) => {
-  await p.getByRole('button', { name: '내보내기' }).click(); const [d] = await Promise.all([p.waitForEvent('download', { timeout: 12000 }), p.locator('dialog').getByRole('button', { name: label, exact: true }).click()]);
+  await p.getByRole('button', { name: '내보내기', exact: true }).click(); const [d] = await Promise.all([p.waitForEvent('download', { timeout: 12000 }), p.locator('dialog').getByRole('button', { name: label, exact: true }).click()]);
   const data = readFileSync(await d.path()), name = d.suggestedFilename(); await p.locator('dialog').waitFor({ state: 'detached' }); if (process.env.OUT) writeFileSync(process.env.OUT + '/' + name, data); return { name, data };
 };
 const has = (text, list, where) => { for (const t of list) assert.ok(text.includes(t), where + ' 에 없음: ' + t + '\n' + text.slice(0, 3000)); };
@@ -51,6 +51,6 @@ try {
   assert.equal(await p.locator('.np-paper').count(), 0);
 
   await p.evaluate(() => { Object.defineProperty(navigator, 'standalone', { value: true }); navigator.canShare = () => true; navigator.share = async (x) => { window.shared = x.files[0].name; }; });   // 홈 화면에 추가한 아이패드
-  await p.getByRole('button', { name: '내보내기' }).click(); await p.locator('dialog').getByRole('button', { name: 'PDF' }).click(); await p.locator('dialog').getByRole('button', { name: '저장' }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => window.shared), '내보내기 시험 1 2.pdf'); console.log('ok 공유 창으로 저장');
+  await p.getByRole('button', { name: '내보내기', exact: true }).click(); await p.locator('dialog').getByRole('button', { name: 'PDF' }).click(); await p.locator('dialog').getByRole('button', { name: '저장' }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => window.shared), '내보내기 시험 1 2.pdf'); console.log('ok 공유 창으로 저장');
   assert.deepEqual(p.errors, []); console.log('EXPORT_OK');
 } catch (e) { await p.screenshot({ path: '/tmp/export.png' }); console.error(e.message, p.errors); process.exitCode = 1; } finally { await b.close(); await f.stop(); }

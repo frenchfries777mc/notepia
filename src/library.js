@@ -19,6 +19,15 @@ export function filesIn(json) {
 const day = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString('sv-SE'); };
 const one = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+// 저장된 메모 하나를 문서로
+export async function readDoc(rpc, id) {
+  const r = await rpc('pull', { p_note: id, p_after: 0 }), doc = new Y.Doc();
+  try {
+    Y.transact(doc, () => { if (r.snapshot) Y.applyUpdate(doc, fromB64(r.snapshot)); r.updates.forEach((u) => Y.applyUpdate(doc, fromB64(u))); });
+    return yDocToProsemirrorJSON(doc, 'default');
+  } finally { doc.destroy(); }
+}
+
 export class Library {
   // here: { id, json(), md(), title() } 지금 연 메모. toMd: 문서 → 마크다운
   constructor({ rpc, here, toMd }) { Object.assign(this, { rpc, here, toMd, notes: [] }); }
@@ -39,12 +48,8 @@ export class Library {
   async read(n) {
     const hit = texts.get(n.id);
     if (hit && hit.at === n.updated_at) return hit;
-    const r = await this.rpc('pull', { p_note: n.id, p_after: 0 }), doc = new Y.Doc();
-    try {
-      Y.transact(doc, () => { if (r.snapshot) Y.applyUpdate(doc, fromB64(r.snapshot)); r.updates.forEach((u) => Y.applyUpdate(doc, fromB64(u))); });
-      const json = yDocToProsemirrorJSON(doc, 'default'), v = { at: n.updated_at, md: json.content && json.content.length ? this.toMd(json) : '', files: filesIn(json) };
-      texts.set(n.id, v); return v;
-    } finally { doc.destroy(); }
+    const json = await readDoc(this.rpc, n.id), v = { at: n.updated_at, md: json.content && json.content.length ? this.toMd(json) : '', files: filesIn(json) };
+    texts.set(n.id, v); return v;
   }
   // 0 은 지금 연 메모. 화면에 있는 그대로 읽는다
   async note(k) {
