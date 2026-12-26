@@ -26,6 +26,8 @@ function saveChat(key, list) {
     try { localStorage.setItem(key, JSON.stringify(list.slice(-n).map(({ i, r, t, q, a, s }) => ({ i, r, t, q, a, s })))); return; } catch (e) { /* 줄여서 다시 */ }
   }
 }
+// 로그아웃할 때: 계정에 올라간 대화는 이 기기에서 지운다
+export function dropChats(uid) { try { for (const k of Object.keys(localStorage)) if (k.startsWith(keyOf(uid, '')) && loadChat(k).every((m) => m.s)) localStorage.removeItem(k); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } }
 export function dropChat(uid, note) { try { localStorage.removeItem(keyOf(uid, note)); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } }
 
 // 오늘 남은 양은 메모를 옮길 때마다 묻지 않고 5분 동안 기억한다
@@ -46,8 +48,8 @@ async function outside(e) {
 const STEP = { find: '메모 찾는 중…', list: '메모 찾는 중…', open: '메모 읽는 중…', file: '사진·파일 읽는 중…' };
 
 export class AiPanel {
-  constructor({ editor, host, uid, note, rpc, login, title, who, onNote }) {
-    Object.assign(this, { editor, host, uid, note, rpc, login, title, items: new Map(), gen: 0, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
+  constructor({ editor, host, uid, note, local, rpc, login, title, who, onNote }) {
+    Object.assign(this, { editor, host, uid, note, local, rpc, login, title, items: new Map(), gen: 0, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
     this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
     this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => editor.markdown.serialize(json).trim() });
     if (this.chat.length) saveChat(this.key, this.chat);   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
@@ -101,7 +103,7 @@ export class AiPanel {
   unsure() { clearTimeout(this.sureT); this.sure = false; this.clearBtn.replaceChildren(icon('trash')); this.clearBtn.setAttribute('aria-label', '대화 지우기'); this.clearBtn.classList.remove('sure'); }
   // 이 기기에만 있는 말을 올리고, 다른 기기에서 나눈 말을 받아 온다
   async pull() {
-    if (noServer || !this.uid || this.abort) return;
+    if (noServer || !this.uid || this.abort || this.local) return;
     if (this.pulling) { this.again = true; return; }
     this.pulling = true; const gen = this.gen, up = this.chat.filter((m) => !m.s);
     try {
@@ -113,6 +115,8 @@ export class AiPanel {
     } catch (e) { if (e.code === 'setup') noServer = true; else if (e.code !== 'net') console.error(e); }   // 못 올린 말은 다음에 다시 올린다
     finally { this.pulling = false; if (this.again) { this.again = false; this.pull(); } }
   }
+  // 기기에서 만든 메모가 서버의 번호를 받았다
+  move(note) { dropChat(this.uid, this.note); this.note = this.lib.here.id = note; this.key = keyOf(this.uid, note); this.local = false; if (this.chat.length) saveChat(this.key, this.chat); this.pull(); }
   redraw() {
     const low = this.stage.scrollHeight - this.stage.scrollTop - this.stage.clientHeight < 80, old = this.items;
     this.items = new Map(); this.log.replaceChildren();
@@ -122,7 +126,7 @@ export class AiPanel {
   async clear() {
     if (!this.sure) { this.sure = true; this.clearBtn.replaceChildren('지우기'); this.clearBtn.classList.add('sure'); this.sureT = setTimeout(() => this.unsure(), 3000); return; }
     this.halt(); this.gen++;
-    if (!noServer) try { await this.rpc('chat_clear', { p_note: this.note }); } catch (e) { if (e.code === 'setup') noServer = true; else { this.unsure(); toast(e.message); return; } }
+    if (!noServer && !this.local) try { await this.rpc('chat_clear', { p_note: this.note }); } catch (e) { if (e.code === 'setup') noServer = true; else { this.unsure(); toast(e.message); return; } }
     this.gen++; this.chat = []; this.items.clear(); this.log.replaceChildren(); try { localStorage.removeItem(this.key); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } this.sync();
   }
 

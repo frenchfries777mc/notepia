@@ -37,6 +37,7 @@ if (inApp) window.open = (url) => { if (/^(https?|mailto|tel):/i.test(String(url
 // 열어 둔 탭도 돌아왔을 때 새 버전이 나와 있으면 다시 연다. 쓰던 것이 있으면(idle 이 거짓이면) 다음에 한다
 const APP = /dist\/app\.js\?v=(\w+)/, mine = (APP.exec((document.querySelector('script[src*="dist/app.js"]') || {}).src) || [])[1];
 let checked = 0;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // 인터넷이 없어도 열리게
 export async function freshen(idle) {
   if (!mine || Date.now() - checked < 30000) return;
   checked = Date.now();
