@@ -113,6 +113,12 @@ try {
     w.ai = (r) => (looked(r) ? '봤어요' : '<look>open 0:' + /this was part 1.* of (\d+)/.exec(r.prompt)[1] + '</look>'); await ask('끝에 뭐라고 썼지'); assert.ok(looked(f.aiCalls.at(-1)).includes('꼬리말')); assert.equal(await c.getByText('앞부분만 읽었어요').count(), 0);
     assert.ok(f.aiCalls.every((r) => r.images || Buffer.byteLength(JSON.stringify(r)) < 38000)); assert.deepEqual(me.page.errors, []); await me.ctx.close(); await q.goto(f.url + '#/n/' + id);
   });
+  await step('새 버전이 나오면 열어 둔 탭도 저절로 바뀜', async () => {
+    const d = (await f.open(b, A)).page; await d.goto(f.url + '#/n/' + id); await d.locator('.tiptap[contenteditable=true]').waitFor(); await d.evaluate(() => { window.__old = 1; });
+    await d.route((u) => u.pathname === '/notepia/', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/app\.js\?v=\w+/, 'app.js?v=next1') }); });
+    await d.locator('.ai textarea').fill('쓰던 말'); await d.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await d.waitForTimeout(400); assert.equal(await d.evaluate(() => window.__old), 1);
+    await d.locator('.ai textarea').fill(''); await d.evaluate(() => { const n = Date.now; Date.now = () => n() + 60000; document.dispatchEvent(new Event('visibilitychange')); }); await d.waitForFunction(() => !window.__old && document.querySelector('.tiptap')); assert.ok(await d.evaluate(() => !!document.querySelector('script[src*="v=next1"]'))); await d.close();
+  });
   await step('사진 올리기, 상대에게 보이기, 글자 읽기, 지우기', async () => {
     aiText = '안녕'; const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await body(p).click(); await p.keyboard.press('Control+End'); await p.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png });
