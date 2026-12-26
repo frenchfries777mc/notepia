@@ -15,6 +15,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap';
 import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
+import { NoteLink, linkNotes } from './notelink.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
 
@@ -68,6 +69,7 @@ export const BLOCKS = [
   { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
   { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
+  { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
   { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
   { id: 'ul', label: '글머리 목록', icon: 'list', key: '리스트 bullet list', run: (c) => c.toggleBulletList() },
   { id: 'ol', label: '번호 목록', icon: 'num', key: '리스트 number list', run: (c) => c.toggleOrderedList() },
@@ -113,7 +115,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       Photo.configure({ onScan }), Attachment, Markdown,
-      Slash.configure({ act: onAct }),
+      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
@@ -157,7 +159,7 @@ export function anchor(editor, from, to) {
 }
 export function parseMd(editor, md) {
   const text = md.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return editor.markdown.parse(text).content || [];
+  return linkNotes(editor.markdown.parse(text).content || []);
 }
 export function replaceWith(editor, range, md) {
   const nodes = parseMd(editor, md), $f = editor.state.doc.resolve(range.from), $t = editor.state.doc.resolve(range.to);

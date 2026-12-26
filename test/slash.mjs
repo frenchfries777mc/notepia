@@ -21,8 +21,8 @@ async function note(opts) {
 try {
   const { p, ed, menu, names, ime, done } = await note();
   await step('한글을 조합하는 중에도 찾고, 엔터로 넣음', async () => {
-    await ed.click(); await p.keyboard.type('/'); await menu.waitFor(); assert.equal((await names()).length, 13);
-    await ime('ㅍ'); await p.waitForFunction(() => document.querySelectorAll('.slash button').length < 13); assert.equal((await names())[0], '표'); await ime('표'); assert.deepEqual(await names(), ['표']);
+    await ed.click(); await p.keyboard.type('/'); await menu.waitFor(); assert.equal((await names()).length, 14);
+    await ime('ㅍ'); await p.waitForFunction(() => document.querySelectorAll('.slash button').length < 14); assert.equal((await names())[0], '표'); await ime('표'); assert.deepEqual(await names(), ['표']);
     await done('표'); await p.keyboard.press('Enter'); await ed.locator('table').waitFor(); await menu.waitFor({ state: 'detached' }); assert.ok(!(await ed.innerText()).includes('/'));
     await p.keyboard.type('/'); await menu.waitFor(); assert.ok(!(await names()).includes('표')); await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); await p.keyboard.press('Backspace');
   });
@@ -34,7 +34,7 @@ try {
     await p.keyboard.press('Enter'); await p.keyboard.type('/없는말'); await menu.waitFor({ state: 'hidden' }); await p.keyboard.press('Enter'); assert.ok((await ed.innerText()).includes('/없는말'));
   });
   await step('사진은 빈 줄 자리에 들어가고, 다른 곳을 누르면 메뉴가 닫힘', async () => {
-    await p.keyboard.type('/사진'); const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]); await fc.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG }); await ed.locator('.photo').waitFor();
+    const opened = p.waitForEvent('filechooser'); await p.keyboard.type('/사진'); await menu.waitFor(); await p.keyboard.press('Enter'); const fc = await opened; await fc.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: PNG }); await ed.locator('.photo').waitFor();
     assert.equal(await ed.locator('p', { hasText: '/없는말' }).evaluate((e) => e.nextElementSibling.className.includes('photo')), true);
     await ed.locator(':scope > p').last().click(); await p.keyboard.type('/'); await menu.waitFor(); await p.locator('.title').click(); await menu.waitFor({ state: 'detached' });
   });

@@ -168,6 +168,24 @@ try {
     await f.as(D.id, '', (k) => k.query('select notepia_remove($1, $2)', [ours, C.id])); await box.fill(''); await box.fill('공동'); await names([]);
     assert.deepEqual(m.errors, []); await me.ctx.close(); await other.ctx.close();
   });
+  await step('[[ 로 메모를 잇고, 이름이 바뀌어도 이어지며, 볼 수 없는 사람에게는 제목도 안 보임', async () => {
+    const me = await f.open(b, A, { ai: (r) => '<edit>\n고침 ' + /\[[^\]\n]*\]\(\S+\)/.exec(r.prompt.split('<note>')[1])[0] + ' 끝\n</edit>' }), m = me.page, link = m.locator('.tiptap .note-link'), pick = m.getByRole('listbox', { name: '메모 링크' }).locator('button');
+    const saved = () => wait(async () => (await m.locator('.status').innerText()) === '저장됨', '저장'), make = async (title) => { await m.goto(f.url); await m.getByRole('button', { name: '새 메모' }).first().click(); await m.locator('.title').fill(title); await m.locator('.note', { hasText: title }).waitFor(); return m.url().split('/n/')[1]; };
+    const to = await make('비밀 계획 [초안]'), from = await make('공유 메모'), type = (t) => m.keyboard.type(t);
+    await m.locator('.tiptap').click(); await type('참고[[비밀 계'); await pick.first().waitFor(); assert.equal(await pick.count(), 1); await m.keyboard.press('Enter'); await type('를 보세요');
+    await link.waitFor(); assert.equal(await link.innerText(), '비밀 계획 [초안]'); assert.equal((await first(m)), '참고비밀 계획 [초안]를 보세요');
+    await type(' [[공유 메'); await m.waitForTimeout(150); assert.equal(await pick.count(), 0); await m.keyboard.press('Escape'); await m.keyboard.press('Enter');   // 지금 연 메모는 안 나온다
+    await type('/메모링크'); await m.locator('.slash button').first().waitFor(); await m.keyboard.press('Enter'); await pick.first().waitFor(); await type('비밀 계획 [초안]]]'); await wait(async () => (await pick.count()) === 1, '닫는 괄호까지 써도 남음'); await pick.first().click(); await wait(async () => (await link.count()) === 2, '눌러서 넣음');
+    await m.keyboard.press('Backspace'); await wait(async () => (await link.count()) === 1, '지우기'); await type('```'); await m.keyboard.press('Enter'); await type('[[비밀'); await m.waitForTimeout(150); assert.equal(await pick.count(), 0); await saved();
+    const raw = (await f.pool.query("select string_agg(encode(decode(data, 'base64'), 'escape'), '') s from notepia_updates where note_id = $1", [from])).rows[0].s; assert.ok(raw.includes(to)); assert.ok(!raw.includes(Buffer.from('초안').toString('latin1').replace(/[^ -~]/g, (c) => '\\' + c.charCodeAt(0).toString(8))), '제목이 문서에 남지 않음');
+    await f.as(A.id, '', (k) => k.query('select notepia_invite($1, $2)', [from, B.name])); await q.goto(f.url + '#/n/' + from); await q.locator('.note-link.gone').waitFor(); assert.ok(!(await q.locator('body').innerText()).includes('비밀 계획 [초안]')); assert.equal(await q.locator('.note-link').innerText(), '볼 수 없는 메모');
+    await q.locator('.note-link').click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor();
+    await link.click(); await wait(async () => m.url().endsWith(to) && (await m.locator('.title').count()) === 1 && (await m.locator('.title').inputValue()) === '비밀 계획 [초안]', '링크로 이동'); await m.locator('.title').fill('새 이름'); await m.locator('.note', { hasText: '새 이름' }).waitFor(); await m.goBack(); await wait(async () => (await link.count()) === 1 && (await link.innerText()) === '새 이름', '바뀐 이름');
+    await f.as(A.id, '', (k) => k.query('select notepia_settings($1, true, $2)', [to, 'view'])); await q.goto(f.url); await q.reload(); await q.goto(f.url + '#/n/' + from); await wait(async () => (await q.locator('.note-link').count()) === 1 && (await q.locator('.note-link').innerText()) === '새 이름', '볼 수 있게 되면 보임');
+    await f.as(A.id, '', (k) => k.query('select notepia_settings($1, true, $2)', [from, 'view'])); const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + from); await wait(async () => (await g.locator('.note-link').count()) === 1 && (await g.locator('.note-link').innerText()) === '새 이름', '로그인 없이도'); await g.locator('.note-link').click(); await g.waitForURL((u) => u.href.endsWith(to)); assert.equal(g.context().pages().length, 1); assert.deepEqual(g.errors, []); await g.close();
+    await m.locator('.ai textarea').fill('고쳐 줘'); await m.keyboard.press('Enter'); await m.locator('.ai').getByText('바꾸기').click(); await wait(async () => (await first(m)) === '고침 새 이름 끝' && (await link.count()) === 1, 'AI 가 고쳐도 링크가 남음');
+    assert.deepEqual(me.page.errors, []); await me.ctx.close(); await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap').waitFor();
+  });
   await step('새 버전이 나오면 열어 둔 탭도 저절로 바뀜', async () => {
     const d = (await f.open(b, A)).page; await d.goto(f.url + '#/n/' + id); await d.locator('.tiptap[contenteditable=true]').waitFor(); await d.evaluate(() => { window.__old = 1; });
     await d.route((u) => u.pathname === '/notepia/', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/app\.js\?v=\w+/, 'app.js?v=next1') }); });
