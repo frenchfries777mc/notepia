@@ -1,4 +1,4 @@
-// 이전 버전: 고치기 시작할 때, 쓰는 동안 3분마다, 한꺼번에 많이 지우기 직전, 되돌리기 직전의 글을 서버에 남긴다(notepia_version_save).
+// 이전 버전: 고치기 시작할 때, 쓰는 동안 3분마다, 한꺼번에 많이 지우기 직전, AI 가 고치기 직전, 되돌리기 직전의 글을 서버에 남긴다(notepia_version_save).
 // 되돌리기는 보통 편집과 똑같이 실시간으로 퍼지므로, 함께 쓰는 사람 화면도 같이 바뀌고 권한도 DB 가 똑같이 확인한다.
 import { Editor } from '@tiptap/core';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
@@ -31,7 +31,7 @@ export class History {
     if (remote && t.before.eq(t.doc)) return;
     if (remote && !this.began && !isEmpty(t.before)) this.at = null;   // 연 뒤에 남이 고쳤으면 지금 모습이다
     if (remote && !this.touched) return;
-    if (wiped(t, remote)) this.add(t.before, null, true);
+    if (t.getMeta('ai') || wiped(t, remote)) this.add(t.before, null, true);
     else if (!this.began) this.add(t.before, this.at, false);
     if (remote) return;
     this.began = this.touched = true;

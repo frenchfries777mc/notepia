@@ -5,7 +5,7 @@ import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { fromB64 } from './sync.js';
 import { fileBlob } from './api.js';
 import { fileText, pdfPages } from './files.js';
-import { bytes, parts, see } from './ai.js';
+import { bytes, parts, see, unlabel } from './ai.js';
 
 const PAGE = 60, HITS = 8;
 const texts = new Map(), files = new Map(), asked = new Map();   // 메모 번호 → { at, md, files } / 파일 경로 → 읽은 글 / 사진 경로 → 그때 질문. 로그인한 사람이 바뀌면 비운다
@@ -103,7 +103,7 @@ export class Library {
       while (next <= this.notes.length) {
         const k = next++; if (signal.aborted) return;
         let n; try { n = await this.note(k); } catch (e) { if (e.code !== 'notepia_not_found') missed++; continue; }
-        const title = String(n.title || '').toLowerCase(), body = n.md + n.files.filter((f) => files.has(f.path)).map((f) => '\n[' + f.name + '] ' + files.get(f.path)).join(''), low = body.toLowerCase();
+        const title = String(n.title || '').toLowerCase(), body = unlabel(n.md) + n.files.filter((f) => files.has(f.path)).map((f) => '\n[' + f.name + '] ' + files.get(f.path)).join(''), low = body.toLowerCase();
         let score = 0; const at = [];
         for (const w of words) { const i = low.indexOf(w); if (title.includes(w)) score += 12; if (i >= 0) { score += 8 + Math.min(4, low.split(w).length - 2); at.push(i); } }
         if (score) found.push({ k, n, score, body, at: at.sort((a, b) => a - b) });

@@ -88,12 +88,12 @@ export async function start() {
         } else { if (ev === 'phx_leave') me.topics.delete(topic); ack('ok'); }
       });
     });
-    await ctx.route(AI + '/**', (route) => {
+    await ctx.route(AI + '/**', async (route) => {
       const q = route.request();
       if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
       if (q.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: { on: true, me: { left: opts.left ?? 0.8 } } });
       const b = q.postDataJSON(); aiCalls.push(b);
-      const text = opts.ai ? opts.ai(b) : '**답**이에요';
+      const text = opts.ai ? await opts.ai(b) : '**답**이에요';
       if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });
       return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: text.match(/[\s\S]{1,12}/g).map((t) => 'data: ' + JSON.stringify({ t }) + '\n\n').join('') + 'data: ' + JSON.stringify({ done: 1, stop: opts.stop || 'end_turn', q: { left: 0.75 } }) + '\n\n' });
     });
