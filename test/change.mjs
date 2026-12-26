@@ -6,6 +6,7 @@ const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('play
 const f = await start(), b = await chromium.launch(), tag = Date.now().toString(36).slice(-6), A = await f.addUser('c' + tag, '주인'), B = await f.addUser('d' + tag, '친구');
 const wait = async (fn, what) => { for (let i = 0; i < 80; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('기다렸지만 안 됨: ' + what); };
 const step = async (name, fn) => { await fn(); console.log('ok', name); };
+// 대화창에서 메모로 막 돌아온 직후(0.5초쯤)에는 Home, End 로 옮긴 커서가 누른 자리로 돌아간다(전부터 그랬다). 그래서 누른 뒤 잠깐 기다린다
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const w = { may: 'CHANGE', reply: '', gate: null }, seen = [];
 w.ai = (r) => { if (r.prompt.startsWith('<said>')) { w.gate = r; return w.may; } seen.push(r); return typeof w.reply === 'function' ? w.reply(r) : w.reply; };
@@ -40,12 +41,12 @@ try {
   });
   await step('기다리는 동안 다른 곳을 쓰면 둘 다 남고, 같은 곳이면 그만둠', async () => {
     await fresh(['하나', '둘', '셋']); const during = async (s, reply, act) => { let go; const held = new Promise((ok) => { go = ok; }), k = seen.length; const done = ask(s, async () => { await held; return reply; }); await wait(() => seen.length > k, '보냄'); await act(); go(); await done; };
-    await during('셋 고쳐 줘', '<edit at="3">셋 고침</edit>', async () => { await t.locator('p').first().click(); await p.keyboard.press('Home'); await p.waitForTimeout(150); await p.keyboard.type('새 줄'); await p.keyboard.press('Enter'); });
+    await during('셋 고쳐 줘', '<edit at="3">셋 고침</edit>', async () => { await t.locator('p').first().click(); await p.waitForTimeout(600); await p.keyboard.press('Home'); await p.keyboard.type('새 줄'); await p.keyboard.press('Enter'); });
     assert.deepEqual(await blocks(), ['P:새 줄', 'P:하나', 'P:둘', 'P:셋 고침']);
-    await during('둘 고쳐 줘', '<edit at="3">덮어씀</edit>\n고쳤어요.', async () => { await t.locator('p').nth(2).click(); await p.keyboard.press('End'); await p.waitForTimeout(150); await p.keyboard.type('!!'); });
+    await during('둘 고쳐 줘', '<edit at="3">덮어씀</edit>\n고쳤어요.', async () => { await t.locator('p').nth(2).click(); await p.waitForTimeout(600); await p.keyboard.press('End'); await p.keyboard.type('!!'); });
     assert.equal((await blocks())[2], 'P:둘!!'); await last().getByText('그 사이 글이 바뀌어서').waitFor(); assert.ok(!(await bubble()).includes('고쳤어요'));
     const id = p.url().split('/n/')[1]; await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel('초대할 사람').fill(B.name); await p.locator('dialog form select').selectOption('edit'); await p.getByRole('button', { name: '초대', exact: true }).click(); await p.locator('.members').getByText('친구').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
-    await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap[contenteditable=true]').waitFor(); await during('넷째 고쳐 줘', '<edit at="4">친구와 함께</edit><add after="2">사이</add>', async () => { await q.locator('.tiptap p').first().click(); await q.keyboard.press('Home'); await p.waitForTimeout(150); await q.keyboard.type('친구 줄'); await q.keyboard.press('Enter'); await wait(async () => (await blocks())[0] === 'P:친구 줄', '친구 글'); });
+    await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap[contenteditable=true]').waitFor(); await during('넷째 고쳐 줘', '<edit at="4">친구와 함께</edit><add after="2">사이</add>', async () => { await q.locator('.tiptap p').first().click(); await p.waitForTimeout(600); await q.keyboard.press('Home'); await q.keyboard.type('친구 줄'); await q.keyboard.press('Enter'); await wait(async () => (await blocks())[0] === 'P:친구 줄', '친구 글'); });
     const want = ['P:친구 줄', 'P:새 줄', 'P:하나', 'P:사이', 'P:둘!!', 'P:친구와 함께']; assert.deepEqual(await blocks(), want); await wait(async () => (await blocks(q)).join() === want.join(), '친구 화면도');
   });
   await step('사진은 고쳐도 남고, 옮기고 지울 수 있음. 표와 고른 글', async () => {
