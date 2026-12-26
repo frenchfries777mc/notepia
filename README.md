@@ -1,10 +1,10 @@
 # Notepia
 
-표, 수식, 사진을 담고 여러 사람이 함께 편집하는 메모장. 메모마다 따로인 탈로릭 대화창에서 묻고 고칠 수 있고, 탈로릭은 내가 열 수 있는 모든 메모와 그 안의 사진·파일을 찾아 읽어요.
+표, 수식, 사진을 담고 여러 사람이 함께 편집하는 메모장. 메모마다 따로인 탈로릭 대화창에서 묻고 고치고 새 메모를 만들 수 있고, 탈로릭은 내가 열 수 있는 모든 메모와 그 안의 사진·파일을 찾아 읽어요.
 아이폰을 뺀 안드로이드, 윈도우, 맥 설치 파일을 만들어요. 아이폰 앱은 Apple 개발자 계정이 있어야 만들 수 있어요.
 
 ## 구조
-- `src/`: 화면. Tiptap 편집기 + Yjs. `sync.js` 가 실시간 편집, `ai.js` 가 탈로릭 AI(ff-ai), `library.js` 가 AI 의 메모 찾기, `search.js` 가 목록에서 제목과 본문 찾기, `files.js` 와 `oldfiles.js`(hwp, doc, xls, ppt)가 첨부 파일 읽기, `popup.js` 와 `hangul.js` 가 `/` 메뉴의 목록과 한글 찾기, `shell.js` 가 설치한 앱에서만 다른 일을 맡아요.
+- `src/`: 화면. Tiptap 편집기 + Yjs. `sync.js` 가 실시간 편집, `ai.js` 가 탈로릭 AI(ff-ai), `library.js` 가 AI 의 메모 찾기, `newnote.js` 가 AI 가 쓴 글로 새 메모 만들기, `search.js` 가 목록에서 제목과 본문 찾기, `files.js` 와 `oldfiles.js`(hwp, doc, xls, ppt)가 첨부 파일 읽기, `popup.js` 와 `hangul.js` 가 `/` 메뉴의 목록과 한글 찾기, `shell.js` 가 설치한 앱에서만 다른 일을 맡아요.
 - `supabase/migrations/`: 표, 권한, 파일 저장소. **권한은 전부 DB 가 정해요.** 화면은 `notepia_*` 함수로만 읽고 써요.
 - `src-tauri/`: 설치하는 앱의 껍데기(Tauri 2). 웹 주소를 그대로 열어서, 화면을 고치면 앱을 다시 설치하지 않아도 바뀌어요. 대신 인터넷이 있어야 켜져요.
 - `dist/`: 빌드 결과. 웹 주소로도 열 수 있게 커밋해요. `src/` 를 고치면 `node build.mjs` 를 다시 돌려 주세요.
