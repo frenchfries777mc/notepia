@@ -7,7 +7,7 @@ import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
 import { forget } from './library.js';
-import { webBase, onLoginCode, beforeClose } from './shell.js';
+import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
 const state = { user: null, name: '', notes: [], q: '', cur: null, opening: 0 };
@@ -209,7 +209,7 @@ function show(c) {
 
   main.replaceChildren(
     h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
-      h('button', { type: 'button', class: 'ghost', onclick: () => c.panel.toggle() }, icon('ai'), h('span', { class: 'wide-only' }, 'AI')),
+      h('button', { type: 'button', class: 'ghost ai-btn', 'aria-label': 'AI', onclick: () => c.panel.toggle() }, icon('ai')),
       info.role === 'owner' && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
       info.role === 'owner' && h('button', { type: 'button', class: 'ghost', 'aria-label': '메모 지우기', onclick: () => removeNote(c) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
@@ -289,6 +289,8 @@ window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', (e) => { if (state.cur && (state.cur.sync.dirty || state.cur.saveName)) { state.cur.sync.flush(); if (state.cur.saveName) state.cur.saveName(); e.preventDefault(); } });
 beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast('Google 로그인을 마치지 못했어요. 다시 해 주세요.'); else if (loginDlg) loginDlg.close(); }).catch(console.error);
+const idle = () => { const c = state.cur; return !document.querySelector('dialog[open]') && !(c && (c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') freshen(idle); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); } });
 drawAccount(); drawList();
 sb.auth.getSession().then(({ data }) => {

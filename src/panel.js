@@ -66,11 +66,12 @@ export class AiPanel {
         h('button', { type: 'button', class: 'ghost', 'aria-label': '대화창 닫기', onclick: () => { this.close(); remember(false); } }, icon('close'))),
       this.stage,
       h('form', { class: 'ai-composer', onsubmit: (e) => { e.preventDefault(); if (this.abort) this.halt(); else this.send(); } }, this.card, h('div', { class: 'ai-pill' }, this.input, this.sendBtn)));
-    host.append(this.el);
+    this.tab = h('button', { type: 'button', class: 'ai-tab', 'aria-label': 'AI', onclick: () => this.toggle() }, h('img', { src: 'img/taloric.svg', alt: '' }), 'AI');   // 닫혀 있을 때 오른쪽 가장자리에 남는 탭
+    host.append(this.el, this.tab);
     this.chat.forEach((m) => this.draw(m)); this.fit(); this.sync();
   }
   // 넓은 화면에서는 닫아 둔 적이 없으면 처음부터 옆에 떠 있다
-  auto() { if (this.uid && window.innerWidth >= 1100 && remembered() !== '0') this.show(); }
+  auto() { if (this.uid && window.innerWidth >= 1000 && remembered() !== '0') this.show(); }
   toggle() { if (this.el.hidden) { if (this.show()) { remember(true); this.input.focus(); } } else { this.close(); remember(false); } }
   show() {
     if (!this.uid) { this.login(); return false; }
@@ -79,6 +80,7 @@ export class AiPanel {
     if (Date.now() - leftAt > 300000) { leftAt = Date.now(); usage().then((v) => this.setLeft(v)); }
     return true;
   }
+  busy() { return !!(this.abort || this.sel || this.input.value.trim()); }
   close() { this.halt(); this.el.hidden = true; this.host.classList.remove('asking'); }
   halt() { if (this.abort) this.abort.abort(); }
   setLeft(v) { if (v == null) return; left = v; leftAt = Date.now(); this.left.textContent = '오늘 ' + (v <= 0 ? 0 : Math.max(1, Math.round(v * 100))) + '% 남음'; }

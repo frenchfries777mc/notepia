@@ -33,3 +33,16 @@ export async function beforeClose(save) {
   });
 }
 if (inApp) window.open = (url) => { if (/^(https?|mailto|tel):/i.test(String(url))) openOutside(String(url)); return null; };   // 메모 속 링크
+
+// 열어 둔 탭도 돌아왔을 때 새 버전이 나와 있으면 다시 연다. 쓰던 것이 있으면(idle 이 거짓이면) 다음에 한다
+const APP = /dist\/app\.js\?v=(\w+)/, mine = (APP.exec((document.querySelector('script[src*="dist/app.js"]') || {}).src) || [])[1];
+let checked = 0;
+export async function freshen(idle) {
+  if (!mine || Date.now() - checked < 30000) return;
+  checked = Date.now();
+  try {
+    const r = await fetch(location.pathname, { cache: 'no-cache' }), v = r.ok && (APP.exec(await r.text()) || [])[1];
+    if (!v || v === mine || !idle() || sessionStorage.getItem('notepia.v') === v) return;   // 같은 버전으로 두 번 다시 열지 않는다
+    sessionStorage.setItem('notepia.v', v); location.reload();
+  } catch (e) { /* 끊겨 있으면 다음에 */ }
+}
