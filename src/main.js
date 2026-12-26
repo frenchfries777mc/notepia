@@ -9,7 +9,7 @@ import { AiPanel, dropChat } from './panel.js';
 import { webBase, onLoginCode, beforeClose } from './shell.js';
 
 const root = document.getElementById('app');
-const state = { user: null, name: '', notes: [], q: '', trash: false, cur: null, opening: 0 };
+const state = { user: null, name: '', notes: [], q: '', cur: null, opening: 0 };
 const titleOf = (n) => n.title || '제목 없음';
 const say = (e) => toast(e && e.message ? e.message : '요청을 처리하지 못했어요.');
 const idFromHash = () => (/^#\/n\/([0-9a-f-]{36})$/.exec(location.hash) || [])[1] || null;
@@ -43,10 +43,9 @@ function drawList() {
     h('span', { class: 'name' }, titleOf(n)), h('span', { class: 'marks' }, n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
     h('span', { class: 'dim' }, (n.owner ? n.owner + ' · ' : '') + when(n.updated_at)));
   const group = (label, list) => list.length ? [h('h2', {}, label), ...list.map(row)] : [];
-  const mine = hit.filter((n) => n.role === 'owner' && !n.trashed), shared = hit.filter((n) => n.role !== 'owner'), bin = hit.filter((n) => n.trashed);
+  const mine = hit.filter((n) => n.role === 'owner'), shared = hit.filter((n) => n.role !== 'owner');
   listEl.replaceChildren(...group('내 메모', mine), ...group('공유받은 메모', shared),
-    ...(state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []),
-    ...(bin.length ? [h('button', { type: 'button', class: 'bin', 'aria-expanded': String(state.trash), onclick: () => { state.trash = !state.trash; drawList(); } }, icon('trash'), '휴지통 ' + bin.length), ...(state.trash ? bin.map(row) : [])] : []));
+    ...(state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
 }
 function when(iso) {
   const d = new Date(iso), s = (Date.now() - d) / 1000;
@@ -92,6 +91,22 @@ async function closeNote() {
   c.panel.close(); clearTimeout(c.nameT); if (c.saveName) c.saveName();
   c.editor.destroy(); await c.sync.close().catch(() => {});
 }
+// 서버는 표시(trash)해 둔 메모만 지운다. 표시하면 함께 보던 사람이 먼저 나가고, 그다음 파일과 메모를 지운다.
+async function removeNote(c) {
+  if (!(await confirmBox('메모 지우기', '되돌릴 수 없어요.', '지우기')) || state.cur !== c) return;
+  const uid = state.user.id, name = c.saveName; c.saveName = null; await closeNote(); blank(h('p', { class: 'dim' }, '지우는 중…'));
+  const here = () => idFromHash() === c.id && !state.cur;
+  try {
+    await rpc('trash', { p_note: c.id, p_on: true });
+    await removeFiles(c.id); await rpc('delete', { p_note: c.id }); dropChat(uid, c.id);
+    if (here()) location.hash = '';
+  } catch (e) {
+    await rpc('trash', { p_note: c.id, p_on: false }).catch(() => {});
+    if (name) name();
+    say(e); if (here()) route();
+  }
+  refresh();
+}
 async function route() {
   const id = idFromHash(), turn = ++state.opening;
   root.classList.toggle('open', !id && !!state.user);
@@ -103,7 +118,8 @@ async function route() {
   try {
     const info = await rpc('info', { p_note: id });
     if (turn !== state.opening) return;
-    const canEdit = !!state.user && info.role !== 'view' && !info.trashed;
+    if (info.trashed) await rpc('trash', { p_note: id, p_on: false });   // 지우다가 끊긴 메모는 보통 메모로 되돌린다
+    const canEdit = !!state.user && info.role !== 'view';
     const c = { id, info, canEdit };
     sync = c.sync = new NoteSync({ id, canEdit, rpc, channel: (n) => sb.channel('notepia:' + n, { config: { private: true, broadcast: { self: false } } }),
       on: { status: (s) => c.status && c.status(s), meta: () => reload(c), denied: () => { c.stale = true; if (state.cur === c) { toast('이 메모의 권한이 바뀌었어요.'); refresh(); route(); } },
@@ -124,8 +140,8 @@ async function reload(c) {
   try {
     const info = await rpc('info', { p_note: c.id });
     if (state.cur !== c) return;
-    const able = !!state.user && info.role !== 'view' && !info.trashed;
-    if (able !== c.canEdit || info.trashed !== c.info.trashed) { c.stale = true; toast(able ? '이제 편집할 수 있어요.' : '이제 읽기만 할 수 있어요.'); route(); refresh(); return; }
+    const able = !!state.user && info.role !== 'view';
+    if (able !== c.canEdit) { c.stale = true; toast(able ? '이제 편집할 수 있어요.' : '이제 읽기만 할 수 있어요.'); route(); refresh(); return; }
     c.info = info; c.drawInfo(); refresh();
   } catch (e) { if (e.code === 'notepia_not_found' && state.cur === c) { c.stale = true; refresh(); route(); } }
 }
@@ -147,7 +163,7 @@ function show(c) {
   c.drawInfo = () => {
     if (document.activeElement !== title && !c.saveName) title.value = c.info.title;
     document.title = titleOf(c.info) + ' - Notepia';
-    tag.textContent = c.info.trashed ? '휴지통' : canEdit ? (c.info.is_public ? '공개' : '') : '열람 전용'; tag.hidden = !tag.textContent;
+    tag.textContent = canEdit ? (c.info.is_public ? '공개' : '') : '열람 전용'; tag.hidden = !tag.textContent;
   };
   const drawPeople = () => people.replaceChildren(...[...c.sync.awareness.getStates()].filter(([, s], i, all) => s.user && s.user.uid !== (state.user && state.user.id) && all.findIndex(([, o]) => o.user && o.user.uid === s.user.uid) === i).slice(0, 5).map(([, s]) => h('span', { title: String(s.user.name).slice(0, 30), style: 'background:' + (/^#[0-9a-f]{6}$/i.test(s.user.color) ? s.user.color : '#777') }, [...String(s.user.name)][0] || '?')));
   c.sync.awareness.on('change', drawPeople);
@@ -193,11 +209,9 @@ function show(c) {
   main.replaceChildren(
     h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
       h('button', { type: 'button', class: 'ghost', onclick: () => c.panel.toggle() }, icon('ai'), h('span', { class: 'wide-only' }, 'AI')),
-      info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
-      info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', 'aria-label': '휴지통으로', onclick: () => rpc('trash', { p_note: c.id, p_on: true }).then(() => { toast('휴지통으로 옮겼어요.'); location.hash = ''; refresh(); }, say) }, icon('trash')),
+      info.role === 'owner' && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
+      info.role === 'owner' && h('button', { type: 'button', class: 'ghost', 'aria-label': '메모 지우기', onclick: () => removeNote(c) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
-    ...(info.trashed ? [h('div', { class: 'notice' }, h('button', { type: 'button', onclick: () => rpc('trash', { p_note: c.id, p_on: false }).then(() => { c.stale = true; route(); refresh(); }, say) }, '되살리기'),
-      h('button', { type: 'button', onclick: async () => { if (!(await confirmBox('완전히 지우기', '되돌릴 수 없어요.', '완전히 지우기'))) return; try { await removeFiles(c.id); await rpc('delete', { p_note: c.id }); dropChat(state.user.id, c.id); location.hash = ''; refresh(); } catch (e) { say(e); } } }, '완전히 지우기'))] : []),
     ...(canEdit ? [tools, picker] : []),
     h('div', { class: 'scroll' }, body), bubble);
 

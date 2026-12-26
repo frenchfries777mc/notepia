@@ -13,13 +13,12 @@ const MESSAGES = {
   notepia_login: '로그인이 필요해요.',
   notepia_not_found: '메모가 없거나 볼 수 있는 권한이 없어요.',
   notepia_forbidden: '이 메모에서는 할 수 없는 일이에요.',
-  notepia_note_limit: '메모는 500개까지 만들 수 있어요. 휴지통을 비워 주세요.',
+  notepia_note_limit: '메모는 500개까지 만들 수 있어요.',
   notepia_member_limit: '한 메모에는 50명까지 초대할 수 있어요.',
   notepia_no_user: '그 아이디를 찾지 못했어요.',
   notepia_self: '나는 이미 이 메모의 주인이에요.',
   notepia_bad_email: '구글 이메일 주소를 확인해 주세요. Frenchfries777 계정은 아이디로 초대해 주세요.',
-  notepia_too_big: '메모가 너무 커요. 나눠서 저장해 주세요.',
-  notepia_not_trashed: '휴지통에 있는 메모만 완전히 지울 수 있어요.'
+  notepia_too_big: '메모가 너무 커요. 나눠서 저장해 주세요.'
 };
 export class ApiError extends Error {
   constructor(code, message) { super(message); this.code = code; }

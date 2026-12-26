@@ -47,7 +47,6 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .note .marks .icon { width: 14px; height: 14px; display: block; }
 .note .dim { grid-column: 1 / -1; font-size: 13px; }
 .pad { padding: 0 10px; }
-.bin { margin-top: 16px; border-color: transparent; color: var(--dim); }
 .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); }
 .account .name { flex: 1; }
 
@@ -67,7 +66,6 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .tools > select { border-color: transparent; margin-right: 6px; }
 .table-tools { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; padding-top: 4px; }
 .table-tools button { min-height: 28px; font-size: 13px; padding: 2px 8px; }
-.notice { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 24px; border-block: 1px solid var(--line); background: var(--side); }
 .scroll { flex: 1; overflow-y: auto; }
 .page { max-width: 820px; margin: 0 auto; padding: 24px 24px 40vh; }
 .blank { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }

@@ -80,6 +80,15 @@ try {
   await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
     await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
   });
-  await step('휴지통, 되살리기', async () => { await p.getByRole('button', { name: '휴지통으로' }).click(); await p.locator('.bin').click(); await p.locator('.note', { hasText: '시험 메모' }).click(); await p.getByRole('button', { name: '되살리기' }).click(); await p.locator('.tiptap[contenteditable=true]').waitFor(); });
+  await step('지우다 실패하면 메모가 그대로 남음', async () => {
+    await p.route('**/rpc/notepia_delete', (r) => r.abort()); await p.getByRole('button', { name: '메모 지우기' }).click(); await p.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click();
+    await p.getByText('서버에 연결하지 못했어요').waitFor(); await p.locator('.tiptap[contenteditable=true]').waitFor(); assert.ok((await text(p)).includes('안녕')); await p.unroute('**/rpc/notepia_delete');
+  });
+  await step('취소하면 남고, 지우면 바로 사라짐', async () => {
+    await p.getByRole('button', { name: '메모 지우기' }).click(); await p.getByRole('button', { name: '취소', exact: true }).click(); assert.equal(await p.locator('.note', { hasText: '시험 메모' }).count(), 1);
+    await p.getByRole('button', { name: '메모 지우기' }).click(); await p.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click();
+    await wait(async () => (await p.locator('.note', { hasText: '시험 메모' }).count()) === 0 && !p.url().includes('/n/'), '목록에서 사라짐'); assert.equal(await p.getByText('휴지통').count(), 0);
+    await p.goto(f.url + '#/n/' + id); await p.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor();
+  });
   assert.deepEqual([...p.errors, ...q.errors], []); console.log('E2E_OK');
 } catch (e) { await p.screenshot({ path: '/tmp/e2e-a.png' }); await q.screenshot({ path: '/tmp/e2e-b.png' }); console.error(e.message, p.errors, q.errors); process.exitCode = 1; } finally { await b.close(); await f.stop(); }
