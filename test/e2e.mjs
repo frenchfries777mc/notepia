@@ -48,10 +48,10 @@ try {
   });
   const pick = async (pg) => { await pg.locator('.tiptap > p').first().click({ clickCount: 3 }); await pg.locator('.bubble').waitFor({ state: 'visible' }); };
   const chat = p.locator('.ai'), say = async (t) => { await chat.locator('textarea').fill(t); await p.keyboard.press('Enter'); }, last = () => chat.locator('.bot').last();
-  await step('고른 글을 대화창에 붙여 묻고, 단추를 눌러야만 바뀜', async () => {
-    aiText = '맞춤법을 고쳤어요.\n<edit>\n고친 글이에요.\n</edit>'; await pick(p); const before = await first(p); assert.equal(await p.locator('.bubble button').count(), 1); await p.locator('.bubble').getByText('물어보기').click(); await chat.locator('.ai-card').waitFor(); await p.locator('.bubble').waitFor({ state: 'hidden' });
-    await say('맞춤법 고쳐 줘'); await last().getByText('바꾸기').waitFor(); assert.equal(await first(p), before); assert.ok(!(await last().innerText()).includes('<edit>')); const c = f.aiCalls.at(-1); assert.equal(c.task, 'free.ask'); assert.ok(c.prompt.includes('<selection>'));
-    await last().getByText('바꾸기').click(); await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜'); assert.equal(await chat.locator('.ai-card').isVisible(), false);
+  await step('고른 글을 대화창에 붙여 말하면 단추 없이 바뀜', async () => {
+    aiText = (r) => (r.prompt.startsWith('<said>') ? 'CHANGE' : '<edit at="selection">\n고친 글이에요.\n</edit>\n맞춤법을 고쳤어요.'); await pick(p); assert.equal(await p.locator('.bubble button').count(), 1); await p.locator('.bubble').getByText('물어보기').click(); await chat.locator('.ai-card').waitFor(); await p.locator('.bubble').waitFor({ state: 'hidden' });
+    await say('맞춤법 고쳐 줘'); await last().getByText('되돌리기').waitFor(); assert.equal(await last().locator('.ai-bubble').innerText(), '맞춤법을 고쳤어요.'); const c = f.aiCalls.at(-2); assert.equal(c.task, 'free.ask'); assert.ok(c.prompt.includes('<selection at="1">'), c.prompt);
+    await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜'); assert.equal(await chat.locator('.ai-card').isVisible(), false);
   });
   await step('오늘 남은 양은 글 없이 동그란 게이지로 보임', async () => {
     const use = chat.locator('.ai-use'); await chat.getByRole('img', { name: '오늘 75% 남음' }).waitFor(); assert.equal(await use.innerText(), ''); assert.equal(await use.locator('.fg').getAttribute('stroke-dasharray'), '75 100');
@@ -59,10 +59,10 @@ try {
       const o = await f.open(b, A, { left }); await o.page.goto(f.url + '#/n/' + id); await o.page.getByRole('img', { name }).waitFor(); assert.equal(await o.page.locator('.ai-use').getAttribute('class'), cls); await o.ctx.close();
     }
   });
-  await step('답을 기다리는 동안 글이 바뀌면 덮어쓰지 않음', async () => {
-    await pick(p); await p.locator('.bubble').getByText('물어보기').click(); await say('더 짧게'); await wait(async () => (await chat.locator('.bot').count()) === 2 && (await last().getByText('바꾸기').count()) === 1, '답'); assert.ok(f.aiCalls.at(-1).prompt.includes('User: (about: '));
+  await step('확실하지 않아 단추로 물은 사이 글이 바뀌면 덮어쓰지 않음', async () => {
+    aiText = (r) => (r.prompt.startsWith('<said>') ? 'NO' : '<edit at="selection">짧은 글</edit>\n줄였어요.'); await pick(p); await p.locator('.bubble').getByText('물어보기').click(); await say('더 짧게'); await wait(async () => (await chat.locator('.bot').count()) === 2 && (await last().getByText('메모 고치기').count()) === 1, '답'); assert.ok(!(await last().innerText()).includes('줄였어요')); assert.ok(f.aiCalls.at(-2).prompt.includes('User: (about: '));
     await q.locator('.tiptap > p').first().click(); await q.keyboard.press('End'); await q.keyboard.press('ArrowLeft'); await q.keyboard.type('XX'); await wait(async () => (await first(p)).includes('XX'), 'XX');
-    await last().getByText('바꾸기').click(); await p.getByText('그 사이 글이 바뀌었어요').waitFor(); assert.ok((await first(p)).includes('XX')); await chat.getByLabel('선택한 글 빼기').click();
+    await last().getByText('메모 고치기').click(); await p.getByText('그 사이 글이 바뀌어서').waitFor(); assert.ok((await first(p)).includes('XX')); await chat.getByLabel('선택한 글 빼기').click();
   });
   await step('AI 답 속 위험한 글은 실행되지 않음', async () => {
     aiText = '<img src=x onerror="window.__bad=1"><script>window.__bad=1</script>[눌러](javascript:window.__bad=1) 값은 $a$ 예요. 끝'; await say('질문');
@@ -169,7 +169,7 @@ try {
     assert.deepEqual(m.errors, []); await me.ctx.close(); await other.ctx.close();
   });
   await step('[[ 로 메모를 잇고, 이름이 바뀌어도 이어지며, 볼 수 없는 사람에게는 제목도 안 보임', async () => {
-    const me = await f.open(b, A, { ai: (r) => '<edit>\n고침 ' + /\[[^\]\n]*\]\(\S+\)/.exec(r.prompt.split('<note>')[1])[0] + ' 끝\n</edit>' }), m = me.page, link = m.locator('.tiptap .note-link'), pick = m.getByRole('listbox', { name: '메모 링크' }).locator('button');
+    const me = await f.open(b, A, { ai: (r) => r.prompt.startsWith('<said>') ? 'CHANGE' : '<edit at="1">\n고침 ' + /\[[^\]\n]*\]\(\S+\)/.exec(r.prompt.split('<note>')[1])[0] + ' 끝\n</edit>' }), m = me.page, link = m.locator('.tiptap .note-link'), pick = m.getByRole('listbox', { name: '메모 링크' }).locator('button');
     const saved = () => wait(async () => (await m.locator('.status').innerText()) === '저장됨', '저장'), make = async (title) => { await m.goto(f.url); await m.getByRole('button', { name: '새 메모' }).first().click(); await m.locator('.title').fill(title); await m.locator('.note', { hasText: title }).waitFor(); return m.url().split('/n/')[1]; };
     const to = await make('비밀 계획 [초안]'), from = await make('공유 메모'), type = (t) => m.keyboard.type(t);
     await m.locator('.tiptap').click(); await type('참고[[비밀 계'); await pick.first().waitFor(); assert.equal(await pick.count(), 1); await m.keyboard.press('Enter'); await type('를 보세요');
@@ -183,7 +183,7 @@ try {
     await link.click(); await wait(async () => m.url().endsWith(to) && (await m.locator('.title').count()) === 1 && (await m.locator('.title').inputValue()) === '비밀 계획 [초안]', '링크로 이동'); await m.locator('.title').fill('새 이름'); await m.locator('.note', { hasText: '새 이름' }).waitFor(); await m.goBack(); await wait(async () => (await link.count()) === 1 && (await link.innerText()) === '새 이름', '바뀐 이름');
     await f.as(A.id, '', (k) => k.query('select notepia_settings($1, true, $2)', [to, 'view'])); await q.goto(f.url); await q.reload(); await q.goto(f.url + '#/n/' + from); await wait(async () => (await q.locator('.note-link').count()) === 1 && (await q.locator('.note-link').innerText()) === '새 이름', '볼 수 있게 되면 보임');
     await f.as(A.id, '', (k) => k.query('select notepia_settings($1, true, $2)', [from, 'view'])); const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + from); await wait(async () => (await g.locator('.note-link').count()) === 1 && (await g.locator('.note-link').innerText()) === '새 이름', '로그인 없이도'); await g.locator('.note-link').click(); await g.waitForURL((u) => u.href.endsWith(to)); assert.equal(g.context().pages().length, 1); assert.deepEqual(g.errors, []); await g.close();
-    await m.locator('.ai textarea').fill('고쳐 줘'); await m.keyboard.press('Enter'); await m.locator('.ai').getByText('바꾸기').click(); await wait(async () => (await first(m)) === '고침 새 이름 끝' && (await link.count()) === 1, 'AI 가 고쳐도 링크가 남음');
+    await m.locator('.ai textarea').fill('고쳐 줘'); await m.keyboard.press('Enter'); await wait(async () => (await first(m)) === '고침 새 이름 끝' && (await link.count()) === 1, 'AI 가 고쳐도 링크가 남음');
     assert.deepEqual(me.page.errors, []); await me.ctx.close(); await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap').waitFor();
   });
   await step('새 버전이 나오면 열어 둔 탭도 저절로 바뀜', async () => {

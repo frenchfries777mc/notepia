@@ -283,10 +283,11 @@ function show(c) {
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, who: state.name, onNote: refresh });
+  const setTitle = (t) => { title.value = t; title.dispatchEvent(new Event('input')); };
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, setTitle, who: state.name, onNote: refresh });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
-  if (canEdit) c.history = new History({ id: c.id, editor: c.editor, sync: c.sync, rpc: (name, args) => (c.info.local ? Promise.reject(new ApiError('net', '아직 저장되지 않은 메모예요.')) : rpc(name, { ...args, p_note: c.id })), at: info.updated_at, title: () => title.value, setTitle: (t) => { title.value = t; title.dispatchEvent(new Event('input')); } });
+  if (canEdit) c.history = new History({ id: c.id, editor: c.editor, sync: c.sync, rpc: (name, args) => (c.info.local ? Promise.reject(new ApiError('net', '아직 저장되지 않은 메모예요.')) : rpc(name, { ...args, p_note: c.id })), at: info.updated_at, title: () => title.value, setTitle });
   if (canEdit) drawTools(c.editor, tools, act);
   c.drawInfo(); drawPeople();
   if (canEdit && !info.title && !c.editor.getText().trim()) title.focus();

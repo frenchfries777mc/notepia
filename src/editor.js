@@ -163,11 +163,6 @@ export function parseMd(editor, md) {
   const text = md.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
   return linkNotes(editor.markdown.parse(text).content || []);
 }
-export function replaceWith(editor, range, md) {
-  const nodes = parseMd(editor, md), $f = editor.state.doc.resolve(range.from), $t = editor.state.doc.resolve(range.to);
-  const inline = nodes.length === 1 && nodes[0].type === 'paragraph' && $f.sameParent($t);
-  return editor.chain().focus().insertContentAt(range, inline ? nodes[0].content || [] : nodes).run();
-}
 export function insertBelow(editor, pos, md) {
   const $p = editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size));
   return editor.chain().focus().insertContentAt($p.depth ? $p.after(1) : $p.pos, parseMd(editor, md)).run();
