@@ -230,7 +230,7 @@ function show(c) {
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value, who: state.name });
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value, who: state.name, onNote: refresh });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
   if (canEdit) drawTools(c.editor, tools, act);
