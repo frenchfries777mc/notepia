@@ -18,8 +18,13 @@ npm run tauri dev
 ```
 
 ## 설치 파일
-작업 브랜치나 main 에 올리면 GitHub Actions 의 `apps` 가 만들고, 실행 화면 아래 Artifacts 에 올려요.
-안드로이드를 새 버전으로 덮어 설치하려면 저장소 비밀값 `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` 가 필요해요(열쇠 이름은 `notepia`). 없으면 매번 임시 열쇠로 서명해요.
+로그인 없이 받을 수 있고, 새로 만들어도 주소가 바뀌지 않아요.
+- 안드로이드: https://github.com/frenchfries777mc/notepia/releases/latest/download/Notepia-android.apk
+- 윈도우: https://github.com/frenchfries777mc/notepia/releases/latest/download/Notepia-windows.exe
+- 맥: https://github.com/frenchfries777mc/notepia/releases/latest/download/Notepia-mac.dmg
+
+GitHub Actions 의 `apps` 가 만들어요. main 에서 만든 것만 위 주소에 올라가고, 작업 브랜치에서 만든 것은 실행 화면 아래 Artifacts 에 남아요.
+안드로이드 서명 열쇠는 저장소 비밀값 `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` 에 둬요(열쇠 이름은 `notepia`). 없으면 안드로이드는 빼고 올려요. **열쇠를 잃어버리거나 바꾸면 이미 설치한 사람이 새 버전으로 덮어 설치할 수 없으니** 따로 보관하고, 저장소에는 절대 넣지 마세요.
 
 ## 운영 준비
 1. `supabase/migrations/` 의 SQL 을 Supabase 에 적용

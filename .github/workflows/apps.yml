@@ -1,4 +1,5 @@
 # 설치 파일 만들기. 작업 브랜치에 올릴 때마다 빌드하고, 결과는 실행 화면 아래 Artifacts 에서 받는다.
+# main 에서 만든 것은 Releases 에 같은 이름으로 올려서, 다운로드 주소(releases/latest/download/…)가 바뀌지 않는다.
 name: apps
 on:
   push:
@@ -6,7 +7,7 @@ on:
     paths: ['src-tauri/**', 'icon.svg', 'package-lock.json', '.github/workflows/apps.yml']
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'apps-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'apps-${{ github.ref }}', cancel-in-progress: "${{ github.ref != 'refs/heads/main' }}" }
 jobs:
   desktop:
     strategy:
@@ -28,6 +29,7 @@ jobs:
         with: { name: 'Notepia-${{ matrix.name }}', path: '${{ matrix.out }}', if-no-files-found: error }
   android:
     runs-on: ubuntu-latest
+    outputs: { keyed: '${{ steps.sign.outputs.keyed }}' }
     env:
       KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
       KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -45,16 +47,46 @@ jobs:
           npx tauri android init --ci
           npx tauri icon src-tauri/icon.svg
           npx tauri android build --ci --apk --target aarch64 armv7
-      # 저장소 비밀값에 서명 열쇠가 없으면 임시 열쇠로 서명한다. 그 앱은 다음 버전으로 덮어 설치할 수 없다(지우고 다시 설치).
+      # 저장소 비밀값에 서명 열쇠가 없으면 임시 열쇠로 서명한다. 그 앱은 다음 버전으로 덮어 설치할 수 없어서(지우고 다시 설치) 배포하지 않는다.
+      # 열쇠가 있으면 CERT(인증서 지문, 공개해도 되는 값)와 같은지 확인한다. 다른 열쇠로 배포하면 이미 설치한 사람이 업데이트할 수 없다.
       - name: 서명
+        id: sign
+        env: { CERT: 31b18ef90ee93ea5a97beff714b91ef6823bf42aeef10b07d4b8afa9e2db1707 }
         run: |
           B="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key.jks"; else
+          KEY_PASS="$(printf %s "$KEY_PASS" | tr -d '[:space:]')"
+          if [ -n "$KEY_B64" ]; then printf %s "$KEY_B64" | base64 -di > "$RUNNER_TEMP/key.jks"; else
             KEY_PASS="$(openssl rand -hex 16)"; keytool -genkeypair -keystore "$RUNNER_TEMP/key.jks" -storepass "$KEY_PASS" -keypass "$KEY_PASS" -alias notepia -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Notepia; echo "::warning::임시 열쇠로 서명했어요"; fi
           APK="$(find src-tauri/gen/android -name '*release*.apk' | head -1)"; mkdir out
           "$B/zipalign" -p -f 4 "$APK" "$RUNNER_TEMP/a.apk"
           export KEY_PASS; "$B/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias notepia --ks-pass env:KEY_PASS --out out/Notepia.apk "$RUNNER_TEMP/a.apk"
-          "$B/apksigner" verify out/Notepia.apk
+          "$B/apksigner" verify --print-certs out/Notepia.apk > "$RUNNER_TEMP/cert"
+          if [ -n "$KEY_B64" ]; then
+            grep -q "$CERT" "$RUNNER_TEMP/cert" || { echo '::error::지금까지 배포한 앱과 서명 열쇠가 달라요'; exit 1; }
+            echo keyed=true >> "$GITHUB_OUTPUT"
+          fi
           "$B/aapt" dump xmltree out/Notepia.apk AndroidManifest.xml | grep -q '"notepia"' || { echo '로그인 뒤 돌아올 주소(notepia://)가 앱에 없어요'; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: Notepia-android, path: out/Notepia.apk, if-no-files-found: error }
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEYED: ${{ needs.android.outputs.keyed }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: Notepia-*, path: in }
+      - name: 배포
+        run: |
+          mkdir out
+          mv in/Notepia-windows/*.exe out/Notepia-windows.exe
+          mv in/Notepia-mac/*.dmg out/Notepia-mac.dmg
+          if [ "$KEYED" = true ]; then mv in/Notepia-android/Notepia.apk out/Notepia-android.apk
+          elif gh release view --json assets --jq '.assets[].name' | grep -qx Notepia-android.apk; then
+            echo '::error::서명 열쇠(ANDROID_KEYSTORE_B64)가 없어졌어요. 이대로 올리면 안드로이드 다운로드 주소가 끊겨요'; exit 1
+          else echo '::warning::서명 열쇠가 없어서 안드로이드는 빼고 올려요'; fi
+          gh release create "build-$GITHUB_RUN_NUMBER" out/* --target "$GITHUB_SHA" --title "Notepia ($GITHUB_RUN_NUMBER)" --notes '' --latest
