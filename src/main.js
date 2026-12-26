@@ -45,7 +45,7 @@ function drawList() {
   const group = (label, list) => list.length ? [h('h2', {}, label), ...list.map(row)] : [];
   const mine = hit.filter((n) => n.role === 'owner' && !n.trashed), shared = hit.filter((n) => n.role !== 'owner'), bin = hit.filter((n) => n.trashed);
   listEl.replaceChildren(...group('내 메모', mine), ...group('공유받은 메모', shared),
-    ...(state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, q ? '찾는 제목의 메모가 없어요.' : '아직 메모가 없어요. 새 메모를 만들어 보세요.')] : []),
+    ...(state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []),
     ...(bin.length ? [h('button', { type: 'button', class: 'bin', 'aria-expanded': String(state.trash), onclick: () => { state.trash = !state.trash; drawList(); } }, icon('trash'), '휴지통 ' + bin.length), ...(state.trash ? bin.map(row) : [])] : []));
 }
 function when(iso) {
@@ -72,7 +72,7 @@ function loginForm(done) {
     h('form', { onsubmit: async (e) => { e.preventDefault(); err.textContent = ''; go.disabled = true; try { await loginFF(id.value, pw.value); done && done(); } catch (x) { err.textContent = x.message; } finally { go.disabled = false; } } }, id, pw, err, go),
     h('div', { class: 'or' }, '또는'),
     h('button', { type: 'button', class: 'wide', onclick: () => { sessionStorage.setItem('notepia.back', location.hash); loginGoogle().then((r) => { if (r.error) err.textContent = 'Google 로그인을 열지 못했어요.'; }); } }, 'Google로 계속하기'),
-    h('p', { class: 'dim' }, '탈로릭, Frenchfries777 사이트와 같은 계정이에요. ', h('a', { href: 'https://frenchfries777.com/log-in/?m=up', target: '_blank', rel: 'noopener' }, '계정 만들기')));
+    h('p', { class: 'dim' }, h('a', { href: 'https://frenchfries777.com/log-in/?m=up', target: '_blank', rel: 'noopener' }, '계정 만들기')));
 }
 let loginDlg = null;
 function loginBox() { const d = loginDlg = dialog('로그인', loginForm(() => d.close())); }
@@ -81,8 +81,8 @@ function loginBox() { const d = loginDlg = dialog('로그인', loginForm(() => d
 function blank(...kids) { main.replaceChildren(h('header', { class: 'top' }, menuBtn()), h('div', { class: 'blank' }, ...kids)); }
 function home() {
   document.title = 'Notepia';
-  if (!state.user) return blank(h('h1', {}, 'Notepia'), h('p', { class: 'dim' }, '표, 수식, 사진을 담고 함께 편집하는 메모장'), loginForm());
-  blank(h('p', { class: 'dim' }, '왼쪽에서 메모를 고르거나 새로 만들어 보세요.'), h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), '새 메모'));
+  if (!state.user) return blank(h('h1', {}, 'Notepia'), loginForm());
+  blank(h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), '새 메모'));
 }
 
 // ---------- 메모 ----------
@@ -115,7 +115,7 @@ async function route() {
     if (sync) sync.close();
     if (turn !== state.opening) return;
     drawList();
-    if (e.code === 'notepia_not_found' && !state.user) blank(h('h1', {}, '로그인이 필요한 메모예요'), h('p', { class: 'dim' }, '초대받은 계정으로 로그인해 주세요.'), loginForm());
+    if (e.code === 'notepia_not_found' && !state.user) blank(h('h1', {}, '로그인이 필요한 메모예요'), loginForm());
     else { if (!e.code) console.error(e); blank(h('p', {}, e.code ? e.message : '메모를 열지 못했어요.'), h('button', { type: 'button', onclick: () => route() }, '다시 열기')); }
   }
 }
@@ -195,9 +195,9 @@ function show(c) {
       h('button', { type: 'button', class: 'ghost', onclick: () => c.panel.open({}) }, icon('ai'), h('span', { class: 'wide-only' }, 'AI')),
       info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
       info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', 'aria-label': '휴지통으로', onclick: () => rpc('trash', { p_note: c.id, p_on: true }).then(() => { toast('휴지통으로 옮겼어요.'); location.hash = ''; refresh(); }, say) }, icon('trash')),
-      state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '내 목록에서 사라져요. 다시 보려면 주인이 초대해야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
-    ...(info.trashed ? [h('div', { class: 'notice' }, '휴지통에 있는 메모예요.', h('button', { type: 'button', onclick: () => rpc('trash', { p_note: c.id, p_on: false }).then(() => { c.stale = true; route(); refresh(); }, say) }, '되살리기'),
-      h('button', { type: 'button', onclick: async () => { if (!(await confirmBox('완전히 지우기', '메모와 올린 파일이 모두 지워지고 되돌릴 수 없어요.', '완전히 지우기'))) return; try { await removeFiles(c.id); await rpc('delete', { p_note: c.id }); location.hash = ''; refresh(); } catch (e) { say(e); } } }, '완전히 지우기'))] : []),
+      state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
+    ...(info.trashed ? [h('div', { class: 'notice' }, h('button', { type: 'button', onclick: () => rpc('trash', { p_note: c.id, p_on: false }).then(() => { c.stale = true; route(); refresh(); }, say) }, '되살리기'),
+      h('button', { type: 'button', onclick: async () => { if (!(await confirmBox('완전히 지우기', '되돌릴 수 없어요.', '완전히 지우기'))) return; try { await removeFiles(c.id); await rpc('delete', { p_note: c.id }); location.hash = ''; refresh(); } catch (e) { say(e); } } }, '완전히 지우기'))] : []),
     ...(canEdit ? [tools, picker] : []),
     h('div', { class: 'scroll' }, body), bubble);
 
@@ -246,23 +246,22 @@ function shareBox(c) {
       list.replaceChildren(...r.members.map((m) => h('li', {}, h('span', { class: 'name' }, m.name), roleSelect(m.role, (v) => rpc('set_role', { p_note: c.id, p_user: m.id, p_role: v }).catch((e) => { say(e); load(); }), m.name + ' 권한'),
         h('button', { type: 'button', class: 'ghost', onclick: () => rpc('remove', { p_note: c.id, p_user: m.id }).then(load, say) }, '내보내기'))),
       ...r.invites.map((i) => h('li', {}, h('span', { class: 'name' }, i.email, h('small', { class: 'dim' }, ' 초대함 · ' + Object.fromEntries(ROLES)[i.role])), h('button', { type: 'button', class: 'ghost', onclick: () => rpc('uninvite', { p_note: c.id, p_email: i.email }).then(load, say) }, '취소'))));
-      if (!list.children.length) list.append(h('li', { class: 'dim' }, '아직 초대한 사람이 없어요.'));
     } catch (e) { err.textContent = e.message; }
   };
-  const pub = h('input', { type: 'checkbox', checked: c.info.is_public, onchange: save }), hint = h('p', { class: 'dim' });
+  const pub = h('input', { type: 'checkbox', checked: c.info.is_public, onchange: save }), pubText = h('span', {});
   const def = roleSelect(c.info.default_role, save, '기본 권한');
-  const drawHint = () => { hint.textContent = pub.checked ? (def.value === 'edit' ? '링크를 아는 사람은 누구나 읽고, 로그인하면 편집도 할 수 있어요.' : '링크를 아는 사람은 누구나 로그인 없이 읽을 수 있어요.') : '초대한 사람만 볼 수 있어요. 기본 권한은 새로 초대할 때 쓰여요.'; };
+  const drawPub = () => { pubText.textContent = '링크가 있으면 누구나 ' + (def.value === 'edit' ? '편집' : '열람'); };
   async function save() {
-    drawHint();
-    try { await rpc('settings', { p_note: c.id, p_public: pub.checked, p_default: def.value }); c.info.is_public = pub.checked; c.info.default_role = def.value; c.drawInfo(); drawRole(); } catch (e) { say(e); pub.checked = c.info.is_public; def.value = c.info.default_role; drawHint(); }
+    drawPub();
+    try { await rpc('settings', { p_note: c.id, p_public: pub.checked, p_default: def.value }); c.info.is_public = pub.checked; c.info.default_role = def.value; c.drawInfo(); drawRole(); } catch (e) { say(e); pub.checked = c.info.is_public; def.value = c.info.default_role; drawPub(); }
   }
   dialog('공유', h('form', { class: 'row', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = ''; if (!who.value.trim()) return;
-    try { const r = await rpc('invite', { p_note: c.id, p_who: who.value, p_role: role }); toast(r === 'added' ? '초대했어요.' : '초대했어요. 그 구글 계정으로 Notepia에 로그인하면 목록에 나타나요. 링크를 보내 주세요.'); who.value = ''; load(); refresh(); } catch (x) { err.textContent = x.message; }
+    try { const r = await rpc('invite', { p_note: c.id, p_who: who.value, p_role: role }); toast(r === 'added' ? '초대했어요.' : '초대했어요. 링크를 보내 주세요.'); who.value = ''; load(); refresh(); } catch (x) { err.textContent = x.message; }
   } }, who, slot, h('button', { class: 'primary' }, '초대')), err, list,
-  h('div', { class: 'settings' }, h('label', { class: 'check' }, pub, '공개 메모로 만들기'), h('label', { class: 'check' }, '기본 권한 ', def), hint),
+  h('div', { class: 'settings' }, h('label', { class: 'check' }, pub, pubText), h('label', { class: 'check' }, '기본 권한 ', def)),
   h('div', { class: 'row' }, h('input', { readOnly: true, value: link, 'aria-label': '메모 링크', onfocus: (e) => e.target.select() }), h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(link).then(() => toast('링크를 복사했어요.'), () => toast('복사하지 못했어요. 링크를 직접 골라 복사해 주세요.')) }, '링크 복사')));
-  drawRole(); drawHint(); load();
+  drawRole(); drawPub(); load();
 }
 
 // ---------- 시작 ----------

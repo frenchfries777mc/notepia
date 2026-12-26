@@ -27,7 +27,7 @@ export class ApiError extends Error {
 function toError(e) {
   const code = (/notepia_[a-z_]+/.exec(String(e && e.message)) || [])[0];
   if (code) return new ApiError(code, MESSAGES[code] || '요청을 처리하지 못했어요.');
-  if (e && /PGRST202|42883/.test(String(e.code))) return new ApiError('setup', '서버 준비가 아직 끝나지 않았어요. (DB 에 Notepia 표가 필요해요)');
+  if (e && /PGRST202|42883/.test(String(e.code))) return new ApiError('setup', '서버 준비가 아직 끝나지 않았어요.');
   return new ApiError('net', '서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.');
 }
 export async function rpc(name, args) {

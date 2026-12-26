@@ -16,7 +16,7 @@ export class AiPanel {
     Object.assign(this, { editor, host, signedIn, login, title });
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite' });
     this.quote = h('mark', {}); const quote = h('div', { class: 'ai-quote' }, this.quote);
-    this.input = h('textarea', { rows: '2', maxlength: '1000', placeholder: '궁금한 점이나 고칠 방법을 적어 주세요', 'aria-label': 'AI에게 물어보기' });
+    this.input = h('textarea', { rows: '2', maxlength: '1000', placeholder: '물어보기', 'aria-label': 'AI에게 물어보기' });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.go('ask'); } });
     this.fix = h('button', { type: 'button', onclick: () => this.go('edit') }, '이렇게 고치기');
     this.left = h('span', { class: 'dim' });
@@ -71,7 +71,7 @@ export class AiPanel {
       cancelAnimationFrame(raf); text = r.text; draw(); this.setLeft(r.left);
       const { replace, below } = done(text), notes = [];
       if (r.partial) notes.push('메모가 길어서 앞부분만 읽었어요.');
-      if (r.cut) notes.push('답이 길어서 중간에 끊겼어요.' + (replace ? ' 글이 사라지지 않게 바꾸기는 막아 뒀어요. 더 짧게 골라 주세요.' : ''));
+      if (r.cut) notes.push('답이 길어서 중간에 끊겼어요.' + (replace ? ' 더 짧게 골라 주세요.' : ''));
       if (notes.length) item.append(h('p', { class: 'dim' }, notes.join(' ')));
       const edit = this.editor.isEditable;
       item.append(h('div', { class: 'row' },

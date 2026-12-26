@@ -123,7 +123,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       StarterKit.configure({ undoRedo: false, link: { openOnClick: !canEdit, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
       TableKit.configure({ table: { resizable: canEdit } }),
       TaskList, TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: canEdit ? '내용을 적거나 / 를 눌러 표, 수식, 사진을 넣어 보세요' : '아직 내용이 없어요' }),
+      Placeholder.configure({ placeholder: canEdit ? '내용' : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       Photo.configure({ onScan }), Attachment, Markdown,
