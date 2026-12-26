@@ -13,7 +13,7 @@ import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
 import Suggestion from '@tiptap/suggestion';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap';
-import { h, icon } from './dom.js';
+import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -33,9 +33,9 @@ const Photo = Node.create({
       const img = h('img', { alt: node.attrs.name, draggable: 'false' });
       const set = (attrs) => editor.view.dispatch(editor.state.tr.setNodeMarkup(getPos(), undefined, { ...cur.attrs, ...attrs }));
       const bar = h('div', { class: 'photo-bar', contenteditable: 'false' },
-        h('button', { type: 'button', onclick: () => this.options.onScan(cur.attrs, () => getPos() + cur.nodeSize) }, icon('scan'), '글자 읽기'),
-        h('button', { type: 'button', class: 'edit-only', onclick: () => set({ size: cur.attrs.size === 'full' ? 'half' : 'full' }) }, '크기 바꾸기'),
-        h('button', { type: 'button', class: 'edit-only', onclick: () => editor.commands.deleteRange({ from: getPos(), to: getPos() + cur.nodeSize }) }, '지우기'));
+        h('button', { type: 'button', ...tap(() => this.options.onScan(cur.attrs, () => getPos() + cur.nodeSize)) }, icon('scan'), '글자 읽기'),
+        h('button', { type: 'button', class: 'edit-only', ...tap(() => set({ size: cur.attrs.size === 'full' ? 'half' : 'full' })) }, '크기 바꾸기'),
+        h('button', { type: 'button', class: 'edit-only', ...tap(() => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + cur.nodeSize))) }, '지우기'));
       const dom = h('figure', { class: 'photo', 'data-size': node.attrs.size }, img, bar);
       const load = () => fileUrl(cur.attrs.path).then((u) => { img.src = u; }, () => dom.classList.add('broken'));
       img.onerror = () => dom.classList.add('broken');

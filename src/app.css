@@ -12,8 +12,8 @@ button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--ink); color: var(--ink-text); border-color: var(--ink); }
 button.primary:hover { opacity: .85; }
 /* 상자처럼 보이지 않게, 보조 단추는 테두리 대신 옅은 바탕만 쓴다 */
-.ai button:not(.primary, .ghost), dialog button:not(.primary, .ghost) { border-color: transparent; background: var(--on); }
-.ai button:not(.primary, .ghost):hover, dialog button:not(.primary, .ghost):hover { background: var(--line); }
+dialog button:not(.primary, .ghost) { border-color: transparent; background: var(--on); }
+dialog button:not(.primary, .ghost):hover { background: var(--line); }
 button.ghost { border-color: transparent; padding: 4px 8px; }
 .wide { width: 100%; }
 input:not([type=checkbox]), textarea, select { border: 1px solid var(--line); border-radius: 4px; background: var(--bg); padding: 6px 10px; min-width: 0; min-height: 34px; }
@@ -94,15 +94,15 @@ a { color: var(--second); }
 .tiptap ul[data-type=taskList] li > div { flex: 1; min-width: 0; }
 .tiptap li[data-checked=true] > div > p { color: var(--dim); text-decoration: line-through; }
 .tiptap blockquote { margin-left: 0; padding-left: 14px; border-left: 2px solid var(--dim); }
-.tiptap code, .ai-text code { font: .9em/1.6 ui-monospace, Menlo, Consolas, monospace; background: var(--side); border-radius: 4px; padding: .1em .35em; }
-.tiptap pre, .ai-text pre { background: var(--side); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; overflow-x: auto; }
-.tiptap pre code, .ai-text pre code { background: none; padding: 0; }
+.tiptap code, .ai-bubble code { font: .9em/1.6 ui-monospace, Menlo, Consolas, monospace; background: var(--side); border-radius: 4px; padding: .1em .35em; }
+.tiptap pre, .ai-bubble pre { background: var(--side); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; overflow-x: auto; }
+.tiptap pre code, .ai-bubble pre code { background: none; padding: 0; }
 .tiptap hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
 .tiptap .tableWrapper { overflow-x: auto; }
-.tiptap table, .ai-text table { border-collapse: collapse; }
+.tiptap table, .ai-bubble table { border-collapse: collapse; }
 .tiptap table { table-layout: fixed; width: 100%; }
-.tiptap th, .tiptap td, .ai-text th, .ai-text td { position: relative; border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; text-align: left; min-width: 60px; }
-.tiptap th, .ai-text th { font-weight: 600; border-bottom: 2px solid var(--text); }
+.tiptap th, .tiptap td, .ai-bubble th, .ai-bubble td { position: relative; border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; text-align: left; min-width: 60px; }
+.tiptap th, .ai-bubble th { font-weight: 600; border-bottom: 2px solid var(--text); }
 .tiptap th p, .tiptap td p { margin: 0; }
 .tiptap .selectedCell { background: var(--on); }
 .tiptap .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--second); pointer-events: none; }
@@ -129,7 +129,6 @@ a { color: var(--second); }
 
 .menu { background: var(--pop); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 4px 16px rgb(0 0 0 / .14); padding: 4px; z-index: 20; }
 .bubble { display: flex; position: absolute; visibility: hidden; width: max-content; }
-.asking .bubble { display: none; }
 .bubble button { border-color: transparent; padding: 4px 10px; }
 .bubble .strong { font-weight: 600; background: var(--gold); color: var(--gold-text); }
 .bubble .strong:hover { background: var(--gold); opacity: .85; }
@@ -137,20 +136,61 @@ a { color: var(--second); }
 .slash button { justify-content: flex-start; border-color: transparent; }
 .slash button.on { background: var(--on); }
 
-.ai { position: absolute; right: 16px; bottom: 16px; width: min(420px, calc(100% - 32px)); max-height: min(640px, calc(100% - 80px)); display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--pop); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); z-index: 15; }
 .dlg-head { display: flex; align-items: center; gap: 10px; }
 .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
-.ai .dlg-head .dim { font-size: 13px; }
-.ai-quote mark { background: var(--mark); color: var(--text); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 2px; }
-.ai-quote { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
-.ai-log { overflow-y: auto; min-height: 0; }
-.ai-log:empty { display: none; }
-.ai-log article { padding-bottom: 14px; }
-.ai-log h3 { font-size: 14px; margin: 0 0 4px; }
-.ai-text > :first-child { margin-top: 0; }
-.ai-text { overflow-x: auto; }
-.ai-text h1, .ai-text h2, .ai-text h3 { font-size: 15px; margin: 1em 0 .3em; }
-.ai-text ul, .ai-text ol { padding-left: 1.4em; }
+
+/* AI 대화창: 탈로릭(css/app.css) 대화 화면과 같은 색, 말풍선, 입력창 */
+.ai { --bg: #f6faf6; --surface: #fff; --green: #1d8f3d; --lime: #1f6f2f; --fill: #b5e61d; --fill-hover: #a3d312; --text: #12261a; --dim: #4d6a57; --line: rgb(29 143 61 / .6); --hover: rgb(29 143 61 / .12); --side: rgb(0 0 0 / .06); --second: var(--lime); --err: #b3321b; --plate: transparent; --user: rgb(110 170 10 / .16); --chat-w: clamp(320px, 29vw, 440px);
+  position: fixed; z-index: 15; right: 0; top: var(--vt, 0px); height: var(--vh, 100dvh); width: var(--chat-w); display: flex; flex-direction: column; background: var(--bg); color: var(--text); border-left: 1px solid var(--line); }
+[data-theme=dark] .ai { --bg: #000; --surface: #000; --green: #22b14c; --lime: #b5e61d; --fill-hover: #cdf350; --text: #e6f4ea; --dim: #7fa38b; --line: rgb(34 177 76 / .7); --hover: rgb(34 177 76 / .14); --side: rgb(255 255 255 / .09); --err: #ff9d8a; --plate: #e6f4ea; --user: rgb(181 230 29 / .14); }
+main.asking { padding-right: clamp(320px, 29vw, 440px); }
+.ai header { display: flex; align-items: center; gap: 4px; min-height: 55px; padding: 8px 8px 8px 16px; }
+.ai header img { height: 26px; margin-right: auto; }
+.ai header .dim { font-size: 13px; margin-right: 4px; white-space: nowrap; }
+.ai .logo-d, [data-theme=dark] .ai .logo-l { display: none; }
+[data-theme=dark] .ai .logo-d { display: block; }
+.ai .ghost { color: var(--dim); min-width: 40px; min-height: 40px; justify-content: center; border-radius: 999px; }
+.ai .ghost.sure { background: var(--fill); color: #000; font-size: 13px; }
+.ai-stage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--green) transparent; }
+.ai-empty { margin: auto; padding: 24px; }
+.ai-empty img { display: block; width: min(180px, 46vw); padding: 8px; background: var(--plate); border-radius: 12%; }
+.ai-log { padding: 4px 14px 12px; }
+.ai-log article { margin: 14px 0; display: flex; flex-direction: column; align-items: flex-start; position: relative; }
+.ai-log .me { align-items: flex-end; }
+.ai-log .bot { padding-left: 46px; min-height: 38px; }
+.ai-face { position: absolute; left: 0; top: 0; width: 38px; height: 38px; padding: 2px; background: var(--plate); border-radius: 8px; image-rendering: pixelated; }
+.ai-bubble { max-width: 100%; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--green) 38%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--green) 7%, transparent); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; overflow-x: auto; }
+.me .ai-bubble { max-width: 86%; white-space: pre-wrap; background: var(--user); border-color: color-mix(in srgb, var(--lime) 45%, transparent); }
+.ai-bubble.bad { border-color: var(--err); color: var(--err); }
+.ai-bubble > :first-child { margin-top: 0; } .ai-bubble > :last-child { margin-bottom: 0; }
+.ai-bubble p { margin: 0 0 .7em; }
+.ai-bubble :is(ul, ol) { margin: 0 0 .7em; padding-left: 1.4em; }
+.ai-bubble li { margin: .15em 0; }
+.ai-bubble :is(h1, h2, h3, h4) { font-size: 1.08em; margin: .9em 0 .4em; color: var(--lime); }
+.ai-bubble table { margin: 0 0 .7em; font-size: .92em; }
+.ai-bubble a { color: var(--lime); }
+.ai-bubble blockquote { margin: 0 0 .7em; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); color: var(--dim); }
+.ai-quote { margin-bottom: 6px; font-size: 13px; line-height: 1.6; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ai-quote mark { background: color-mix(in srgb, var(--fill) 45%, transparent); color: var(--text); padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ai-wait { display: flex; align-items: center; gap: 8px; min-height: 38px; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--dim); }
+.ai-spin { width: 1ch; text-align: center; color: var(--lime); font-weight: 700; }
+.ai-log article > p { margin: 6px 0 0; font-size: 13px; }
+.ai-acts { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -8px; }
+.ai-acts button { min-height: 32px; padding: 2px 8px; border-color: transparent; background: none; color: var(--dim); font-size: 13px; }
+.ai-acts button:hover { color: var(--lime); }
+.ai-acts .on { color: var(--lime); font-weight: 600; }
+.ai-composer { padding: 0 14px max(14px, env(safe-area-inset-bottom)); }
+.ai-card { display: flex; align-items: center; gap: 6px; height: 30px; margin-bottom: 6px; padding: 0 2px 0 10px; border: 1px solid color-mix(in srgb, var(--lime) 50%, transparent); border-radius: 8px; background: var(--user); font-size: 12px; }
+.ai-card-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-card button { width: 28px; min-height: 28px; padding: 0; justify-content: center; border: 0; background: none; color: var(--dim); font-size: 17px; }
+.ai-pill { display: flex; align-items: flex-end; gap: 6px; padding: 6px 8px 6px 14px; border: 1px solid var(--line); border-radius: 29px; background: var(--surface); }
+.ai-pill:focus-within { border-color: var(--lime); }
+.ai-pill textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 168px; padding: 9px 4px; border: 0; outline: 0; background: none; resize: none; color: var(--text); font-size: 17px; line-height: 1.5; }
+.ai-pill textarea::placeholder { color: var(--dim); }
+.ai-send { flex: none; width: 40px; height: 40px; min-height: 40px; margin: 2px 0; padding: 0; justify-content: center; border: 0; border-radius: 999px; background: var(--fill); color: #000; }
+.ai-send:hover { background: var(--fill-hover); }
+.ai-send:disabled { background: var(--hover); color: var(--dim); opacity: 1; cursor: default; }
+.ai-send .icon { width: 20px; height: 20px; fill: currentColor; stroke: none; }
 
 dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--pop); color: var(--text); padding: 18px; }
 dialog[open] { display: grid; gap: 14px; }
@@ -164,7 +204,11 @@ dialog .login { width: 100%; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 5px; background: var(--ink); color: var(--ink-text); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 40; }
 #toast.on { opacity: 1; }
 
-@media (hover: none) { .photo-bar { opacity: 1; } }
+@media (any-pointer: coarse) { .photo-bar { opacity: 1; } .photo-bar button { min-height: 40px; padding: 2px 12px; } }
+@media (min-width: 761px) and (max-width: 1000px) {   /* 태블릿 세로: 대화하는 동안은 목록을 접는다 */
+  #app:has(> main.asking) { grid-template-columns: minmax(0, 1fr); }
+  #app:has(> main.asking) > aside { display: none; }
+}
 @media (max-width: 760px) {
   #app { grid-template-columns: minmax(0, 1fr); }
   aside { position: fixed; inset: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border: 0; background: var(--bg); transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; z-index: 30; }
@@ -186,7 +230,8 @@ dialog .login { width: 100%; }
   .tools > * { flex: none; }
   .table-tools { width: auto; flex-wrap: nowrap; padding: 0; }
   .page { padding: 16px 16px 50vh; }
-  .ai { padding-bottom: max(14px, env(safe-area-inset-bottom)); right: 0; left: 0; bottom: 0; width: 100%; max-height: 80%; border-radius: 6px 6px 0 0; }
+  main.asking { padding-right: 0; }
+  .ai { --chat-w: 100%; z-index: 25; border: 0; padding-top: env(safe-area-inset-top); }
   input:not([type=checkbox]), textarea, select { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
