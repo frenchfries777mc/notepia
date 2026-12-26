@@ -47,7 +47,8 @@ export async function start() {
       if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
       const m = /^\/rest\/v1\/rpc\/(notepia_[a-z_]+)$/.exec(u.pathname);
       try {
-        if (m) { const a = q.postDataJSON() || {}, k = Object.keys(a); return json(await as(uid, '', async (c) => (await c.query(`select public.${m[1]}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as v`, Object.values(a))).rows[0].v)); }
+        if (m && opts.noChat && m[1].startsWith('notepia_chat')) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
+        if (m) { const a = q.postDataJSON() || {}, k = Object.keys(a); return json(await as(uid, '', async (c) => (await c.query(`select public.${m[1]}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as v`, Object.values(a).map((x) => (Array.isArray(x) ? JSON.stringify(x) : x)))).rows[0].v)); }
         if (u.pathname === '/rest/v1/profiles') return json((await pool.query('select username, display_name from profiles where id = $1', [u.searchParams.get('id').slice(3)])).rows[0] || null);
         if (u.pathname.startsWith('/auth/v1/')) return json({});
         const f = /^\/storage\/v1\/object\/(sign\/|authenticated\/)?notepia\/(.+)$/.exec(u.pathname);

@@ -9,7 +9,7 @@ P="psql -q -h /tmp -p 54399 -U postgres -v ON_ERROR_STOP=1"
 for db in sqltest e2e; do
   $P -c "create database $db" postgres
   $P -d $db -f supabase/test-stub.sql
-  $P -d $db -f supabase/migrations/20261226000000_notepia.sql; $P -d $db -f supabase/migrations/20261226000000_notepia.sql
+  for n in 1 2; do for f in supabase/migrations/*.sql; do $P -d $db -f $f; done; done
 done
 $P -d sqltest -f supabase/notepia.test.sql >/tmp/notepia-sql.out && grep SQL_OK /tmp/notepia-sql.out
 [ "$1" = keep ] || run "$BIN/pg_ctl -D $D -m immediate stop >/dev/null"
