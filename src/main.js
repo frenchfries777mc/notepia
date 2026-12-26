@@ -8,6 +8,7 @@ import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
 import { forget } from './library.js';
+import { Shelf } from './shelf.js';
 import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { History } from './history.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
@@ -30,15 +31,16 @@ const themeBtn = h('button', { type: 'button', class: 'ghost', 'aria-label': '�
   document.documentElement.dataset.theme = t; try { localStorage.setItem('notepia.theme', t); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ }
 } }, icon('theme'));
 const newBtn = h('button', { type: 'button', class: 'primary new', onclick: create }, '새 메모');
-const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
+const shelf = new Shelf({ rpc, say, draw: () => drawList(), create: (folder) => create(null, folder) });
+const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
 const main = h('main', {});
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
 
 // ---------- 목록 ----------
 async function refresh() {
-  if (!state.user) { state.notes = []; drawList(); return; }
-  try { state.notes = await rpc('list'); } catch (e) { say(e); }
+  if (!state.user) { state.notes = []; shelf.reset(); drawList(); return; }
+  try { [state.notes] = await Promise.all([rpc('list'), shelf.load()]); } catch (e) { say(e); }
   drawList();
 }
 function drawList() {
@@ -48,23 +50,24 @@ function drawList() {
   const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n))).sort((a, b) => inTitle(b) - inTitle(a));
   const lit = (text, s, ...room) => { if (!s) return [text]; const [a, b, c] = cut(text, s, ...room); return [a, h('mark', {}, b), c]; };
   const found = (n) => { const s = m && m.spot(body(n)); return s && h('span', { class: 'found' }, lit(body(n), s)); };
-  const row = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => { root.classList.remove('open'); state.jump = m && n.id; if (m && cur && cur.id === n.id) jump(cur.editor, m); }, 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
-    h('span', { class: 'name' }, lit(titleOf(n), m && m.spot(titleOf(n)), 200, 200)), h('span', { class: 'marks' }, n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
+  const link = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => { root.classList.remove('open'); state.jump = m && n.id; if (m && cur && cur.id === n.id) jump(cur.editor, m); }, 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
+    h('span', { class: 'name' }, lit(titleOf(n), m && m.spot(titleOf(n)), 200, 200)), h('span', { class: 'marks' }, shelf.place(n.id).star && h('i', { class: 'star', title: '즐겨찾기' }, icon('star')), n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
     found(n), h('span', { class: 'dim' }, (n.owner ? n.owner + ' · ' : '') + when(n.updated_at)));
-  const group = (label, list) => list.length ? [h('h2', {}, label), ...list.map(row)] : [];
-  const mine = hit.filter((n) => n.role === 'owner'), shared = hit.filter((n) => n.role !== 'owner');
-  listEl.replaceChildren(...group('내 메모', mine), ...group('공유받은 메모', shared),
+  const row = (n) => shelf.row(n, link(n)), group = (label, list) => list.length ? [shelf.target(h('section', {}, h('h2', {}, label), list.map(row)), (id) => shelf.put(id, null))] : [];
+  const { top, rest } = m ? { top: [], rest: hit } : shelf.split(hit, row);   // 찾는 동안에는 폴더를 펼쳐 한 번에 보여 준다
+  const mine = rest.filter((n) => n.role === 'owner'), shared = rest.filter((n) => n.role !== 'owner');
+  listEl.replaceChildren(...top, ...group('내 메모', mine), ...group('공유받은 메모', shared),
     ...(m && bodies.loading ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(state.notes) ? [h('p', { class: 'dim pad' }, '메모 ' + bodies.missed(state.notes) + '개는 못 읽었어요. ', h('button', { type: 'button', onclick: () => { bodies.retry(); drawList(); } }, '다시 찾기'))]
-      : state.user && !mine.length && !shared.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
+      : state.user && !hit.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
 }
 function when(iso) {
   const d = new Date(iso), s = (Date.now() - d) / 1000;
   if (s < 60) return '방금'; if (s < 3600) return Math.floor(s / 60) + '분 전'; if (s < 86400) return Math.floor(s / 3600) + '시간 전';
   return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
-async function create() {
+async function create(_, folder) {
   newBtn.disabled = true;
-  try { const id = await rpc('create'); await refresh(); location.hash = '#/n/' + id; } catch (e) { say(e); } finally { newBtn.disabled = false; }
+  try { const id = await rpc('create'); if (folder) await shelf.put(id, folder); await refresh(); location.hash = '#/n/' + id; } catch (e) { say(e); } finally { newBtn.disabled = false; }
 }
 
 // ---------- 로그인 ----------
