@@ -63,6 +63,18 @@ try {
     aiText = '둘째 답'; await say('둘째 메모 질문'); await last().getByText('복사').waitFor(); await p.goto(f.url + '#/n/' + id); await wait(async () => (await chat.locator('.bot').count()) === 3, '첫 메모 대화');
     await p.reload(); await wait(async () => (await chat.locator('.bot').count()) === 3 && !(await chat.innerText()).includes('둘째'), '다시 열어도'); await chat.getByLabel('대화창 닫기').click(); await p.reload(); await p.locator('.tiptap').waitFor(); assert.equal(await chat.isVisible(), false);
   });
+  await step('다른 기기에서도 대화가 이어지고, 지우면 같이 지워짐', async () => {
+    const n = await p.evaluate((k) => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((x) => x.startsWith('notepia.chat.') && x.endsWith(k)))).length, id);
+    const d = (await f.open(b, A, { ai: () => '다른 기기 답' })).page, dc = d.locator('.ai'); await d.goto(f.url + '#/n/' + id); await wait(async () => (await dc.locator('article').count()) === n, '이어짐');
+    await dc.locator('textarea').fill('다른 기기 질문'); await d.keyboard.press('Enter'); await dc.getByText('다른 기기 답').waitFor(); await wait(async () => (await f.pool.query('select count(*)::int c from notepia_chats where note_id = $1', [id])).rows[0].c === n + 2, '서버에 저장');
+    await p.getByRole('button', { name: 'AI', exact: true }).click(); await chat.getByText('다른 기기 답').waitFor(); assert.equal(await chat.locator('article').count(), n + 2);
+    await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap').waitFor(); assert.equal(await q.locator('.ai article').count(), 0);
+    await dc.getByLabel('대화 지우기').click(); await dc.getByText('지우기', { exact: true }).click(); await dc.locator('.ai-empty').waitFor(); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await chat.locator('.ai-empty').waitFor(); assert.deepEqual(d.errors, []); await d.close();
+  });
+  await step('SQL 을 넣기 전에도 이 기기에 남고, 넣으면 올라감', async () => {
+    const o = { ai: () => '옛 답', noChat: true }, d = (await f.open(b, A, o)).page, dc = d.locator('.ai'); await d.goto(f.url + '#/n/' + id); await dc.locator('textarea').fill('옛 질문'); await d.keyboard.press('Enter'); await dc.getByText('복사').waitFor();
+    await d.reload(); await dc.getByText('옛 답').waitFor(); o.noChat = false; await d.reload(); await chat.locator('.ai-empty').waitFor(); await wait(async () => (await f.pool.query('select count(*)::int c from notepia_chats where note_id = $1', [id])).rows[0].c === 2, '올라감'); assert.deepEqual(d.errors, []); await d.close();
+  });
   await step('사진 올리기, 상대에게 보이기, 글자 읽기, 지우기', async () => {
     aiText = '안녕'; const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await body(p).click(); await p.keyboard.press('Control+End'); await p.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png });

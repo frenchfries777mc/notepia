@@ -1,4 +1,4 @@
-// AI 대화창: 화면 오른쪽에 붙는 탈로릭 대화. 대화는 메모마다 따로 이 기기에 남는다. 메모를 바꾸는 일은 사용자가 단추를 눌러야만 한다.
+// AI 대화창: 화면 오른쪽에 붙는 탈로릭 대화. 대화는 메모마다 따로 계정에 남고(notepia_chat), 이 기기에도 한 벌 둔다. 메모를 바꾸는 일은 사용자가 단추를 눌러야만 한다.
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
@@ -11,14 +11,16 @@ const mathExt = (name, level, re, displayMode) => ({ name, level, start: (s) => 
 marked.use({ gfm: true, breaks: true, extensions: [mathExt('mb', 'block', /^\$\$([^$]+)\$\$(?:\n|$)/, true), mathExt('mi', 'inline', /^\$([^$\n]+)\$(?!\d)/, false)] });
 export const toHtml = (md) => DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'button', 'iframe', 'video', 'audio'], ADD_ATTR: ['target'] });
 
-// ---- 메모마다 따로 남기는 대화: [{ r: 'me' | 'ai', t: 글, q: 고른 글 }] ----
+// ---- 메모마다 따로 남기는 대화: [{ i: 번호, r: 'me' | 'ai', t: 글, q: 고른 글, a: 시각, s: 서버에 있으면 1 }] ----
+const stamp = (m, a) => ({ ...m, i: m.i || crypto.randomUUID(), a: m.a || a });
+let noServer = false;   // DB 에 아직 대화 함수가 없으면 이 기기에만 남긴다
 const KEEP = 80, keyOf = (uid, note) => 'notepia.chat.' + uid + '.' + note;
 function loadChat(key) {
-  try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.filter((m) => m && typeof m.t === 'string' && (m.r === 'me' || m.r === 'ai')) : []; } catch (e) { return []; }
+  try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v.filter((m) => m && typeof m.t === 'string' && (m.r === 'me' || m.r === 'ai')).map((m, k, all) => stamp(m, Date.now() - all.length + k)) : []; } catch (e) { return []; }
 }
 function saveChat(key, list) {
   for (let n = Math.min(KEEP, list.length); n > 0; n = Math.floor(n / 2)) {   // 자리가 모자라면 오래된 말부터 뺀다
-    try { localStorage.setItem(key, JSON.stringify(list.slice(-n).map(({ r, t, q }) => ({ r, t, q })))); return; } catch (e) { /* 줄여서 다시 */ }
+    try { localStorage.setItem(key, JSON.stringify(list.slice(-n).map(({ i, r, t, q, a, s }) => ({ i, r, t, q, a, s })))); return; } catch (e) { /* 줄여서 다시 */ }
   }
 }
 export function dropChat(uid, note) { try { localStorage.removeItem(keyOf(uid, note)); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } }
@@ -34,8 +36,9 @@ if (vv) {
 }
 
 export class AiPanel {
-  constructor({ editor, host, uid, note, login, title }) {
-    Object.assign(this, { editor, host, uid, login, title, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
+  constructor({ editor, host, uid, note, rpc, login, title }) {
+    Object.assign(this, { editor, host, uid, note, rpc, login, title, items: new Map(), gen: 0, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
+    if (this.chat.length) saveChat(this.key, this.chat);   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite' });
     this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));
     this.stage = h('div', { class: 'ai-stage' }, this.empty, this.log);
@@ -61,7 +64,7 @@ export class AiPanel {
   show() {
     if (!this.uid) { this.login(); return false; }
     if (!this.el.hidden) return true;
-    this.el.hidden = false; this.host.classList.add('asking'); this.fit(); this.down(); this.setLeft(left);
+    this.el.hidden = false; this.host.classList.add('asking'); this.fit(); this.down(); this.setLeft(left); this.pull();
     if (Date.now() - leftAt > 300000) { leftAt = Date.now(); usage().then((v) => this.setLeft(v)); }
     return true;
   }
@@ -76,9 +79,31 @@ export class AiPanel {
     this.empty.hidden = !!this.log.childElementCount; this.clearBtn.hidden = !this.log.childElementCount; this.unsure();
   }
   unsure() { clearTimeout(this.sureT); this.sure = false; this.clearBtn.replaceChildren(icon('trash')); this.clearBtn.setAttribute('aria-label', '대화 지우기'); this.clearBtn.classList.remove('sure'); }
-  clear() {
+  // 이 기기에만 있는 말을 올리고, 다른 기기에서 나눈 말을 받아 온다
+  async pull() {
+    if (noServer || !this.uid || this.abort) return;
+    if (this.pulling) { this.again = true; return; }
+    this.pulling = true; const gen = this.gen, up = this.chat.filter((m) => !m.s);
+    try {
+      const got = (await this.rpc('chat', { p_note: this.note, p_add: up.map(({ i, r, t, q, a }) => ({ i, r, t, q, a })) })).map((m) => ({ ...m, q: m.q || undefined, s: 1 }));
+      if (gen !== this.gen) return;
+      const sent = new Set(up.map((m) => m.i)), next = [...got, ...this.chat.filter((m) => !m.s && !sent.has(m.i))], same = next.length === this.chat.length && next.every((m, k) => m.i === this.chat[k].i);
+      this.chat = next; saveChat(this.key, next);
+      if (!same && !this.abort) this.redraw();
+    } catch (e) { if (e.code === 'setup') noServer = true; else if (e.code !== 'net') console.error(e); }   // 못 올린 말은 다음에 다시 올린다
+    finally { this.pulling = false; if (this.again) { this.again = false; this.pull(); } }
+  }
+  redraw() {
+    const low = this.stage.scrollHeight - this.stage.scrollTop - this.stage.clientHeight < 80, old = this.items;
+    this.items = new Map(); this.log.replaceChildren();
+    for (const m of this.chat) { const item = old.get(m.i); if (item) { this.items.set(m.i, item); this.log.append(item); } else this.draw(m); }   // 있던 답은 그대로 써서 바꾸기 단추가 남는다
+    this.sync(); if (low) this.down();
+  }
+  async clear() {
     if (!this.sure) { this.sure = true; this.clearBtn.replaceChildren('지우기'); this.clearBtn.classList.add('sure'); this.sureT = setTimeout(() => this.unsure(), 3000); return; }
-    this.halt(); this.chat = []; this.log.replaceChildren(); try { localStorage.removeItem(this.key); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } this.sync();
+    this.halt(); this.gen++;
+    if (!noServer) try { await this.rpc('chat_clear', { p_note: this.note }); } catch (e) { if (e.code === 'setup') noServer = true; else { this.unsure(); toast(e.message); return; } }
+    this.gen++; this.chat = []; this.items.clear(); this.log.replaceChildren(); try { localStorage.removeItem(this.key); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } this.sync();
   }
 
   // 메모에서 고른 글을 입력창 위에 붙인다
@@ -91,7 +116,7 @@ export class AiPanel {
     const item = h('article', { class: me ? 'me' : 'bot' }, !me && h('img', { class: 'ai-face', src: 'img/taloric.svg', alt: '' }), b);
     this.log.append(item); return { item, b };
   }
-  draw(m) { const { item } = this.bubble(m); if (m.r === 'ai') this.acts(item, m.t, { below: () => this.editor.state.doc.content.size }); }
+  draw(m) { const { item } = this.bubble(m); this.items.set(m.i, item); if (m.r === 'ai') this.acts(item, m.t, { below: () => this.editor.state.doc.content.size }); }
   acts(item, text, { edit, at, below }) {
     const can = this.editor.isEditable;
     item.append(h('div', { class: 'ai-acts' },
@@ -120,9 +145,9 @@ export class AiPanel {
   }
   async run(mine, label, job, act) {
     this.halt();
-    const abort = this.abort = new AbortController(), chat = this.chat;
-    const add = (m) => { chat.push(m); if (this.chat === chat) saveChat(this.key, chat); };
-    this.bubble(mine); add(mine);
+    const abort = this.abort = new AbortController(), gen = this.gen;
+    const add = (m, item) => { if (gen !== this.gen) return; m = stamp(m, Date.now()); this.chat.push(m); this.items.set(m.i, item); saveChat(this.key, this.chat); };
+    add(mine, this.bubble(mine).item);
     const { item, b } = this.bubble({ r: 'ai', t: '' }), face = item.querySelector('.ai-face');
     let k = 0; const wait = h('span', { class: 'ai-spin' }, '-'), spin = setInterval(() => { wait.textContent = '-\\|/'[++k % 4]; }, 140);
     b.className = 'ai-wait'; b.append(wait, label); face.src = 'img/taloric-think.png'; this.fit(); this.down();
@@ -135,16 +160,16 @@ export class AiPanel {
     try {
       const r = await job((t) => { text = t; if (!raf) raf = requestAnimationFrame(draw); }, abort.signal);
       cancelAnimationFrame(raf); text = r.text; draw(); this.setLeft(r.left);
-      const cut = splitEdit(text); add({ r: 'ai', t: cut.text });
+      const cut = splitEdit(text); add({ r: 'ai', t: cut.text }, item);
       const note = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
       if (note) item.append(h('p', { class: 'dim' }, note));
       this.acts(item, cut.text, { ...act, edit: cut.edit });
     } catch (e) {
       cancelAnimationFrame(raf);
-      if (e.name === 'AbortError') { if (text) { draw(); add({ r: 'ai', t: splitEdit(text).text }); this.acts(item, splitEdit(text).text, { below: act.below }); } else item.remove(); } else bad(e.message);
+      if (e.name === 'AbortError') { if (text) { draw(); add({ r: 'ai', t: splitEdit(text).text }, item); this.acts(item, splitEdit(text).text, { below: act.below }); } else item.remove(); } else bad(e.message);
     } finally {
       clearInterval(spin); face.src = 'img/taloric.svg';
-      if (this.abort === abort) { this.abort = null; this.sync(); }
+      if (this.abort === abort) { this.abort = null; this.sync(); this.pull(); }
       this.stage.scrollBy({ top: 60 });
     }
   }

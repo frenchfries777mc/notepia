@@ -216,7 +216,7 @@ function show(c) {
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, login: loginBox, title: () => title.value });
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
   if (canEdit) drawTools(c.editor, tools, act);
@@ -288,7 +288,7 @@ window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', (e) => { if (state.cur && (state.cur.sync.dirty || state.cur.saveName)) { state.cur.sync.flush(); if (state.cur.saveName) state.cur.saveName(); e.preventDefault(); } });
 beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast('Google 로그인을 마치지 못했어요. 다시 해 주세요.'); else if (loginDlg) loginDlg.close(); }).catch(console.error);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); } });
 drawAccount(); drawList();
 sb.auth.getSession().then(({ data }) => {
   const back = sessionStorage.getItem('notepia.back');

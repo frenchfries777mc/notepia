@@ -78,6 +78,22 @@ set role anon; select pg_temp.login(null);
 do $$ declare n uuid := current_setting('t.n')::uuid; begin assert notepia_role(n) = 'view'; assert notepia_info(n) ->> 'owner' = '주인'; assert jsonb_array_length(notepia_pull(n, 0) -> 'updates') = 1; end $$;
 select pg_temp.fails(format('select notepia_push(%L, ''AAAA'')', :'n'), 'permission denied');
 
+-- AI 대화: 쓴 사람만 보고, 같은 말은 하나만 남고, 지우면 내 것만 지워진다
+select pg_temp.fails(format('select notepia_chat(%L)', :'n'), 'permission denied');
+set role authenticated; select pg_temp.login(:A);
+do $$ declare n uuid := current_setting('t.n')::uuid; m jsonb := '[{"i":"11111111-1111-1111-1111-111111111111","r":"me","t":"질문","q":"고른 글","a":1000},{"i":"22222222-2222-2222-2222-222222222222","r":"ai","t":"답","a":1000},{"i":"x","r":"me","t":"틀린 꼴","a":1}]'; r jsonb; begin
+  perform notepia_chat(n, m); r := notepia_chat(n, m); assert jsonb_array_length(r) = 2; assert r -> 0 ->> 't' = '질문' and r -> 0 ->> 'q' = '고른 글' and (r -> 0 ->> 'a')::bigint = 1000 and r -> 1 ->> 'r' = 'ai';
+  perform notepia_chat(n, (select jsonb_agg(jsonb_build_object('i', gen_random_uuid(), 'r', 'me', 't', 'm' || g, 'a', 2000 + g)) from generate_series(1, 100) g)); r := notepia_chat(n, (select jsonb_agg(jsonb_build_object('i', gen_random_uuid(), 'r', 'me', 't', 'm' || g, 'a', 2000 + g)) from generate_series(101, 210) g));
+  assert jsonb_array_length(r) = 80; assert r -> 79 ->> 't' = 'm200'; end $$;
+select pg_temp.fails('select * from notepia_chats', 'permission denied');
+select pg_temp.login(:B);
+do $$ declare n uuid := current_setting('t.n')::uuid; begin assert notepia_chat(n) = '[]'; assert jsonb_array_length(notepia_chat(n, '[{"i":"11111111-1111-1111-1111-111111111111","r":"me","t":"밥","a":1}]')) = 1; end $$;
+select notepia_chat_clear(:'n');
+do $$ begin assert notepia_chat(current_setting('t.n')::uuid) = '[]'; end $$;
+select pg_temp.login(:A); do $$ begin assert jsonb_array_length(notepia_chat(current_setting('t.n')::uuid)) = 80; end $$;
+select pg_temp.fails('select notepia_chat(gen_random_uuid())', 'not_found');
+reset role; do $$ begin assert (select count(*) from notepia_chats) = 200; end $$;
+
 -- 휴지통: 주인 말고는 못 본다. 비운 뒤에만 완전히 지운다
 set role authenticated; select pg_temp.login(:A);
 select pg_temp.fails(format('select notepia_delete(%L)', :'n'), 'not_trashed');
@@ -85,5 +101,5 @@ select notepia_trash(:'n', true);
 select pg_temp.login(:B); do $$ begin assert notepia_role(current_setting('t.n')::uuid) is null; end $$;
 select pg_temp.login(:A); select notepia_delete(:'n');
 do $$ begin assert jsonb_array_length(notepia_list()) = 0; end $$;
-reset role; do $$ begin assert (select count(*) from notepia_updates) + (select count(*) from notepia_members) = 0; end $$;
+reset role; do $$ begin assert (select count(*) from notepia_updates) + (select count(*) from notepia_members) + (select count(*) from notepia_chats) = 0; end $$;
 \echo SQL_OK
