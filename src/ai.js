@@ -5,7 +5,7 @@ import { token, fileBlob } from './api.js';
 const AI_URL = 'https://ff-ai.frenchfries777mc.workers.dev';
 const PROMPT_BYTES = 28000;   // 서버가 받는 몸 크기(약 38KB)에서 지시문과 여유를 뺀 값
 export const PART = 6000;       // 메모와 파일을 한 번에 보여 주는 크기(바이트). 더 길면 나눠서 보여 준다
-const RUNAWAY = 30;           // 사용량 제한이 아니라 고장 막이. 찾기가 끝없이 돌 때만 걸린다
+const RUNAWAY = 10;           // 질문 하나에 찾아보는 횟수(사용자가 정함). 그다음에는 지금까지 본 것으로 답한다
 const ERRORS = {
   day: '오늘 쓸 수 있는 탈로릭 사용량을 다 썼어요. 오전 9시에 다시 채워져요.',
   budget: '지금은 탈로릭 전체 사용량이 가득 찼어요. 조금 뒤에 다시 해 주세요.',
