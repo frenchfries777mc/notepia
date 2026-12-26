@@ -23,7 +23,7 @@ export async function start() {
   const lis = await pool.connect(); await lis.query('listen rt');
   lis.on('notification', (n) => { const m = JSON.parse(n.payload); cast(m.topic, m.event, m.payload); });
 
-  const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+  const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
   const web = http.createServer(async (q, s) => {
     const p = q.url.split('?')[0].replace(/^\/notepia\/?/, '') || 'index.html';
     try { const b = await readFile(new URL('../' + p, import.meta.url)); s.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }); s.end(b); } catch (e) { s.writeHead(404); s.end(); }

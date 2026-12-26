@@ -6,6 +6,7 @@ import { NoteSync } from './sync.js';
 import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
+import { forget } from './library.js';
 import { webBase, onLoginCode, beforeClose } from './shell.js';
 
 const root = document.getElementById('app');
@@ -216,7 +217,7 @@ function show(c) {
     h('div', { class: 'scroll' }, body), bubble);
 
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
-  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value });
+  c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, rpc, login: loginBox, title: () => title.value, who: state.name });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
   if (canEdit) drawTools(c.editor, tools, act);
@@ -280,7 +281,7 @@ function shareBox(c) {
 async function onSession(session) {
   const user = session ? session.user : null;
   if ((user && user.id) === (state.user && state.user.id)) return;
-  await closeNote();
+  await closeNote(); forget();
   state.user = user; state.name = user ? await profile(user).catch(() => '이름 없음') : '';
   drawAccount(); await refresh(); state.opening++; route();
 }
