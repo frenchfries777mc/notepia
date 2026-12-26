@@ -94,6 +94,28 @@ select pg_temp.login(:A); do $$ begin assert jsonb_array_length(notepia_chat(cur
 select pg_temp.fails('select notepia_chat(gen_random_uuid())', 'not_found');
 reset role; do $$ begin assert (select count(*) from notepia_chats) = 200; end $$;
 
+-- 폴더와 즐겨찾기: 사람마다 따로이고, 남의 폴더나 못 보는 메모에는 쓸 수 없다. 폴더를 지워도 메모는 남는다
+set role authenticated; select pg_temp.login(:A);
+do $$ declare n uuid := current_setting('t.n')::uuid; f uuid; s jsonb; begin
+  f := notepia_folder(null, '  수학' || chr(10) || '1  '); perform set_config('t.f', f::text, false); perform notepia_put(n, f); perform notepia_star(n, true); perform notepia_star(n, true);
+  s := notepia_shelf(); assert s -> 'folders' -> 0 ->> 'name' = '수학 1'; assert s -> 'places' = jsonb_build_array(jsonb_build_object('note', n, 'folder', f, 'star', true));
+  assert notepia_folder(f, '과학') = f; assert notepia_shelf() -> 'folders' -> 0 ->> 'name' = '과학'; end $$;
+select pg_temp.fails('select notepia_folder(null, '' '')', 'notepia_bad');
+select pg_temp.fails('select * from notepia_places', 'permission denied');
+select pg_temp.login(:B);
+do $$ begin assert notepia_shelf() = '{"folders": [], "places": []}'; perform notepia_folder_drop(current_setting('t.f')::uuid); end $$;
+select pg_temp.fails(format('select notepia_put(%L, %L)', :'n', current_setting('t.f')), 'no_folder');
+select pg_temp.fails(format('select notepia_folder(%L, ''x'')', current_setting('t.f')), 'no_folder');
+select pg_temp.fails('select notepia_star(gen_random_uuid(), true)', 'not_found');
+do $$ begin for i in 1..100 loop perform notepia_folder(null, 'f' || i); end loop; end $$;
+select pg_temp.fails('select notepia_folder(null, ''x'')', 'folder_limit');
+select pg_temp.login(:A);
+do $$ declare n uuid := current_setting('t.n')::uuid; begin
+  assert jsonb_array_length(notepia_shelf() -> 'folders') = 1; perform notepia_folder_drop(current_setting('t.f')::uuid);
+  assert notepia_shelf() -> 'places' = jsonb_build_array(jsonb_build_object('note', n, 'folder', null, 'star', true)); perform notepia_star(n, false); assert notepia_shelf() -> 'places' = '[]'; perform notepia_star(n, true); end $$;
+set role anon; select pg_temp.fails('select notepia_shelf()', 'permission denied');
+reset role;
+
 -- 휴지통: 주인 말고는 못 본다. 비운 뒤에만 완전히 지운다
 set role authenticated; select pg_temp.login(:A);
 select pg_temp.fails(format('select notepia_delete(%L)', :'n'), 'not_trashed');
@@ -101,5 +123,5 @@ select notepia_trash(:'n', true);
 select pg_temp.login(:B); do $$ begin assert notepia_role(current_setting('t.n')::uuid) is null; end $$;
 select pg_temp.login(:A); select notepia_delete(:'n');
 do $$ begin assert jsonb_array_length(notepia_list()) = 0; end $$;
-reset role; do $$ begin assert (select count(*) from notepia_updates) + (select count(*) from notepia_members) + (select count(*) from notepia_chats) = 0; end $$;
+reset role; do $$ begin assert (select count(*) from notepia_updates) + (select count(*) from notepia_members) + (select count(*) from notepia_chats) + (select count(*) from notepia_places) = 0; end $$;
 \echo SQL_OK

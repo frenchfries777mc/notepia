@@ -53,6 +53,28 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .note mark { background: var(--mark); color: inherit; }
 ::highlight(found) { background: var(--mark); }
 .pad { padding: 0 10px; }
+/* 폴더와 즐겨찾기 */
+.item { position: relative; }
+.item .more { position: absolute; right: 8px; top: 5px; min-height: 28px; padding: 0 5px; opacity: 0; }
+.item .more:hover { background: var(--line); }
+.item:hover .more, .item .more:focus-visible { opacity: 1; }
+.item:hover :is(.marks, .count), .item:has(.more:focus-visible) :is(.marks, .count) { visibility: hidden; }
+.more .icon { stroke-width: 2.600; }
+.marks .star .icon { fill: currentColor; }
+.stars .star { display: none; }
+.folder { margin-top: 2px; }
+.fold { width: 100%; justify-content: flex-start; padding: 4px 18px 4px 6px; border-color: transparent; border-radius: 4px 0 0 4px; }
+.fold .icon { width: 14px; height: 14px; color: var(--dim); }
+.fold[aria-expanded=true] .icon { transform: rotate(90deg); }
+.fold .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold .count { font-size: 13px; }
+.folder .note { padding-left: 26px; }
+section.drop { background: var(--hover); box-shadow: inset 2px 0 var(--gold); }
+.menu.pop { position: fixed; left: 0; top: 0; display: grid; width: max-content; min-width: 160px; max-width: min(280px, calc(100vw - 16px)); max-height: min(360px, calc(100dvh - 16px)); overflow-y: auto; z-index: 35; }
+.pop button { justify-content: flex-start; border-color: transparent; min-width: 0; }
+.pop button:focus { background: var(--on); outline: none; }
+.pop .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.pop hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .account { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); }
 .account .name { flex: 1; }
 
@@ -224,6 +246,7 @@ dialog .login { width: 100%; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 5px; background: var(--ink); color: var(--ink-text); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 40; }
 #toast.on { opacity: 1; }
 
+@media (hover: none) { .item .more { opacity: 1; top: 50%; right: 4px; width: 42px; min-height: 42px; transform: translateY(-50%); } .item :is(.note, .fold) { padding-right: 50px; } .item:hover :is(.marks, .count) { visibility: visible; } }
 @media (any-pointer: coarse) { .photo-bar { opacity: 1; } .photo-bar button { min-height: 40px; padding: 2px 12px; } }
 /* 아이패드에 외장 키보드를 붙이면 화면 자판 대신 아래쪽에 떠 있는 막대가 입력창을 가린다. 쓰는 동안 그 위로 올린다 */
 @media (any-pointer: coarse) and (min-width: 761px) { :root:not(.keys) .ai-composer:has(textarea:focus) { padding-bottom: 80px; } }
