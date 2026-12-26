@@ -85,7 +85,7 @@ export async function start() {
     await ctx.route(AI + '/**', (route) => {
       const q = route.request();
       if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
-      if (q.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: { on: true, me: { left: 0.8 } } });
+      if (q.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: { on: true, me: { left: opts.left ?? 0.8 } } });
       const b = q.postDataJSON(); aiCalls.push(b);
       const text = opts.ai ? opts.ai(b) : '**답**이에요';
       if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });

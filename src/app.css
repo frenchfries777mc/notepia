@@ -138,9 +138,9 @@ a { color: var(--second); }
 .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
 
 /* AI 대화창: 탈로릭(css/app.css) 대화 화면과 같은 색, 말풍선, 입력창 */
-.ai { --bg: #f6faf6; --surface: #fff; --green: #1d8f3d; --lime: #1f6f2f; --fill: #b5e61d; --fill-hover: #a3d312; --text: #12261a; --dim: #4d6a57; --line: rgb(29 143 61 / .6); --hover: rgb(29 143 61 / .12); --side: rgb(0 0 0 / .06); --second: var(--lime); --err: #b3321b; --plate: transparent; --user: rgb(110 170 10 / .16); --chat-w: clamp(320px, 29vw, 440px);
+.ai { --bg: #f6faf6; --surface: #fff; --green: #1d8f3d; --lime: #1f6f2f; --fill: #b5e61d; --fill-hover: #a3d312; --text: #12261a; --dim: #4d6a57; --line: rgb(29 143 61 / .6); --hover: rgb(29 143 61 / .12); --side: rgb(0 0 0 / .06); --second: var(--lime); --warn: #8a5a00; --err: #b3321b; --plate: transparent; --user: rgb(110 170 10 / .16); --chat-w: clamp(320px, 29vw, 440px);
   position: fixed; z-index: 15; right: 0; top: var(--vt, 0px); height: var(--vh, 100dvh); width: var(--chat-w); display: flex; flex-direction: column; background: var(--bg); color: var(--text); border-left: 1px solid var(--line); }
-[data-theme=dark] .ai { --bg: #000; --surface: #000; --green: #22b14c; --lime: #b5e61d; --fill-hover: #cdf350; --text: #e6f4ea; --dim: #7fa38b; --line: rgb(34 177 76 / .7); --hover: rgb(34 177 76 / .14); --side: rgb(255 255 255 / .09); --err: #ff9d8a; --plate: #e6f4ea; --user: rgb(181 230 29 / .14); }
+[data-theme=dark] .ai { --bg: #000; --surface: #000; --green: #22b14c; --lime: #b5e61d; --fill-hover: #cdf350; --text: #e6f4ea; --dim: #7fa38b; --line: rgb(34 177 76 / .7); --hover: rgb(34 177 76 / .14); --side: rgb(255 255 255 / .09); --warn: #e8b04a; --err: #ff9d8a; --plate: #e6f4ea; --user: rgb(181 230 29 / .14); }
 .ai-tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 14; flex-direction: column; gap: 4px; width: 44px; min-height: 76px; padding: 8px 0; justify-content: center; border: 1px solid #1d8f3d; border-right: 0; border-radius: 14px 0 0 14px; background: #f6faf6; color: #1f6f2f; font-size: 13px; font-weight: 600; }
 .ai-tab:hover { background: #e3efe3; }
 .ai-tab img { width: 28px; height: 28px; padding: 1px; border-radius: 6px; image-rendering: pixelated; }
@@ -152,7 +152,13 @@ a { color: var(--second); }
 main.asking { padding-right: clamp(320px, 29vw, 440px); }
 .ai header { display: flex; align-items: center; gap: 4px; min-height: 55px; padding: 8px 8px 8px 16px; }
 .ai header img { height: 26px; margin-right: auto; }
-.ai header .dim { font-size: 13px; margin-right: 4px; white-space: nowrap; }
+.ai-use { --c: var(--lime); display: inline-flex; flex: none; margin-right: 4px; }
+.ai-use.low { --c: var(--warn); }
+.ai-use.out { --c: var(--err); }
+.ai-use svg { width: 28px; height: 28px; }
+.ai-use circle { fill: none; stroke-width: 4.5; }
+.ai-use .bg { stroke: color-mix(in srgb, var(--green) 28%, transparent); }
+.ai-use .fg { stroke: var(--c); stroke-linecap: round; }
 .ai .logo-d, [data-theme=dark] .ai .logo-l { display: none; }
 [data-theme=dark] .ai .logo-d { display: block; }
 .ai .ghost { color: var(--dim); min-width: 40px; min-height: 40px; justify-content: center; border-radius: 999px; }
