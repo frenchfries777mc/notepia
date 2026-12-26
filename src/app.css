@@ -211,6 +211,8 @@ dialog .login { width: 100%; }
 #toast.on { opacity: 1; }
 
 @media (any-pointer: coarse) { .photo-bar { opacity: 1; } .photo-bar button { min-height: 40px; padding: 2px 12px; } }
+/* 아이패드에 외장 키보드를 붙이면 화면 자판 대신 아래쪽에 떠 있는 막대가 입력창을 가린다. 쓰는 동안 그 위로 올린다 */
+@media (any-pointer: coarse) and (min-width: 761px) { :root:not(.keys) .ai-composer:has(textarea:focus) { padding-bottom: 80px; } }
 @media (min-width: 761px) and (max-width: 999px) {   /* 태블릿 세로: 대화하는 동안은 목록을 접는다 */
   #app:has(> main.asking) { grid-template-columns: minmax(0, 1fr); }
   #app:has(> main.asking) > aside { display: none; }
