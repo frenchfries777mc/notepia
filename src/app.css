@@ -2,6 +2,9 @@
 :root[data-theme=dark] { --bg: #000; --side: #242424; --line: #3a3a3a; --text: #efefef; --dim: #a6a6a6; --hover: #303030; --on: #333; --mark: #5c4300; --field: #333; --sel: #7a1558; --ink: #cc1488; --ink-text: #fff; --second: #ff63c3; --gold: #f2b827; --gold-line: #f2b827; --gold-text: #1c1400; --pop: #1a1a1a; --err: #ff8a80; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* 쓸 때만 보이는 스크롤바. 보이게 하는 쪽은 scrollbar.js */
+:root { --bar: #8b8b8b; }
+@media (hover: hover) { * { scrollbar-width: thin; scrollbar-color: transparent transparent; } }
 ::selection { background: var(--sel); }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
@@ -163,7 +166,7 @@ main.asking { padding-right: clamp(320px, 29vw, 440px); }
 [data-theme=dark] .ai .logo-d { display: block; }
 .ai .ghost { color: var(--dim); min-width: 40px; min-height: 40px; justify-content: center; border-radius: 999px; }
 .ai .ghost.sure { background: var(--fill); color: #000; font-size: 13px; }
-.ai-stage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--green) transparent; }
+.ai-stage { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; --bar: var(--green); }
 .ai-empty { margin: auto; padding: 24px; }
 .ai-empty img { display: block; width: min(180px, 46vw); padding: 8px; background: var(--plate); border-radius: 12%; }
 .ai-log { padding: 4px 14px 12px; }

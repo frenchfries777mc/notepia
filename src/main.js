@@ -1,5 +1,6 @@
 import 'katex/dist/katex.min.css';
 import './app.css';
+import './scrollbar.js';
 import katex from 'katex';
 import { sb, rpc, loginFF, loginGoogle, finishLogin, logout, profile, upload, removeFiles, FILE_MAX } from './api.js';
 import { NoteSync } from './sync.js';
