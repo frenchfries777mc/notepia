@@ -59,7 +59,8 @@ export class AiPanel {
     this.input = h('textarea', { rows: '1', maxlength: '3000', placeholder: '메시지를 입력하세요', 'aria-label': '메시지', oninput: () => this.fit() });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!this.abort) this.send(); } });
     this.sendBtn = h('button', { class: 'ai-send' });
-    this.left = h('span', { class: 'dim' });
+    this.left = h('span', { class: 'ai-use', role: 'img', hidden: true });   // 오늘 남은 양: 탈로릭 설정의 동그란 게이지(js/usage.js)와 같은 모양
+    this.left.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="14"/><circle class="fg" cx="18" cy="18" r="14" pathLength="100" transform="rotate(-90 18 18)"/></svg>';
     this.clearBtn = h('button', { type: 'button', class: 'ghost', onclick: () => this.clear() });
     this.el = h('section', { class: 'ai', hidden: true, 'aria-label': '탈로릭' },
       h('header', {}, h('img', { class: 'logo-l', src: 'img/logo-light-360.png', alt: 'Taloric' }), h('img', { class: 'logo-d', src: 'img/logo-dark-360.png', alt: 'Taloric' }), this.left, this.clearBtn,
@@ -83,7 +84,12 @@ export class AiPanel {
   busy() { return !!(this.abort || this.sel || this.input.value.trim()); }
   close() { this.halt(); this.el.hidden = true; this.host.classList.remove('asking'); }
   halt() { if (this.abort) this.abort.abort(); }
-  setLeft(v) { if (v == null) return; left = v; leftAt = Date.now(); this.left.textContent = '오늘 ' + (v <= 0 ? 0 : Math.max(1, Math.round(v * 100))) + '% 남음'; }
+  setLeft(v) {
+    if (v == null) return; left = v; leftAt = Date.now();
+    const p = v <= 0 ? 0 : Math.min(100, Math.max(1, Math.round(v * 100))), label = '오늘 ' + p + '% 남음';   // 조금이라도 남았으면 0% 로 보이지 않게
+    this.left.className = 'ai-use' + (p <= 0 ? ' out' : p <= 20 ? ' low' : ''); this.left.querySelector('.fg').setAttribute('stroke-dasharray', p + ' 100');
+    this.left.title = label; this.left.setAttribute('aria-label', label); this.left.hidden = false;
+  }
   down() { this.stage.scrollTop = this.stage.scrollHeight; }
   fit() { const i = this.input; i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; this.sync(); }
   sync() {

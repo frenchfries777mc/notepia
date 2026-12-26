@@ -53,6 +53,12 @@ try {
     await say('맞춤법 고쳐 줘'); await last().getByText('바꾸기').waitFor(); assert.equal(await first(p), before); assert.ok(!(await last().innerText()).includes('<edit>')); const c = f.aiCalls.at(-1); assert.equal(c.task, 'free.ask'); assert.ok(c.prompt.includes('<selection>'));
     await last().getByText('바꾸기').click(); await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜'); assert.equal(await chat.locator('.ai-card').isVisible(), false);
   });
+  await step('오늘 남은 양은 글 없이 동그란 게이지로 보임', async () => {
+    const use = chat.locator('.ai-use'); await chat.getByRole('img', { name: '오늘 75% 남음' }).waitFor(); assert.equal(await use.innerText(), ''); assert.equal(await use.locator('.fg').getAttribute('stroke-dasharray'), '75 100');
+    for (const [left, name, cls] of [[0.004, '오늘 1% 남음', 'ai-use low'], [0, '오늘 0% 남음', 'ai-use out']]) {
+      const o = await f.open(b, A, { left }); await o.page.goto(f.url + '#/n/' + id); await o.page.getByRole('img', { name }).waitFor(); assert.equal(await o.page.locator('.ai-use').getAttribute('class'), cls); await o.ctx.close();
+    }
+  });
   await step('답을 기다리는 동안 글이 바뀌면 덮어쓰지 않음', async () => {
     await pick(p); await p.locator('.bubble').getByText('물어보기').click(); await say('더 짧게'); await wait(async () => (await chat.locator('.bot').count()) === 2 && (await last().getByText('바꾸기').count()) === 1, '답'); assert.ok(f.aiCalls.at(-1).prompt.includes('User: (about: '));
     await q.locator('.tiptap > p').first().click(); await q.keyboard.press('End'); await q.keyboard.press('ArrowLeft'); await q.keyboard.type('XX'); await wait(async () => (await first(p)).includes('XX'), 'XX');
