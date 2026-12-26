@@ -192,13 +192,32 @@ try {
     await d.locator('.ai textarea').fill('쓰던 말'); await d.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await d.waitForTimeout(400); assert.equal(await d.evaluate(() => window.__old), 1);
     await d.locator('.ai textarea').fill(''); await d.evaluate(() => { const n = Date.now; Date.now = () => n() + 60000; document.dispatchEvent(new Event('visibilitychange')); }); await d.waitForFunction(() => !window.__old && document.querySelector('.tiptap')); assert.ok(await d.evaluate(() => !!document.querySelector('script[src*="v=next1"]'))); await d.close();
   });
+  await step('폴더와 즐겨찾기는 내 목록에서만 바뀌고 다른 기기에도 보임', async () => {
+    const o = { noShelf: true }, me = await f.open(b, A, o), m = me.page, list = m.locator('.notes'), fold = (t) => list.locator('.folder', { has: m.locator('.fold', { hasText: t }) });
+    const item = (box, t) => box.locator('.item', { has: m.locator('.note', { hasText: t }) }), menu = async (it, t) => { await it.hover(); await it.locator('.more').click(); await m.locator('.pop').getByText(t, { exact: true }).click(); };
+    const shelf = async (u) => (await f.as(u.id, '', (k) => k.query('select notepia_shelf() s'))).rows[0].s;
+    await m.goto(f.url + '#/n/' + id); await item(list, '시험 메모').count(); await list.locator('.note', { hasText: '시험 메모' }).waitFor(); assert.equal(await m.getByLabel('새 폴더').isVisible(), false); assert.equal(await list.locator('.more').count(), 0);   // SQL 을 넣기 전
+    o.noShelf = false; await m.reload(); await m.getByLabel('새 폴더').click(); await m.getByRole('textbox', { name: '폴더 이름' }).fill('수학'); await m.keyboard.press('Enter'); await fold('수학').waitFor();
+    await menu(item(list, '시험 메모'), '수학'); await item(fold('수학'), '시험 메모').waitFor(); assert.equal(await item(list, '시험 메모').count(), 1); assert.equal(await fold('수학').locator('.count').textContent(), '1');
+    await menu(item(fold('수학'), '시험 메모'), '즐겨찾기'); await item(list.locator('.stars'), '시험 메모').waitFor(); assert.ok((await list.innerText()).startsWith('즐겨찾기'));
+    await fold('수학').locator('.fold').click(); await item(fold('수학'), '시험 메모').waitFor({ state: 'detached' }); await m.getByLabel('메모 찾기').fill('시험'); assert.equal(await item(list, '시험 메모').count(), 1); await m.getByLabel('메모 찾기').fill('');
+    await wait(async () => (await shelf(A)).places.some((x) => x.note === id && x.star && x.folder), '저장'); assert.deepEqual(await shelf(B), { folders: [], places: [] });
+    await m.reload(); await fold('수학').waitFor(); assert.equal(await fold('수학').locator('.note').count(), 0); await fold('수학').locator('.fold').click(); await item(fold('수학'), '시험 메모').waitFor();
+    await item(list, '예산 회의').locator('.note').dragTo(fold('수학').locator('.fold')); await item(fold('수학'), '예산 회의').waitFor(); assert.equal(await fold('수학').locator('.count').textContent(), '2');
+    await menu(fold('수학').locator('.item').first(), '새 메모'); await m.waitForURL((u) => !u.href.includes(id)); await wait(async () => (await fold('수학').locator('.note').count()) === 3, '폴더 안 새 메모');
+    await menu(fold('수학').locator('.item').first(), '이름 바꾸기'); await m.getByRole('textbox', { name: '폴더 이름' }).fill('과학'); await m.keyboard.press('Enter'); await fold('과학').waitFor(); await wait(async () => (await shelf(A)).folders[0].name === '과학', '이름');
+    me.net.down = true; await menu(item(list.locator('.stars'), '시험 메모'), '즐겨찾기 해제'); await m.getByText('서버에 연결하지 못했어요').waitFor(); await item(list.locator('.stars'), '시험 메모').waitFor(); me.net.down = false;   // 저장 못 하면 되돌아온다
+    await menu(fold('과학').locator('.item').first(), '폴더 지우기'); await m.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click(); await list.locator('.folder').waitFor({ state: 'detached' }); assert.equal(await item(list, '예산 회의').count(), 1); await wait(async () => (await shelf(A)).folders.length === 0, '폴더 지움');
+    await item(list.locator('.stars'), '시험 메모').locator('.note').click({ button: 'right' }); await m.keyboard.press('Enter'); await list.locator('.stars').waitFor({ state: 'detached' }); assert.equal(await m.locator('.pop').count(), 0); await wait(async () => (await shelf(A)).places.length === 0, '즐겨찾기 해제');
+    assert.deepEqual(me.page.errors, []); await me.ctx.close();
+  });
   await step('사진 올리기, 상대에게 보이기, 글자 읽기, 지우기', async () => {
     aiText = '안녕'; const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
     await body(p).click(); await p.keyboard.press('Control+End'); await p.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png });
     await q.waitForFunction(() => { const i = document.querySelector('.photo img'); return i && i.naturalWidth > 0; }); await p.locator('.photo').hover(); await p.locator('.photo').getByText('글자 읽기').click(); await last().getByText('메모에 넣기').waitFor(); await wait(async () => (await last().innerText()).includes('안녕'), '읽음'); await last().getByText('메모에 넣기').click();
     await wait(async () => (await p.locator('.photo + p').first().textContent()) === '안녕', '사진 아래에 들어감'); assert.equal(f.aiCalls.at(-2).task, 'photo.read');
     await p.locator('.photo').hover(); await p.locator('.photo').getByText('지우기').click(); await wait(async () => (await q.locator('.photo').count()) === 0, '상대에게도 지워짐');
-    const t = (await f.open(b, A, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })).page; await t.goto(f.url + '#/n/' + id); await t.locator('.tiptap[contenteditable=true]').waitFor(); assert.equal(await t.locator('.ai').isVisible(), false);
+    const t = (await f.open(b, A, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })).page; await t.goto(f.url); await t.locator('.item', { hasText: '시험 메모' }).locator('.more').tap(); await t.waitForTimeout(300); await t.locator('.pop').getByText('즐겨찾기').tap(); await t.locator('.stars .note', { hasText: '시험 메모' }).tap(); await t.locator('.tiptap[contenteditable=true]').waitFor(); assert.equal(await t.locator('.ai').isVisible(), false);
     await t.locator('input[type=file]').setInputFiles({ name: '칠판.png', mimeType: 'image/png', buffer: png }); await t.locator('.photo').getByText('지우기').tap(); await wait(async () => (await t.locator('.photo').count()) === 0, '손가락으로 지움'); assert.deepEqual(t.errors, []); await t.close();
   });
   await step('공개 메모는 로그인 없이 읽기만', async () => {
