@@ -26,7 +26,7 @@ async function store(res) {
     await Promise.allSettled([...fonts, ...EXTRA.map(at)].map((u) => add(cache, u)));
   }
   await cache.put(HOME, res);
-  for (const q of await cache.keys()) if (q.url.includes('?v=') && !urls.includes(q.url)) await cache.delete(q);   // 지난 버전
+  for (const q of await cache.keys()) if (q.url.includes('?v=') && !urls.includes(q.url) && !q.url.includes('dist/export.js')) await cache.delete(q);   // 지난 버전
 }
 let last = Promise.resolve();
 const keep = (res) => (last = last.then(() => store(res)).catch(() => {}));
@@ -46,6 +46,7 @@ async function home(e) {
 }
 async function file(e) {
   const cache = await caches.open(CACHE), url = e.request.url, old = await cache.match(url);
+  if (!old && url.includes('dist/export.js')) for (const q of await cache.keys()) if (q.url.includes('dist/export.js')) await cache.delete(q);   // 내보내기는 처음 쓸 때 받고, 새 버전을 받을 때 지난 것을 지운다
   if (url.includes('?v=')) return old || add(cache, url).catch(() => fetch(e.request));
   const net = fetch(e.request).then((res) => { if (res.status === 200) e.waitUntil(cache.put(url, res.clone()).catch(() => {})); return res; });
   if (!old) return net;

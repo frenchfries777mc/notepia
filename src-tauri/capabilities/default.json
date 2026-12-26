@@ -8,7 +8,9 @@
     "core:default",
     "core:window:allow-destroy",
     "deep-link:default",
-    "opener:default"
+    "opener:default",
+    "dialog:allow-save",
+    "fs:allow-write-file"
   ],
   "remote": {
     "urls": [

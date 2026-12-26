@@ -4,6 +4,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { save } from '@tauri-apps/plugin-dialog';
+import { writeFile } from '@tauri-apps/plugin-fs';
 
 export const inApp = isTauri();
 export const LOGIN_URL = 'notepia://login';
@@ -33,6 +35,23 @@ export async function beforeClose(save) {
   });
 }
 if (inApp) window.open = (url) => { if (/^(https?|mailto|tel):/i.test(String(url))) openOutside(String(url)); return null; };   // 메모 속 링크
+
+// 만든 파일을 기기에 저장한다. 저장했으면 true, 그만두었으면 false, 저장 기능이 없는 예전 앱이면 'old'
+export async function saveFile(name, blob, onTap) {
+  if (inApp) {
+    let path;
+    try { path = await save({ defaultPath: name, filters: [{ name: name.split('.').pop().toUpperCase(), extensions: [name.split('.').pop()] }] }); } catch (e) { if (!/windows/i.test(navigator.userAgent)) return 'old'; }   // 예전 윈도우 앱은 아래처럼 받을 수 있다
+    if (path) { await writeFile(path, new Uint8Array(await blob.arrayBuffer())); return true; }
+    if (path === null) return false;
+  }
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.standalone && navigator.canShare && navigator.canShare({ files: [file] })) {   // 홈 화면에 추가한 아이패드·아이폰에는 내려받기가 없다
+    return new Promise((res) => onTap(() => navigator.share({ files: [file] }).then(() => res(true), (e) => { if (e.name !== 'AbortError') console.warn(e); })));
+  }
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
+}
 
 // 열어 둔 탭도 돌아왔을 때 새 버전이 나와 있으면 다시 연다. 쓰던 것이 있으면(idle 이 거짓이면) 다음에 한다
 const APP = /dist\/app\.js\?v=(\w+)/, mine = (APP.exec((document.querySelector('script[src*="dist/app.js"]') || {}).src) || [])[1];

@@ -233,7 +233,7 @@ try {
     await o.page.mouse.move(at.x, at.y); await new Promise((r) => setTimeout(r, 1500)); assert.notEqual(await color(), off); await o.page.mouse.move(at.mid, at.y); await hidden(); await o.ctx.close();
   });
   await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
-    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
+    await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.locator('dialog').getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
   });
   await step('지우다 실패하면 메모가 그대로 남음', async () => {
     await p.route('**/rpc/notepia_delete', (r) => r.abort()); await p.getByRole('button', { name: '메모 지우기' }).click(); await p.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click();
