@@ -33,7 +33,7 @@ let left = null, leftAt = 0;
 // 휴대폰·태블릿 자판이 올라오면 입력창이 가려지지 않게, 실제로 보이는 높이에 맞춘다
 const vv = window.visualViewport;
 if (vv) {
-  const fit = () => { const s = document.documentElement.style; s.setProperty('--vh', vv.height + 'px'); s.setProperty('--vt', vv.offsetTop + 'px'); };
+  const fit = () => { const s = document.documentElement.style; s.setProperty('--vh', vv.height + 'px'); s.setProperty('--vt', vv.offsetTop + 'px'); document.documentElement.classList.toggle('keys', window.innerHeight - vv.height > 120); };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
 }
 
