@@ -5,6 +5,7 @@ import katex from 'katex';
 import { h, icon, toast, confirmBox } from './dom.js';
 import { ask, scan, usage, splitEdit, withoutAsks } from './ai.js';
 import { Library, filesIn } from './library.js';
+import { makeNote } from './newnote.js';
 import { webBase } from './shell.js';
 import { selectionOf, anchor, replaceWith, insertBelow } from './editor.js';
 
@@ -45,9 +46,9 @@ async function outside(e) {
 const STEP = { find: '메모 찾는 중…', list: '메모 찾는 중…', open: '메모 읽는 중…', file: '사진·파일 읽는 중…' };
 
 export class AiPanel {
-  constructor({ editor, host, uid, note, rpc, login, title, who }) {
+  constructor({ editor, host, uid, note, rpc, login, title, who, onNote }) {
     Object.assign(this, { editor, host, uid, note, rpc, login, title, items: new Map(), gen: 0, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
-    this.who = who; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
+    this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
     this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => editor.markdown.serialize(json).trim() });
     if (this.chat.length) saveChat(this.key, this.chat);   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite', onclick: outside, onauxclick: outside });
@@ -136,9 +137,15 @@ export class AiPanel {
     this.log.append(item); return { item, b };
   }
   draw(m) { const { item } = this.bubble(m); this.items.set(m.i, item); if (m.r === 'ai') this.acts(item, m.t, { below: () => this.editor.state.doc.content.size }); }
-  acts(item, text, { edit, at, below }) {
+  // 새 메모를 만들고 주소를 돌려준다
+  async make({ title, md }) { const id = await makeNote({ editor: this.editor, rpc: this.rpc, title, md: this.lib.links(md, webBase) }); this.onNote(); return webBase + '#/n/' + id; }
+  acts(item, text, { edit, at, below, note }) {
     const can = this.editor.isEditable;
-    item.append(h('div', { class: 'ai-acts' },
+    const make = note && h('button', { type: 'button', class: 'on', onclick: async () => {   // 부탁한 것인지 확실하지 않거나 만들지 못했을 때만 보인다
+      make.disabled = true;
+      try { const url = await this.make(note), go = h('button', { type: 'button', class: 'on', onclick: () => { location.href = url; } }, '새 메모 열기'); make.replaceWith(go); } catch (e) { toast(e.message); make.disabled = false; }
+    } }, '새 메모 만들기');
+    item.append(h('div', { class: 'ai-acts' }, make,
       can && edit && at && h('button', { type: 'button', class: 'on', onclick: () => {
         if (!at.same()) { toast('그 사이 글이 바뀌었어요. 다시 골라 주세요.'); return; }
         replaceWith(this.editor, at.range(), edit); if (this.sel && this.sel.at === at) this.pick(null); toast('바꿨어요.');
@@ -180,10 +187,13 @@ export class AiPanel {
     try {
       const r = await job((t) => { text = t; if (!raf) raf = requestAnimationFrame(draw); }, abort.signal, (list) => { cancelAnimationFrame(raf); raf = 0; text = ''; waiting(STEP[list[0].kind]); });
       cancelAnimationFrame(raf); text = r.text; draw(); this.setLeft(r.left);
+      let failed = r.failed || '', note = r.note;
+      if (note && r.sure) try { const url = await this.make(note); text = [r.out, '[' + (note.title.replace(/[[\]\\]/g, ' ').trim() || '제목 없음') + '](' + url + ')'].filter(Boolean).join('\n\n'); note = null; draw(); } catch (e) { failed = e.message; }
       const cut = splitEdit(shown()); add({ r: 'ai', t: cut.text }, item);
-      const note = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
-      if (note) item.append(h('p', { class: 'dim' }, note));
-      this.acts(item, cut.text, { ...act, edit: cut.edit });
+      const hint = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
+      if (hint) item.append(h('p', { class: 'dim' }, hint));
+      if (failed) item.append(h('p', { class: 'error' }, failed));
+      this.acts(item, cut.text, { ...act, edit: cut.edit, note });
     } catch (e) {
       cancelAnimationFrame(raf);
       if (e.name === 'AbortError') { if (shown()) { const t = splitEdit(shown()).text; draw(); add({ r: 'ai', t }, item); this.acts(item, t, { below: act.below }); } else item.remove(); } else bad(e.message);

@@ -57,7 +57,7 @@ export const NoteLink = Node.create({
   addNodeView: () => ({ node }) => {
     const id = node.attrs.note, name = h('span', {});
     const open = (e) => { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); location.hash = '#/n/' + id; };
-    const dom = h('a', { class: 'note-link', href: '#/n/' + id, draggable: 'false', contenteditable: 'false', ...tap(open) }, icon('file'), name);
+    const dom = h('a', { class: 'note-link', href: hrefOf(id), draggable: 'false', contenteditable: 'false', ...tap(open) }, icon('file'), name);
     const draw = () => { const s = stateOf(id); name.textContent = nameOf(id); dom.classList.toggle('gone', !!s && !s.note); look(id); };
     views.add(draw); draw();
     return { dom, ignoreMutation: () => true, stopEvent: (e) => /^(mouse|touch|pointer|click|auxclick|drag)/.test(e.type), destroy: () => views.delete(draw) };
