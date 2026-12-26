@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { makeHwp } from './files.mjs';
 const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('playwright');
-const f = await start(), b = await chromium.launch(), tag = Date.now().toString(36).slice(-6);
+const f = await start(), b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] }), tag = Date.now().toString(36).slice(-6);
 const A = await f.addUser('a' + tag, '주인'), B = await f.addUser('b' + tag, '친구');
 const wait = async (fn, what) => { for (let i = 0; i < 80; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error('기다렸지만 안 됨: ' + what); };
 const body = (p) => p.locator('.tiptap'), text = (p) => body(p).innerText();
@@ -138,6 +138,13 @@ try {
     const g = (await f.open(b, null)).page; await g.goto(f.url + '#/n/' + id); await g.getByText('로그인이 필요한 메모예요').waitFor();
     await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).check(); await p.waitForTimeout(400); await p.locator('dialog [aria-label=닫기]').click(); await g.reload(); await g.locator('.tiptap table').waitFor(); assert.equal(await body(g).getAttribute('contenteditable'), 'false');
     assert.deepEqual(g.errors, []);
+  });
+  await step('스크롤바는 스크롤하거나 마우스를 올릴 때만 보임', async () => {
+    const o = await f.open(b, A), s = o.page.locator('.scroll'), color = () => s.evaluate((e) => getComputedStyle(e).scrollbarColor), off = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)', hidden = () => wait(async () => (await color()) === off, '스크롤바 숨김');
+    await o.page.setViewportSize({ width: 1280, height: 320 }); await o.page.goto(f.url + '#/n/' + id); await o.page.locator('.tiptap[contenteditable=true]').waitFor(); await hidden();
+    const at = await s.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left + e.clientWidth + (e.offsetWidth - e.clientWidth) / 2, y: r.top + 20, mid: r.left + 200, wide: e.clientWidth }; });
+    await o.page.mouse.move(at.mid, at.y); await o.page.mouse.wheel(0, 60); await wait(async () => (await color()) !== off, '스크롤하면 보임'); await hidden(); assert.equal(await s.evaluate((e) => e.clientWidth), at.wide);
+    await o.page.mouse.move(at.x, at.y); await new Promise((r) => setTimeout(r, 1500)); assert.notEqual(await color(), off); await o.page.mouse.move(at.mid, at.y); await hidden(); await o.ctx.close();
   });
   await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
     await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
