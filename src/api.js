@@ -31,9 +31,11 @@ function toError(e) {
   if (e && /PGRST202|42883/.test(String(e.code))) return new ApiError('setup', '서버 준비가 아직 끝나지 않았어요.');
   return new ApiError('net', '서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요.');
 }
+// 끊긴 연결에서 끝없이 기다리지 않는다. 기기가 끊겼다고 해도 틀릴 때가 있어서 짧게는 시도한다
 export async function rpc(name, args) {
-  let r;
-  try { r = await sb.rpc('notepia_' + name, args); } catch (e) { throw toError(e); }
+  let r, t; const stop = new AbortController();
+  const late = new Promise((_, no) => { t = setTimeout(() => { stop.abort(); no(new Error('늦음')); }, navigator.onLine === false ? 4000 : 60000); });
+  try { r = await Promise.race([sb.rpc('notepia_' + name, args).abortSignal(stop.signal), late]); } catch (e) { throw toError(e); } finally { clearTimeout(t); }
   if (r.error) throw toError(r.error);
   return r.data;
 }
@@ -45,7 +47,13 @@ export async function loginGoogle() {
   return r;
 }
 export const finishLogin = (code) => sb.auth.exchangeCodeForSession(code);
-export const logout = () => sb.auth.signOut({ scope: 'local' });
+const KEY = 'sb-' + new URL(SB_URL).hostname.split('.')[0] + '-auth-token';
+// 끊긴 동안 로그인 시간이 지나면 Supabase 는 로그인이 없다고 답하지만, 기기에 로그인이 남아 있으면 아직 그 사람이다
+export function storedUser() { try { const s = JSON.parse(localStorage.getItem(KEY)); return (s && s.user && s.user.id && s.user) || null; } catch (e) { return null; } }
+export async function logout() {
+  await Promise.race([sb.auth.signOut({ scope: 'local' }).catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
+  try { localStorage.removeItem(KEY); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ }
+}
 export async function token() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; }
 
 // Frenchfries777 아이디: 사이트와 같은 규칙(예전 이메일 꼬리, 한글 키보드의 ₩)으로 차례로 시도한다.
@@ -65,7 +73,7 @@ export async function loginFF(id, pw) {
   throw new Error(wrong);
 }
 export async function profile(user) {
-  const { data } = await sb.from('profiles').select('username,display_name').eq('id', user.id).maybeSingle();
+  const { data, error } = await sb.from('profiles').select('username,display_name').eq('id', user.id).maybeSingle(); if (error) throw error;
   return FF.profileOf(user, data, null).name || '이름 없음';
 }
 

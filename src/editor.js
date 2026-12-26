@@ -18,6 +18,7 @@ import { fileUrl } from './api.js';
 import { NoteLink, linkNotes } from './notelink.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
+import { photoUrl } from './offline.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -40,10 +41,11 @@ const Photo = Node.create({
         h('button', { type: 'button', class: 'edit-only', ...tap(() => set({ size: cur.attrs.size === 'full' ? 'half' : 'full' })) }, '크기 바꾸기'),
         h('button', { type: 'button', class: 'edit-only', ...tap(() => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + cur.nodeSize))) }, '지우기'));
       const dom = h('figure', { class: 'photo', 'data-size': node.attrs.size }, img, bar);
-      const load = () => fileUrl(cur.attrs.path).then((u) => { img.src = u; }, () => dom.classList.add('broken'));
+      const free = () => { if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); };
+      const load = () => photoUrl(cur.attrs.path).then((u) => { free(); img.src = u; }, () => dom.classList.add('broken'));
       img.onerror = () => dom.classList.add('broken');
       load();
-      return { dom, ignoreMutation: () => true, stopEvent: (e) => bar.contains(e.target),
+      return { dom, ignoreMutation: () => true, stopEvent: (e) => bar.contains(e.target), destroy: free,
         update(n) { if (n.type !== cur.type) return false; const moved = n.attrs.path !== cur.attrs.path; cur = n; dom.dataset.size = n.attrs.size; img.alt = n.attrs.name; if (moved) { dom.classList.remove('broken'); load(); } return true; } };
     };
   }
