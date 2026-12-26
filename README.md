@@ -23,6 +23,6 @@ npm run tauri dev
 
 ## 운영 준비
 1. `supabase/migrations/` 의 SQL 을 Supabase 에 적용
-2. Supabase > Authentication > URL Configuration 의 Redirect URLs 에 `notepia://login` 과 웹 주소 추가
+2. Supabase > Authentication > URL Configuration 의 Redirect URLs 에 `notepia://login` 과 `https://notepia.frenchfries777.com/` 추가
 3. ff-ai Worker 의 `ORIGIN` 에 앱 주소 `tauri://localhost`, `http://tauri.localhost` 추가
-4. 공유 링크가 열리도록 이 저장소의 GitHub Pages 켜기
+4. 이 저장소의 GitHub Pages 를 켜고 주소를 `notepia.frenchfries777.com` 으로 정하기(공유 링크가 이 주소를 써요)

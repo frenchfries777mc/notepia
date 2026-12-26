@@ -7,7 +7,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 export const inApp = isTauri();
 export const LOGIN_URL = 'notepia://login';
 // 앱 안의 주소는 남에게 보낼 수 없으므로 공유 링크는 웹 주소로 만든다.
-export const webBase = inApp ? 'https://frenchfries777.com/notepia/' : location.origin + location.pathname;
+export const webBase = inApp ? 'https://notepia.frenchfries777.com/' : location.origin + location.pathname;
 export const openOutside = (url) => openUrl(url);
 
 // Google 은 앱 안의 창에서 하는 로그인을 막는다. 기본 브라우저에서 로그인하고 notepia://login?code=… 로 돌아온다.
