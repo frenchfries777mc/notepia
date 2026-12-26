@@ -15,6 +15,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap';
 import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
+import { NoteLink, linkNotes } from './notelink.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -75,6 +76,7 @@ export const BLOCKS = [
   { id: 'table', label: '표', key: 'table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: 'math', label: '수식', key: 'math latex', act: 'math' },
   { id: 'file', label: '사진·파일', key: 'image photo file', act: 'file' },
+  { id: 'note', label: '메모 링크', key: 'note link', run: (c) => c.insertContent('[[') },
   { id: 'hr', label: '구분선', key: 'line divider', run: (c) => c.setHorizontalRule() }
 ];
 
@@ -127,7 +129,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       Photo.configure({ onScan }), Attachment, Markdown,
-      Slash.configure({ act: onAct }),
+      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
@@ -171,7 +173,7 @@ export function anchor(editor, from, to) {
 }
 export function parseMd(editor, md) {
   const text = md.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return editor.markdown.parse(text).content || [];
+  return linkNotes(editor.markdown.parse(text).content || []);
 }
 export function replaceWith(editor, range, md) {
   const nodes = parseMd(editor, md), $f = editor.state.doc.resolve(range.from), $t = editor.state.doc.resolve(range.to);

@@ -111,6 +111,9 @@ a { color: var(--second); }
 .tiptap .tiptap-mathematics-render { cursor: pointer; border-radius: 4px; }
 .tiptap .tiptap-mathematics-render:hover { background: var(--hover); }
 .tiptap [data-type=block-math], .math-view { overflow-x: auto; overflow-y: hidden; padding: 6px 0; text-align: center; }
+.note-link { text-underline-offset: 3px; cursor: pointer; }
+.note-link .icon { width: 1em; height: 1em; margin-right: 3px; vertical-align: -.12em; }
+.note-link.gone { color: var(--dim); text-decoration: none; }
 .tiptap .ProseMirror-selectednode { outline: 2px solid var(--second); outline-offset: 2px; border-radius: 4px; }
 .photo { position: relative; width: fit-content; max-width: 100%; }
 .photo[data-size=half] { max-width: 50%; }
@@ -136,6 +139,8 @@ a { color: var(--second); }
 .slash { position: fixed; display: grid; max-height: 300px; overflow-y: auto; min-width: 170px; }
 .slash button { justify-content: flex-start; border-color: transparent; }
 .slash button.on { background: var(--on); }
+.note-pick { max-width: min(340px, calc(100vw - 16px)); }
+.note-pick .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 
 .dlg-head { display: flex; align-items: center; gap: 10px; }
 .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }
