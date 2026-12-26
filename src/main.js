@@ -192,7 +192,8 @@ function show(c) {
         const photo = /^image\/(png|jpeg|webp|gif)$/.test(f.type);
         const node = photo ? { type: 'photo', attrs: { path, name: f.name.slice(0, 200) } } : { type: 'attachment', attrs: { path, name: f.name.slice(0, 200), bytes: f.size } };
         const at = Math.min(mark == null ? c.editor.state.selection.to : mark, c.editor.state.doc.content.size), $p = c.editor.state.doc.resolve(at);
-        c.editor.chain().insertContentAt($p.depth ? $p.after(1) : at, [node, { type: 'paragraph' }]).run();
+        const empty = $p.depth === 1 && $p.parent.type.name === 'paragraph' && !$p.parent.content.size;   // 빈 줄이면 그 자리에 넣는다
+        c.editor.chain().insertContentAt(empty ? { from: $p.before(1), to: $p.after(1) } : $p.depth ? $p.after(1) : at, [node, { type: 'paragraph' }]).run();
         toast(f.name + ' 올렸어요.');
       } catch (e) { say(e); }
     }
