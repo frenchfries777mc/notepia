@@ -3,7 +3,7 @@ name: apps
 on:
   push:
     branches: [main, 'frenchfries777/**']
-    paths-ignore: ['**.md', 'supabase/**', 'test/**']
+    paths: ['src-tauri/**', 'icon.svg', 'package-lock.json', '.github/workflows/apps.yml']
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: 'apps-${{ github.ref }}', cancel-in-progress: true }

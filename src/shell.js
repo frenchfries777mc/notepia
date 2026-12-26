@@ -1,4 +1,5 @@
-// 설치한 앱(Tauri)과 웹이 다른 곳만 모은다: 바깥 링크 열기, Google 로그인 돌아오기, 닫기 전에 저장.
+// 설치한 앱(Tauri)은 https://notepia.frenchfries777.com 을 그대로 연다. 그래서 탈로릭 AI 가 웹과 똑같이 받아 준다.
+// 설치한 앱과 웹이 다른 곳만 모은다: 바깥 링크 열기, Google 로그인 돌아오기, 닫기 전에 저장.
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
@@ -6,8 +7,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 
 export const inApp = isTauri();
 export const LOGIN_URL = 'notepia://login';
-// 앱 안의 주소는 남에게 보낼 수 없으므로 공유 링크는 웹 주소로 만든다.
-export const webBase = inApp ? 'https://notepia.frenchfries777.com/' : location.origin + location.pathname;
+export const webBase = location.origin + location.pathname;
 export const openOutside = (url) => openUrl(url);
 
 // Google 은 앱 안의 창에서 하는 로그인을 막는다. 기본 브라우저에서 로그인하고 notepia://login?code=… 로 돌아온다.
