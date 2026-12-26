@@ -9,6 +9,7 @@ import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
 import { forget } from './library.js';
 import { Bodies, matcher, cut, jump, plain } from './search.js';
+import { setNotes, forgetNames } from './notelink.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
@@ -37,7 +38,7 @@ const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'ar
 // ---------- 목록 ----------
 async function refresh() {
   if (!state.user) { state.notes = []; drawList(); return; }
-  try { state.notes = await rpc('list'); } catch (e) { say(e); }
+  try { state.notes = await rpc('list'); setNotes(state.notes); } catch (e) { say(e); }
   drawList();
 }
 function drawList() {
@@ -137,6 +138,7 @@ async function route() {
     await sync.open();
     if (turn !== state.opening) { sync.close(); return; }
     show(c); state.cur = c; drawList(); if (state.jump === id) jump(c.editor, matcher(state.q)); state.jump = null;
+    if (state.user && main.querySelector('.note-link')) refresh();   // 그 사이 바뀐 제목
   } catch (e) {
     if (sync) sync.close();
     if (turn !== state.opening) return;
@@ -290,7 +292,7 @@ function shareBox(c) {
 async function onSession(session) {
   const user = session ? session.user : null;
   if ((user && user.id) === (state.user && state.user.id)) return;
-  await closeNote(); forget(); bodies.clear(); state.q = search.value = '';
+  await closeNote(); forget(); forgetNames(); bodies.clear(); state.q = search.value = '';
   state.user = user; state.name = user ? await profile(user).catch(() => '이름 없음') : '';
   drawAccount(); await refresh(); state.opening++; route();
 }
