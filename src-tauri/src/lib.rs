@@ -13,6 +13,9 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
+        // 내보내기: 고른 자리에만 파일을 쓴다
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .run(tauri::generate_context!())
         .expect("Notepia 를 켜지 못했어요");
 }

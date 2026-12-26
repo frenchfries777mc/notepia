@@ -8,6 +8,7 @@ import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat } from './panel.js';
 import { forget } from './library.js';
+import { exportBox } from './export.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
@@ -211,6 +212,7 @@ function show(c) {
   main.replaceChildren(
     h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
       h('button', { type: 'button', class: 'ghost ai-btn', 'aria-label': 'AI', onclick: () => c.panel.toggle() }, icon('ai')),
+      h('button', { type: 'button', class: 'ghost', 'aria-label': '내보내기', title: '내보내기', onclick: () => exportBox({ editor: c.editor, title: title.value }) }, icon('export')),
       info.role === 'owner' && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유')),
       info.role === 'owner' && h('button', { type: 'button', class: 'ghost', 'aria-label': '메모 지우기', onclick: () => removeNote(c) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
