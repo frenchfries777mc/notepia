@@ -7,4 +7,5 @@ await build({ entryPoints: { app: 'src/main.js' }, bundle: true, minify: true, f
 const pdf = 'node_modules/pdfjs-dist/';
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(pdf + 'legacy/build/' + f, 'dist/pdf/' + f);
 for (const f of readdirSync(pdf + 'cmaps')) if (/^(KSC|UniKS|Adobe-Korea1)/.test(f)) cpSync(pdf + 'cmaps/' + f, 'dist/pdf/cmaps/' + f);   // 글꼴을 담지 않은 한글 PDF
+for (const f of readdirSync(pdf + 'wasm')) if (!f.startsWith('qcms')) cpSync(pdf + 'wasm/' + f, 'dist/pdf/wasm/' + f);   // 스캔한 PDF 의 JPEG 2000 그림
 cpSync(pdf + 'LICENSE', 'dist/pdf/LICENSE');

@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { fromB64 } from './sync.js';
 import { fileBlob } from './api.js';
-import { fileText } from './files.js';
+import { fileText, pdfPages } from './files.js';
 import { bytes, parts, see } from './ai.js';
 
 const PAGE = 60, HITS = 8;
@@ -54,7 +54,7 @@ export class Library {
   fileList(k, list) { return list.map((f, i) => k + '.' + (i + 1) + ' ' + (f.photo ? 'photo' : 'file') + ' "' + one(f.name).slice(0, 80) + '"').join('; '); }
 
   async run({ kind, arg }, signal) {
-    const [, num, sub, part] = /^(\d+)(?:\.(\d+))?(?::(\d+))?$/.exec(arg) || [], k = Number(num), p = Math.max(1, Number(part) || 1);
+    const [, num, sub, part, from, again] = /^(\d+)(?:\.(\d+))?(?::(\d+))?(?: ?p\.?(\d+)(?:-\d+)?)?( again)?$/.exec(arg) || [], k = Number(num), p = Math.max(1, Number(part) || 1);
     try {
       if (kind === 'find') return await this.find(arg, signal);
       if (kind === 'list') { const from = (Math.max(1, k || 1) - 1) * PAGE, rows = this.notes.slice(from, from + PAGE); return rows.length ? rows.map((n, i) => this.line(n, from + i)).join('\n') : 'No more notes.'; }
@@ -67,19 +67,29 @@ export class Library {
           (all.length > 1 ? '\nPart ' + p + ' of ' + all.length : '') + '\n\n' + (all[p - 1] || '(empty note)');
       }
       const f = n.files[Number(sub) - 1]; if (!f) return 'There is no file with that number.';
-      let text = files.get(f.path);
-      if (text === undefined || (f.photo && asked.get(f.path) !== this.question)) {   // 사진은 질문마다 다시 본다. 한도에 걸리면 전에 본 것으로 답한다
-        try { const blob = await fileBlob(f.path); text = f.photo ? await see(blob, this.question, signal) : await fileText(f.name, blob); files.set(f.path, text); asked.set(f.path, this.question); } catch (e) {
-          if (e.name === 'AbortError' || e.code === 'day') throw e;
-          if (text === undefined) return 'Could not read "' + one(f.name) + '": ' + e.message;
-        }
-      }
-      const all = parts(text);
-      return p > all.length ? 'There is no such part.' : (f.photo ? 'Photo' : 'File') + ' "' + one(f.name) + '" in the note "' + one(n.title) + '"' + (all.length > 1 ? ', part ' + p + ' of ' + all.length : '') + '\n\n' + all[p - 1];
+      let got; try { got = await this.file(f, Number(from) || 0, !!again, signal); } catch (e) { if (e.name === 'AbortError' || e.code === 'day') throw e; return 'Could not read "' + one(f.name) + '": ' + e.message; }
+      const all = parts(got.text);
+      return p > all.length ? 'There is no such part.' : (f.photo ? 'Photo' : 'File') + ' "' + one(f.name) + '" in the note "' + one(n.title) + '"' + (all.length > 1 ? ', part ' + p + ' of ' + all.length : '') + (got.old ? '\n(Seen earlier for another question. If a detail you need is missing, look it up again with the word "again" at the end.)' : '') + '\n\n' + all[p - 1];
     } catch (e) {
       if (e.code !== 'notepia_not_found') throw e;
       return 'That note was deleted or is no longer shared with the user.';
     }
+  }
+  // 한 번 본 것은 다시 부르지 않는다. AI 가 again 을 붙였을 때만 사진을 다시 본다
+  async file(f, from, again, signal) {
+    let key = f.path; const pdf = /\.pdf$/i.test(f.name) && !f.photo, picture = f.photo || /\.(heic|heif|bmp|avif|tiff?|jpe?g|png|gif|webp|svg)$/i.test(f.name);
+    if (!picture && !(pdf && from)) {
+      if (!files.has(key)) files.set(key, await fileText(f.name, await fileBlob(f.path)));
+      const text = files.get(key); if (text || !pdf) return { text };
+      from = 1;
+    }
+    if (pdf) key += ' p' + from;
+    if (!files.has(key) || (again && asked.get(key) !== this.question)) {
+      const blob = await fileBlob(f.path), doc = pdf && (await pdfPages(blob, from, 4)); if (doc && !doc.pages.length) return { text: 'The file has only ' + doc.total + ' pages.' };
+      const text = await see(doc ? doc.pages : [blob], this.question, signal), to = doc && from + doc.pages.length - 1;
+      files.set(key, (doc ? '(pages ' + from + '-' + to + ' of ' + doc.total + ', seen as pictures' + (to < doc.total ? '; for the next ones add p' + (to + 1) : '') + ')\n' : '') + text); asked.set(key, this.question);
+    }
+    return { text: files.get(key), old: asked.get(key) !== this.question };
   }
   async find(arg, signal) {
     const words = [...new Set(arg.toLowerCase().split(/[\s,]+/).filter(Boolean))].slice(0, 10), found = []; let missed = 0, next = 0;
