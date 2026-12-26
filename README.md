@@ -24,4 +24,4 @@ npm run tauri dev
 ## 운영 준비
 1. `supabase/migrations/` 의 SQL 을 Supabase 에 적용
 2. Supabase > Authentication > URL Configuration 의 Redirect URLs 에 `notepia://login` 과 `https://notepia.frenchfries777.com/` 추가
-3. 이 저장소의 GitHub Pages 를 켜고 주소를 `notepia.frenchfries777.com` 으로 정하기(설치한 앱과 공유 링크가 모두 이 주소를 열어요)
+3. 이 저장소의 GitHub Pages 를 켜고 **Custom domain 은 비워 두기**. `notepia.frenchfries777.com` 은 Cloudflare Worker `ff-domain` 이 `frenchfries777mc.github.io/notepia` 를 가져와 보여 줘요. Custom domain 이나 `CNAME` 파일이 있으면 GitHub 이 다시 이 주소로 넘겨서 끝없이 돌아요.
