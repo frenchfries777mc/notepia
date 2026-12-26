@@ -11,5 +11,5 @@ for db in sqltest e2e; do
   $P -d $db -f supabase/test-stub.sql
   for n in 1 2; do for f in supabase/migrations/*.sql; do $P -d $db -f $f; done; done
 done
-$P -d sqltest -f supabase/notepia.test.sql >/tmp/notepia-sql.out && grep SQL_OK /tmp/notepia-sql.out
+for f in supabase/*.test.sql; do $P -d sqltest -f $f >/tmp/notepia-sql.out && grep SQL_OK /tmp/notepia-sql.out; done
 [ "$1" = keep ] || run "$BIN/pg_ctl -D $D -m immediate stop >/dev/null"
