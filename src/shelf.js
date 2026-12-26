@@ -6,8 +6,9 @@ const FOLD = 'notepia.folded';
 const readFold = () => { try { return new Set(JSON.parse(localStorage.getItem(FOLD)) || []); } catch (e) { return new Set(); } };
 
 export class Shelf {
-  constructor({ rpc, draw, say, create }) {
-    Object.assign(this, { rpc, draw, say, create, folded: readFold(), edits: 0, drag: null });
+  // keep(내용): 끊겼을 때 쓰게 기기에 둔다
+  constructor({ rpc, draw, say, create, keep }) {
+    Object.assign(this, { rpc, draw, say, create, keep, folded: readFold(), edits: 0, drag: null });
     this.addBtn = h('button', { type: 'button', class: 'ghost', hidden: true, 'aria-label': '새 폴더', title: '새 폴더', onclick: () => this.nameBox() }, icon('folder'));
     this.reset();
   }
@@ -17,15 +18,17 @@ export class Shelf {
     try {
       const r = await this.rpc('shelf');
       if (turn !== this.edits) return;   // 읽는 사이에 바꾼 것이 있으면 화면 쪽이 더 새것이다
-      this.folders = r.folders; this.places = new Map(r.places.map((p) => [p.note, p])); this.on = true; this.addBtn.hidden = false;
+      this.take(r); this.save();
     } catch (e) { /* 아직 준비 전이거나 끊김: 가진 것을 그대로 쓴다 */ }
   }
+  take(r) { this.folders = r.folders; this.places = new Map(r.places.map((p) => [p.note, p])); this.on = true; this.addBtn.hidden = false; }
+  save() { this.keep({ folders: this.folders, places: [...this.places.values()] }); }
   place(id) { return this.places.get(id) || { note: id, folder: null, star: false }; }
   // 화면을 먼저 바꾸고 저장한다. 저장하지 못하면 되돌리고 서버 것을 다시 읽는다
   async change(edit, name, args) {
     const folders = this.folders.map((f) => ({ ...f })), places = new Map([...this.places].map(([k, p]) => [k, { ...p }]));
     this.edits++; edit(); this.draw();
-    try { return await this.rpc(name, args); } catch (e) { this.say(e); this.edits++; Object.assign(this, { folders, places }); await this.load(); this.draw(); return null; } finally { this.edits++; }
+    try { const r = await this.rpc(name, args); this.save(); return r; } catch (e) { this.say(e); this.edits++; Object.assign(this, { folders, places }); await this.load(); this.draw(); return null; } finally { this.edits++; }
   }
   star(id, on) { return this.change(() => this.places.set(id, { ...this.place(id), star: on }), 'star', { p_note: id, p_on: on }); }
   put(id, folder) {
@@ -43,7 +46,7 @@ export class Shelf {
       e.preventDefault(); const v = name.value.trim(); if (!v || go.disabled) return;
       if (folder) { d.close(); this.change(() => { this.folders = this.folders.map((f) => (f.id === folder.id ? { ...f, name: v } : f)); }, 'folder', { p_id: folder.id, p_name: v }); return; }
       go.disabled = true;
-      try { const id = await this.rpc('folder', { p_id: null, p_name: v }); this.edits++; this.folders.push({ id, name: v }); d.close(); if (note) this.put(note, id); else this.draw(); } catch (x) { this.say(x); go.disabled = false; }
+      try { const id = await this.rpc('folder', { p_id: null, p_name: v }); this.edits++; this.folders.push({ id, name: v }); this.save(); d.close(); if (note) this.put(note, id); else this.draw(); } catch (x) { this.say(x); go.disabled = false; }
     } }, name, go));
     name.select();
   }

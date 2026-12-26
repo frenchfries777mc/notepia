@@ -24,9 +24,12 @@ export async function start() {
   lis.on('notification', (n) => { const m = JSON.parse(n.payload); cast(m.topic, m.event, m.payload); });
 
   const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' };
+  const site = { down: false, slow: 0, swap: new Map() };   // 화면 서버: 끊기, 늦추기, 파일 바꿔 두기
   const web = http.createServer(async (q, s) => {
+    if (site.down) return q.socket.destroy();
+    if (site.slow) await new Promise((r) => setTimeout(r, site.slow));
     const p = q.url.split('?')[0].replace(/^\/notepia\/?/, '') || 'index.html';
-    try { const b = await readFile(new URL('../' + p, import.meta.url)); s.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }); s.end(b); } catch (e) { s.writeHead(404); s.end(); }
+    try { const b = site.swap.get(p) || await readFile(new URL('../' + p, import.meta.url)); s.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }); s.end(b); } catch (e) { s.writeHead(404); s.end(); }
   }).listen(0);
   await new Promise((r) => web.once('listening', r));
   const url = `http://localhost:${web.address().port}/notepia/`;
@@ -38,7 +41,8 @@ export async function start() {
   }
   // 사용자(없으면 로그인 안 함)로 연 화면
   async function open(browser, user, opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR', permissions: ['clipboard-read', 'clipboard-write'], ...opts });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR', permissions: ['clipboard-read', 'clipboard-write'], serviceWorkers: opts.sw ? 'allow' : 'block', ...opts });
+    if (opts.noDevice) await ctx.addInitScript(() => { IDBFactory.prototype.open = () => { throw new Error('막힘'); }; });   // 기기에 둘 수 없는 브라우저
     const net = { down: false };
     if (user) await ctx.addInitScript(([key, val]) => { if (!localStorage.getItem('t.out')) localStorage.setItem(key, val); }, ['sb-kebsbuvuutilitwlvxzv-auth-token', JSON.stringify({ access_token: [b64u({ alg: 'HS256' }), b64u({ sub: user.id, exp: 4e9, role: 'authenticated' }), 'x'].join('.'), refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 4e9, user: { id: user.id, email: user.name + '@frenchfries777.com', user_metadata: {}, app_metadata: {}, aud: 'authenticated' } })]);
     await ctx.route(SB + '/**', async (route) => {
@@ -97,5 +101,5 @@ export async function start() {
     page.on('pageerror', (e) => page.errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
     return { page, ctx, net };
   }
-  return { url, pool, addUser, open, aiCalls, as, stop: async () => { lis.release(true); web.close(); await pool.end(); } };
+  return { url, site, pool, addUser, open, aiCalls, as, stop: async () => { lis.release(true); web.close(); await pool.end(); } };
 }

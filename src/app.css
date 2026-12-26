@@ -285,7 +285,7 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
   .menu-btn { display: inline-flex; }
   .top { padding: 8px; gap: 4px; }
   .top .title { font-size: 17px; }
-  .wide-only, .top .status, .ai-tab { display: none; }
+  .wide-only, .top .status:not(.off), .ai-tab { display: none; }
   .tools { padding: 4px 8px; flex-wrap: nowrap; overflow-x: auto; }
   .tools > * { flex: none; }
   .table-tools { width: auto; flex-wrap: nowrap; padding: 0; }

@@ -70,7 +70,7 @@ export const NoteLink = Node.create({
       allow: ({ state, range }) => { const $p = state.doc.resolve(range.from + 1); return !$p.parent.type.spec.code && !$p.marks().some((m) => m.type.spec.code); },
       items: ({ query }) => {
         const q = query.replace(/\]{1,2}$/, '').trim(), hit = (t) => jamo(t).includes(jamo(q)) || rank(t, q) >= 0;
-        return notes.filter((n) => n.id !== this.options.here && !n.trashed && hit(titled(n))).slice(0, 50);
+        return notes.filter((n) => n.id !== this.options.here && !n.trashed && !n.local && hit(titled(n))).slice(0, 50);
       },
       command: ({ editor, range, props }) => editor.chain().focus().insertContentAt(range, { type: 'noteLink', attrs: { note: props.id } }).run(),
       render: () => popup({ label: '메모 링크', row: (n) => [h('span', { class: 'name' }, titled(n)), ...(n.owner ? [h('span', { class: 'dim' }, n.owner)] : [])] })

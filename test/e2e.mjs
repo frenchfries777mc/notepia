@@ -146,7 +146,7 @@ try {
     assert.ok(f.aiCalls.every((r) => r.images || Buffer.byteLength(JSON.stringify(r)) < 38000)); assert.deepEqual(me.page.errors, []); await me.ctx.close(); await q.goto(f.url + '#/n/' + id);
   });
   await step('본문까지 찾고, 누르면 그 자리로 감', async () => {
-    const C = await f.addUser('c' + tag, '찾는이'), D = await f.addUser('d' + tag, '남'), me = await f.open(b, C), other = await f.open(b, D), m = me.page, box = m.getByLabel('메모 찾기'), rows = m.locator('.note');
+    const C = await f.addUser('c' + tag, '찾는이'), D = await f.addUser('d' + tag, '남'), me = await f.open(b, C, { noDevice: true }), other = await f.open(b, D), m = me.page, box = m.getByLabel('메모 찾기'), rows = m.locator('.note');
     const make = async (pg, title, lines) => {
       await pg.goto(f.url); await pg.getByRole('button', { name: '새 메모' }).first().click(); await pg.locator('.title').fill(title); await pg.locator('.tiptap').click();
       for (const l of lines) { await pg.keyboard.type(l); await pg.keyboard.press('Enter'); }
