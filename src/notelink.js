@@ -1,10 +1,12 @@
 // 메모 링크: "[[" 로 내 메모를 골라 넣는다. 문서에는 메모 번호만 두고, 제목은 보는 사람이 직접 받는다.
 // 그래서 이름을 바꿔도 이어지고, 그 메모를 볼 수 없는 사람에게는 제목도 새지 않는다(권한은 DB 가 정한다).
 import { Node } from '@tiptap/core';
-import Suggestion from '@tiptap/suggestion';
+import Suggestion, { exitSuggestion } from '@tiptap/suggestion';
 import { PluginKey } from '@tiptap/pm/state';
 import { h, icon, tap } from './dom.js';
 import { rpc } from './api.js';
+import { popup } from './popup.js';
+import { jamo, rank } from './hangul.js';
 import { webBase } from './shell.js';
 
 const KEEP_MS = 60000;
@@ -60,36 +62,18 @@ export const NoteLink = Node.create({
     views.add(draw); draw();
     return { dom, ignoreMutation: () => true, stopEvent: (e) => /^(mouse|touch|pointer|click|auxclick|drag)/.test(e.type), destroy: () => views.delete(draw) };
   },
+  onBlur() { const s = key.getState(this.editor.state); if (s && s.active) exitSuggestion(this.editor.view, key); },
   addProseMirrorPlugins() {
     if (!this.editor.isEditable) return [];
-    let box, items = [], at = 0, pick;
-    const mark = () => [...box.children].forEach((b, i) => b.classList.toggle('on', i === at));
-    const draw = (p) => {
-      if (p.loading) return;
-      items = p.items; pick = p.command; at = 0;
-      box.replaceChildren(...items.map((n) => h('button', { type: 'button', ...tap(() => pick(n)) }, h('span', { class: 'name' }, titled(n)), n.owner && h('span', { class: 'dim' }, n.owner))));
-      box.hidden = !items.length; mark();
-      const r = p.clientRect && p.clientRect(); if (!r) return;
-      const vv = window.visualViewport, low = vv ? vv.offsetTop + vv.height : innerHeight;   // 자판이 올라와 있으면 그 위까지
-      box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
-      box.style.top = (r.bottom + box.offsetHeight + 8 > low ? Math.max(8, r.top - box.offsetHeight - 6) : r.bottom + 6) + 'px';
-    };
     return [Suggestion({
       editor: this.editor, char: '[[', pluginKey: key, allowSpaces: true, allowedPrefixes: null,
       allow: ({ state, range }) => { const $p = state.doc.resolve(range.from + 1); return !$p.parent.type.spec.code && !$p.marks().some((m) => m.type.spec.code); },
-      items: ({ query }) => { const q = query.replace(/\]{1,2}$/, '').normalize('NFC').trim().toLowerCase(); return notes.filter((n) => n.id !== this.options.here && !n.trashed && titled(n).normalize('NFC').toLowerCase().includes(q)).slice(0, 50); },
+      items: ({ query }) => {
+        const q = query.replace(/\]{1,2}$/, '').trim(), hit = (t) => jamo(t).includes(jamo(q)) || rank(t, q) >= 0;
+        return notes.filter((n) => n.id !== this.options.here && !n.trashed && hit(titled(n))).slice(0, 50);
+      },
       command: ({ editor, range, props }) => editor.chain().focus().insertContentAt(range, { type: 'noteLink', attrs: { note: props.id } }).run(),
-      render: () => ({
-        onStart: (p) => { box = h('div', { class: 'menu slash note-pick', hidden: true }); items = []; document.body.append(box); draw(p); },
-        onUpdate: draw,
-        onKeyDown: ({ event }) => {
-          if (!items.length) return false;
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { at = (at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; mark(); box.children[at].scrollIntoView({ block: 'nearest' }); return true; }
-          if (event.key === 'Enter' || event.key === 'Tab') { pick(items[at]); return true; }
-          return false;
-        },
-        onExit: () => { if (box) box.remove(); items = []; }
-      })
+      render: () => popup({ label: '메모 링크', row: (n) => [h('span', { class: 'name' }, titled(n)), ...(n.owner ? [h('span', { class: 'dim' }, n.owner)] : [])] })
     })];
   }
 });

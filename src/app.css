@@ -139,11 +139,13 @@ a { color: var(--second); }
 .bubble button { border-color: transparent; padding: 4px 10px; }
 .bubble .strong { font-weight: 600; background: var(--gold); color: var(--gold-text); }
 .bubble .strong:hover { background: var(--gold); opacity: .85; }
-.slash { position: fixed; display: grid; max-height: 300px; overflow-y: auto; min-width: 170px; }
-.slash button { justify-content: flex-start; border-color: transparent; }
+.slash { position: fixed; display: grid; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; min-width: 180px; }
+.slash button { justify-content: flex-start; gap: 10px; border-color: transparent; }
+.slash button:hover { background: none; }
+.slash .icon { color: var(--dim); }
 .slash button.on { background: var(--on); }
-.note-pick { max-width: min(340px, calc(100vw - 16px)); }
-.note-pick .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.slash { max-width: min(340px, calc(100vw - 16px)); }
+.slash .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 
 .dlg-head { display: flex; align-items: center; gap: 10px; }
 .dlg-head h2 { flex: 1; font-size: 17px; margin: 0; }

@@ -143,7 +143,7 @@ try {
     assert.deepEqual(m.errors, []); await me.ctx.close(); await other.ctx.close();
   });
   await step('[[ 로 메모를 잇고, 이름이 바뀌어도 이어지며, 볼 수 없는 사람에게는 제목도 안 보임', async () => {
-    const me = await f.open(b, A, { ai: (r) => '<edit>\n고침 ' + /\[[^\]\n]*\]\(\S+\)/.exec(r.prompt.split('<note>')[1])[0] + ' 끝\n</edit>' }), m = me.page, link = m.locator('.tiptap .note-link'), pick = m.locator('.note-pick button');
+    const me = await f.open(b, A, { ai: (r) => '<edit>\n고침 ' + /\[[^\]\n]*\]\(\S+\)/.exec(r.prompt.split('<note>')[1])[0] + ' 끝\n</edit>' }), m = me.page, link = m.locator('.tiptap .note-link'), pick = m.getByRole('listbox', { name: '메모 링크' }).locator('button');
     const saved = () => wait(async () => (await m.locator('.status').innerText()) === '저장됨', '저장'), make = async (title) => { await m.goto(f.url); await m.getByRole('button', { name: '새 메모' }).first().click(); await m.locator('.title').fill(title); await m.locator('.note', { hasText: title }).waitFor(); return m.url().split('/n/')[1]; };
     const to = await make('비밀 계획 [초안]'), from = await make('공유 메모'), type = (t) => m.keyboard.type(t);
     await m.locator('.tiptap').click(); await type('참고[[비밀 계'); await pick.first().waitFor(); assert.equal(await pick.count(), 1); await m.keyboard.press('Enter'); await type('를 보세요');
