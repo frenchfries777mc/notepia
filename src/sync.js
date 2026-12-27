@@ -16,11 +16,12 @@ export const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 // rpc(name, args), channel(id): Supabase 채널(없으면 주기적으로만 읽는다)
 // store: { key(), put(열쇠, 변경, 지울 열쇠들), save(상태, 올린 열쇠들) } 없으면 기기에 두지 않는다
+// ups: 잠근 메모를 열 때, 지난번에 못 올리고 기기에 감춰 둔 편집
 // local: 아직 서버에 없는 메모. move 로 진짜 번호를 받을 때까지 기기에만 쌓는다
-// on: { status(글자), meta(), denied(오류), error(오류) }
+// on: { status(글자), meta(), denied(오류), locked() 잠겨서 더 못 읽음, error(오류) }
 export class NoteSync {
-  constructor({ id, canEdit, rpc, channel, on, store, kept, local }) {
-    Object.assign(this, { id, canEdit, rpc, on, store, kept, local: !!local });
+  constructor({ id, canEdit, rpc, channel, on, store, kept, ups, local }) {
+    Object.assign(this, { id, canEdit, rpc, on, store, kept, ups, local: !!local });
     this.doc = new Y.Doc();
     this.awareness = new Awareness(this.doc);
     if (!canEdit) this.awareness.setLocalState(null);
@@ -39,7 +40,10 @@ export class NoteSync {
     if (k) {
       Y.transact(this.doc, () => { Y.applyUpdate(this.doc, k.state, this); k.ups.forEach((p) => Y.applyUpdate(this.doc, p.u, this)); }, this);
       this.applied = k.seq; this.snapSeq = k.snap; if (this.canEdit) this.pending = k.ups;
-    } else await this.pull();
+    } else {
+      await this.pull(); const ups = this.canEdit && this.ups; this.ups = null;
+      if (ups && ups.length) { Y.transact(this.doc, () => ups.forEach((p) => Y.applyUpdate(this.doc, p.u, this)), this); this.pending = ups; }
+    }
     if (this.closed) return;
     this.wake = () => { if (document.visibilityState === 'visible') this.pull().catch(() => {}); else this.save(); this.flush(); };
     this.cut = () => { this.down = true; this.tell('offline'); };
@@ -87,6 +91,7 @@ export class NoteSync {
         let r;
         try { r = await this.rpc('pull', { p_note: this.id, p_after: this.applied }); } catch (e) {
           if (e.code === 'notepia_not_found' && !this.closed) this.on.denied(e);
+          else if (e.code === 'notepia_locked' && !this.closed) this.on.locked();
           else if (e.code === 'net' && !this.closed) { this.down = true; this.tell('offline'); }
           throw e;
         }
@@ -118,7 +123,7 @@ export class NoteSync {
       if (/forbidden|not_found/.test(e.code)) { this.canEdit = false; this.on.denied(e); return; }
       this.pending.unshift(batch.length > 1 ? this.hold(merged, batch.map((p) => p.k)) : batch[0]);
       if (e.code === 'notepia_too_big') { this.canEdit = false; this.on.error(e); return; }
-      this.retry++; this.tell('offline');
+      this.retry++; if (e.code === 'notepia_locked' && !this.closed) this.on.locked(); else this.tell('offline');
     }).finally(() => {
       this.sending = null;
       const wait = this.retry ? Math.min(30000, 1000 * 2 ** this.retry) : PUSH_MS;

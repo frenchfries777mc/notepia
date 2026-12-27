@@ -34,7 +34,7 @@ export class Library {
   async refresh(question) {
     this.question = question;
     this.broken = false;   // 목록을 못 받아도 연 메모에 대한 답은 한다
-    try { this.notes = (await this.rpc('list')).filter((n) => !n.trashed && n.id !== this.here.id); } catch (e) { this.broken = true; this.notes = []; }
+    try { this.notes = (await this.rpc('list')).filter((n) => !n.trashed && n.id !== this.here.id); this.shut = this.notes.filter((n) => n.locked).length; this.notes = this.notes.filter((n) => !n.locked); } catch (e) { this.broken = true; this.notes = []; }
   }
   line(n, i) {
     return (i + 1) + '. ' + (one(n.title).slice(0, 80) || '(제목 없음)') + ' | ' + day(n.updated_at) + (n.owner ? ' | from ' + one(n.owner) + (n.role === 'view' ? ', read-only' : '') : n.shared ? ' | shared' : '') + (n.is_public ? ' | public' : '');
@@ -43,7 +43,7 @@ export class Library {
   index(max) {
     let out = '', k = 0;
     for (; k < this.notes.length; k++) { const l = this.line(this.notes[k], k) + '\n'; if (bytes(out + l) > max) break; out += l; }
-    return { text: out, shown: k, total: this.notes.length, broken: this.broken };
+    return { text: out, shown: k, total: this.notes.length, broken: this.broken, shut: this.shut };
   }
   async read(n) {
     const hit = texts.get(n.id);
@@ -76,6 +76,7 @@ export class Library {
       const all = parts(got.text);
       return p > all.length ? 'There is no such part.' : (f.photo ? 'Photo' : 'File') + ' "' + one(f.name) + '" in the note "' + one(n.title) + '"' + (all.length > 1 ? ', part ' + p + ' of ' + all.length : '') + (got.old ? '\n(Seen earlier for another question. If a detail you need is missing, look it up again with the word "again" at the end.)' : '') + '\n\n' + all[p - 1];
     } catch (e) {
+      if (e.code === 'notepia_locked') return 'The user locked that note, so it cannot be read.';
       if (e.code !== 'notepia_not_found') throw e;
       return 'That note was deleted or is no longer shared with the user.';
     }
@@ -102,7 +103,7 @@ export class Library {
     const job = async () => {
       while (next <= this.notes.length) {
         const k = next++; if (signal.aborted) return;
-        let n; try { n = await this.note(k); } catch (e) { if (e.code !== 'notepia_not_found') missed++; continue; }
+        let n; try { n = await this.note(k); } catch (e) { if (!/not_found|locked/.test(e.code)) missed++; continue; }
         const title = String(n.title || '').toLowerCase(), body = unlabel(n.md) + n.files.filter((f) => files.has(f.path)).map((f) => '\n[' + f.name + '] ' + files.get(f.path)).join(''), low = body.toLowerCase();
         let score = 0; const at = [];
         for (const w of words) { const i = low.indexOf(w); if (title.includes(w)) score += 12; if (i >= 0) { score += 8 + Math.min(4, low.split(w).length - 2); at.push(i); } }

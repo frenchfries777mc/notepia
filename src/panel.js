@@ -50,11 +50,11 @@ async function outside(e) {
 const STEP = { find: '메모 찾는 중…', list: '메모 찾는 중…', open: '메모 읽는 중…', file: '사진·파일 읽는 중…', write: '메모 고치는 중…' };
 
 export class AiPanel {
-  constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote }) {
-    Object.assign(this, { editor, host, uid, note, local, rpc, login, title, setTitle, items: new Map(), gen: 0, key: keyOf(uid, note), chat: uid ? loadChat(keyOf(uid, note)) : [], sel: null });
+  constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
+    Object.assign(this, { editor, host, uid, note, local, rpc, login, title, setTitle, items: new Map(), gen: 0, key: keyOf(uid, note), secret, chat: uid && !secret ? loadChat(keyOf(uid, note)) : [], sel: null });   // secret: 잠근 메모. 대화를 계정에만 두고 이 기기에는 남기지 않는다
     this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
     this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); } });
-    if (this.chat.length) saveChat(this.key, this.chat);   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
+    if (this.chat.length) this.keep();   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite', onclick: outside, onauxclick: outside });
     this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));
     this.stage = h('div', { class: 'ai-stage' }, this.empty, this.log);
@@ -86,6 +86,9 @@ export class AiPanel {
     if (Date.now() - leftAt > 300000) { leftAt = Date.now(); usage().then((v) => this.setLeft(v)); }
     return true;
   }
+  keep() { if (!this.secret) saveChat(this.key, this.chat); }
+  // 메모를 잠그거나 잠금을 없앴다
+  async hide(on) { if (on) await this.pull(); this.secret = on; if (on) dropChat(this.uid, this.note); else this.keep(); }
   busy() { return !!(this.abort || this.sel || this.input.value.trim()); }
   close() { this.halt(); this.el.hidden = true; this.host.classList.remove('asking'); }
   halt() { if (this.abort) this.abort.abort(); }
@@ -112,9 +115,9 @@ export class AiPanel {
       const got = (await this.rpc('chat', { p_note: this.note, p_add: up.map(({ i, r, t, q, a }) => ({ i, r, t, q, a })) })).map((m) => ({ ...m, q: m.q || undefined, s: 1 }));
       if (gen !== this.gen) return;
       const sent = new Set(up.map((m) => m.i)), next = [...got, ...this.chat.filter((m) => !m.s && !sent.has(m.i))], same = next.length === this.chat.length && next.every((m, k) => m.i === this.chat[k].i);
-      this.chat = next; saveChat(this.key, next);
+      this.chat = next; this.keep();
       if (!same && !this.abort) this.redraw();
-    } catch (e) { if (e.code === 'setup') noServer = true; else if (e.code !== 'net') console.error(e); }   // 못 올린 말은 다음에 다시 올린다
+    } catch (e) { if (e.code === 'setup') noServer = true; else if (!/^net$|not_found/.test(e.code)) console.error(e); }   // 못 올린 말은 다음에 다시 올린다
     finally { this.pulling = false; if (this.again) { this.again = false; this.pull(); } }
   }
   // 기기에서 만든 메모가 서버의 번호를 받았다
@@ -184,7 +187,7 @@ export class AiPanel {
   async run(mine, label, job, act) {
     this.halt();
     const abort = this.abort = new AbortController(), gen = this.gen;
-    const add = (m, item) => { if (gen !== this.gen) return; m = stamp(m, Date.now()); this.chat.push(m); this.items.set(m.i, item); saveChat(this.key, this.chat); };
+    const add = (m, item) => { if (gen !== this.gen) return; m = stamp(m, Date.now()); this.chat.push(m); this.items.set(m.i, item); this.keep(); };
     add(mine, this.bubble(mine).item);
     const { item, b } = this.bubble({ r: 'ai', t: '' }), face = item.querySelector('.ai-face');
     let k = 0; const wait = h('span', { class: 'ai-spin' }, '-'), spin = setInterval(() => { wait.textContent = '-\\|/'[++k % 4]; }, 140);
@@ -211,7 +214,7 @@ export class AiPanel {
       const hint = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && !undo && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
       if (hint) item.append(h('p', { class: 'dim' }, hint));
       if (failed) item.append(h('p', { class: 'error' }, failed));
-      this.acts(item, said, { ...act, note, undo, todo: ops.length && !undo && { label: doText(ops), run: () => act.apply(ops) } });
+      this.acts(item, said, { ...act, note, undo, todo: ops.length > 0 && !undo && { label: doText(ops), run: () => act.apply(ops) } });
     } catch (e) {
       cancelAnimationFrame(raf);
       if (e.name === 'AbortError') { if (shown()) { const t = shown(); draw(); add({ r: 'ai', t }, item); this.acts(item, t, { below: act.below }); } else item.remove(); } else bad(e.message);

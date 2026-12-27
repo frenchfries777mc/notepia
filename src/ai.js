@@ -194,7 +194,7 @@ export function buildPrompt({ request, selection, note, title, history, can, blo
   return {
     swap, cut: sel.cut || (!selection && ctx.cut && !looked.some((x) => /^open 0:/.test(x.call))),
     body: { task: 'free.ask', maxTokens: 2000, system: BASE + CALC + (index ? LOOK + (last ? LAST : '') : '') + (can ? CHANGE + (swap ? CHANGE_SEL : '') : READ_ONLY) + NEW + GRAPH + ({ new: MORE, op: MORE_OP, rest: MORE_REST }[more] || ''),
-      prompt: head + (ix ? '<notes>\n' + (list || '(no other notes)\n') + (ix.shown < ix.total ? '(' + (ix.total - ix.shown) + ' more, ' + ix.total + ' in all)\n' : '') + (ix.broken ? '(The list could not be loaded right now.)\n' : '') + '</notes>\n' : '') +
+      prompt: head + (ix ? '<notes>\n' + (list || '(no other notes)\n') + (ix.shown < ix.total ? '(' + (ix.total - ix.shown) + ' more, ' + ix.total + ' in all)\n' : '') + (ix.shut ? '(' + ix.shut + ' more locked by the user: you cannot read or search them. Say so if the answer may be there.)\n' : '') + (ix.broken ? '(The list could not be loaded right now.)\n' : '') + '</notes>\n' : '') +
         (ctx.text ? '<note>\n' + ctx.text + '\n</note>\n' : '') + (!ctx.text && can ? '(The open note is empty.)\n' : '') + (sel.text ? '<selection' + (blocks ? ' at="' + [...new Set(blocks)].join('-') + '"' : '') + '>\n' + sel.text + '\n</selection>\n' : '') + (past ? '<earlier>\n' + past + '</earlier>\n' : '') +
         '<message>\n' + req + '\n</message>' + (seen ? '\n<looked>\n' + seen + '</looked>' : '') + (wrote && '\n' + wrote) + (kept && '\n' + kept) }
   };
