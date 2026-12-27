@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
-import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
+import { InlineMath } from '@tiptap/extension-mathematics';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { Markdown } from '@tiptap/markdown';
@@ -19,6 +19,7 @@ import { NoteLink, linkNotes } from './notelink.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
+import { MathBlock, GraphText } from './graph.js';
 import { Calc, putCalc, withResults, untold } from './calc.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -73,6 +74,7 @@ export const BLOCKS = [
   { id: 'sum', label: '합계', icon: 'plus', key: '더하기 sum total', inTable: true, run: (c) => c.command(putCalc('합계')) },
   { id: 'avg', label: '평균', icon: 'avg', key: '평균값 average avg mean', inTable: true, run: (c) => c.command(putCalc('평균')) },
   { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
+  { id: 'graph', label: '그래프', icon: 'graph', key: '함수 graph plot function', act: 'graph' },
   { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
   { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
   { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
@@ -118,7 +120,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       Calc, TaskList, TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: canEdit ? '내용' : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
-      BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
+      MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
       Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),

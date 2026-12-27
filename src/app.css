@@ -5,6 +5,9 @@
 /* 쓸 때만 보이는 스크롤바. 보이게 하는 쪽은 scrollbar.js */
 :root { --bar: #8b8b8b; }
 @media (hover: hover) { * { scrollbar-width: thin; scrollbar-color: transparent transparent; } }
+/* 그래프: 선 색은 색각이 달라도 구분되는지 확인한 차례 */
+:root { --plot-1: #1d5bd8; --plot-2: #c98500; --plot-3: #cc1488; --plot-4: #7a4fd0; --plot-5: #12805c; --plot-grid: #e6e6e6; --plot-bg: var(--bg); }
+:root[data-theme=dark] { --plot-1: #e0409f; --plot-2: #c98f10; --plot-3: #3f8cff; --plot-4: #1fa37a; --plot-5: #9a6cf0; --plot-grid: #2b2b2b; }
 ::selection { background: var(--sel); }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
@@ -141,6 +144,20 @@ a { color: var(--second); }
 .tiptap .tiptap-mathematics-render { cursor: pointer; border-radius: 4px; }
 .tiptap .tiptap-mathematics-render:hover { background: var(--hover); }
 .tiptap [data-type=block-math], .math-view { overflow-x: auto; overflow-y: hidden; padding: 6px 0; text-align: center; }
+.graph { width: fit-content; min-width: min(560px, 100%); max-width: 100%; padding: 6px 0; }
+.plot { width: 100%; max-width: 560px; min-height: 60px; border-radius: 4px; }
+.plot svg { display: block; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.tiptap .graph:hover { background: none; }
+.plot-names { display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 0 2px 6px; overflow-x: auto; overflow-y: hidden; }
+.plot-names:empty { display: none; }
+.plot-name { display: inline-flex; align-items: center; gap: 8px; }
+.plot-key { flex: none; }
+dialog.graphing { width: min(598px, calc(100vw - 32px)); --plot-bg: var(--pop); }
+.graphing textarea { font-size: 16px; }
+.graphing .plot { cursor: grab; }
+.graphing .plot:active { cursor: grabbing; }
+.plot-tools { display: flex; gap: 4px; margin-right: auto; }
+.plot-tools button { width: 34px; padding: 0; }
 .note-link { text-underline-offset: 3px; cursor: pointer; }
 .note-link .icon { width: 1em; height: 1em; margin-right: 3px; vertical-align: -.12em; }
 .note-link.gone { color: var(--dim); text-decoration: none; }

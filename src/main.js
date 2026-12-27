@@ -14,6 +14,7 @@ import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { setNotes, forgetNames } from './notelink.js';
 import { History } from './history.js';
 import { exportBox } from './export.js';
+import { graphBox, canDraw } from './graph.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
@@ -253,7 +254,7 @@ function show(c) {
 
   const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': '편집 도구' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
-  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : picker.click());
+  const act = (what) => (what === 'math' ? mathBox() : what === 'graph' ? drawBox() : what === 'history' ? c.history.open() : picker.click());
   async function addFiles(files, pos) {
     if (c.info.local || !navigator.onLine) { toast('사진과 파일은 인터넷에 연결된 뒤에 올릴 수 있어요.'); return; }
     for (const f of files) {
@@ -272,14 +273,25 @@ function show(c) {
       } catch (e) { say(e); }
     }
   }
+  // 그래프 넣기와 고치기. from: 수식 창에서 넘어온 글
+  function drawBox(node, pos, from) {
+    const at = node && anchor(c.editor, pos, pos + node.nodeSize);
+    graphBox({ start: from, node, at, remove: node && node.attrs.graph && (() => { const r = at.range(); if (r) c.editor.commands.deleteRange(r); }),
+      put: (json, range) => {
+        if (node && node.type.name === 'inlineMath') { const $p = c.editor.state.doc.resolve(range.from); range = $p.after($p.depth); }   // 문장 속 수식은 그대로 두고 그 아래에
+        c.editor.chain().focus().insertContentAt(range == null ? c.editor.state.selection : range, json).run();
+      } });
+  }
   function mathBox(node, pos) {
     if (!c.editor.isEditable) return;
+    if (node && node.attrs.graph) { drawBox(node, pos); return; }
     const old = node ? node.attrs.latex : '', a = node && anchor(c.editor, pos, pos + node.nodeSize);
     const area = h('textarea', { rows: '3', placeholder: '예: \\frac{a}{b} = \\sqrt{x^2 + 1}', 'aria-label': 'LaTeX 수식', oninput: draw }); area.value = old;
     const view = h('div', { class: 'math-view' });
     const block = h('input', { type: 'checkbox', checked: node ? node.type.name === 'blockMath' : true });
-    function draw() { katex.render(area.value || '\\text{ }', view, { throwOnError: false, displayMode: true, maxSize: 20, maxExpand: 200 }); }
-    const d = dialog('수식', area, view, h('label', { class: 'check' }, block, '한 줄에 크게 보이기'), h('div', { class: 'row end' },
+    const toGraph = h('button', { type: 'button', onclick: () => { d.close(); drawBox(node, pos, area.value); } }, icon('graph'), '그래프 그리기');
+    function draw() { toGraph.hidden = !canDraw(area.value); katex.render(area.value || '\\text{ }', view, { throwOnError: false, displayMode: true, maxSize: 20, maxExpand: 200 }); }
+    const d = dialog('수식', area, view, h('label', { class: 'check' }, block, '한 줄에 크게 보이기'), h('div', { class: 'row end' }, toGraph,
       node && h('button', { type: 'button', onclick: () => { const r = a.range(); if (r) c.editor.commands.deleteRange(r); d.close(); } }, '지우기'),
       h('button', { type: 'button', class: 'primary', onclick: () => {
         const latex = area.value.trim(); if (!latex) return;
@@ -322,7 +334,7 @@ function drawTools(ed, box, act) {
     btn('밑줄', h('u', {}, 'U'), run((c) => c.toggleUnderline()), () => ed.isActive('underline')), btn('취소선', h('s', {}, 'S'), run((c) => c.toggleStrike()), () => ed.isActive('strike')),
     btn('글머리 목록', icon('list'), run(byId('ul')), () => ed.isActive('bulletList')), btn('번호 목록', icon('num'), run(byId('ol')), () => ed.isActive('orderedList')), btn('할 일 목록', icon('todo'), run(byId('todo')), () => ed.isActive('taskList')),
     btn('인용', icon('quote'), run(byId('quote')), () => ed.isActive('blockquote')), btn('코드', icon('code'), run(byId('code')), () => ed.isActive('codeBlock')),
-    btn('표', icon('table'), run(byId('table')), () => ed.isActive('table')), btn('수식', icon('math'), () => act('math')), btn('사진·파일 올리기', icon('image'), () => act('file')),
+    btn('표', icon('table'), run(byId('table')), () => ed.isActive('table')), btn('수식', icon('math'), () => act('math')), btn('그래프', icon('graph'), () => act('graph')), btn('사진·파일 올리기', icon('image'), () => act('file')),
     btn('되돌리기', icon('undo'), run((c) => c.undo())), btn('다시 하기', icon('redo'), run((c) => c.redo())),
     btn('이전 버전', icon('history'), () => act('history'))];
   const cell = (t, f) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: run(f) }, t);
