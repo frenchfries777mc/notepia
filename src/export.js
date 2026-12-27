@@ -4,6 +4,7 @@ import { DOMSerializer } from '@tiptap/pm/model';
 import { h, dialog, toast, confirmBox } from './dom.js';
 import { fileBlob } from './api.js';
 import { picture } from './plot.js';
+import { withResults } from './calc.js';
 import { saveFile, openOutside } from './shell.js';
 
 const KINDS = [['pdf', 'PDF'], ['docx', 'Word'], ['md', 'Markdown'], ['html', 'HTML'], ['txt', '텍스트']];
@@ -18,7 +19,7 @@ export function exportBox({ editor, title }) {
   const run = async (kind) => {
     buttons.forEach((b) => { b.disabled = true; }); state.hidden = false;
     try {
-      const { make } = await maker(), doc = editor.state.doc;
+      const { make } = await maker(), doc = withResults(editor.state.doc).doc;
       const r = await make(kind, { katex, graph: picture, title, fileBlob, json: doc.toJSON(), dom: DOMSerializer.fromSchema(editor.schema).serializeFragment(doc.content), markdown: (json) => editor.markdown.serialize(json) });
       if (!open) return;
       const done = await saveFile(r.name, r.blob, (go) => {   // 홈 화면에 추가한 아이패드·아이폰: 공유 창은 누른 순간에만 열린다
