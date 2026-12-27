@@ -25,6 +25,7 @@ set role authenticated;
 select pg_temp.login(:A);
 select pg_temp.fails('select public.notepia_api_client(''x'', ''[]'')', 'permission denied');
 select pg_temp.fails('select public.notepia_api_many(''x'', ''[]'')', 'permission denied');
+select pg_temp.fails('select public.notepia_api_delete(''x'', gen_random_uuid(), '''')', 'permission denied');
 -- 모든 앱에는 안 보이고, 연결한 사람의 연결된 앱에만 보인다. 아무도 못 고친다
 do $$ begin assert not exists (select 1 from jsonb_array_elements(public.notepia_apps() -> 'items') x where x ->> 'id' like 'ntm%'); assert not (public.notepia_app(current_setting('t.c')) ->> 'mine')::boolean; assert not public.notepia_app(current_setting('t.c')) ? 'redirects'; end $$;
 select pg_temp.fails(format('select public.notepia_app_save(%L, ''훔침'', '''', ''https://b.example'', ''["https://b.example"]'', true)', current_setting('t.c')), 'no_app');

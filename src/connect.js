@@ -75,7 +75,7 @@ export class Connector {
   }
   item(a, tab, judge, reload) {
     const linked = a.linked, open = tab === 'asks' ? '#/apps/' + a.id + '/review' : tab === 'mine' || (judge && a.verified && tab === 'all') ? '#/apps/' + a.id : null;
-    const third = tab === 'linked' ? can(linked.write) + (linked.used_at ? ' · ' + this.when(linked.used_at) + ' 사용' : '') : tab === 'asks' ? '' : a.about;
+    const third = tab === 'linked' ? can(linked.write) + (linked.write && isAI(a) ? ', 삭제' : '') + (linked.used_at ? ' · ' + this.when(linked.used_at) + ' 사용' : '') : tab === 'asks' ? '' : a.about;
     const body = [mark(a.name), h('span', { class: 'cx-text' }, h('span', { class: 'cx-name' }, h('span', {}, a.name), tick(a.verified)), h('span', { class: 'cx-maker dim' }, isAI(a) ? 'AI 앱 (MCP)' : a.maker), third && h('span', { class: tab === 'linked' ? 'cx-maker dim' : 'cx-about' }, third))];
     const right = tab === 'asks' ? h('span', { class: 'dim cx-maker' }, this.when(a.asked_at)) : tab === 'mine' ? { asked: '인증 신청함', returned: '인증 돌아옴' }[a.proof] && h('span', { class: 'dim cx-maker' }, { asked: '인증 신청함', returned: '인증 돌아옴' }[a.proof])
       : tab === 'linked' ? h('button', { type: 'button', class: 'ghost', 'aria-label': a.name + ' 연결 끊기', onclick: async () => { if (!(await confirmBox('연결 끊기', a.name + ' 앱은 내 메모를 더 볼 수 없어요.', '연결 끊기'))) return; try { await this.rpc('app_unlink', { p_app: a.id }); reload(); } catch (e) { this.say(e); } } }, '연결 끊기')
@@ -174,7 +174,7 @@ export class Connector {
     const err = h('p', { class: 'error', role: 'alert' }), yes = h('button', { type: 'button', class: 'primary', onclick: async () => { yes.disabled = no.disabled = true; err.textContent = ''; try { leave({ code: await this.rpc('app_allow', args) }); } catch (e) { err.textContent = e.message; yes.disabled = no.disabled = false; } } }, '허용'), no = h('button', { type: 'button', class: 'soft', onclick: () => leave({ error: 'access_denied' }) }, '거절');
     const line = (ic, text, dim) => h('li', { class: dim ? 'dim' : '' }, icon(ic), text), kv = (k, v) => [h('dt', { class: 'dim' }, k), h('dd', {}, v)];
     page(h('h1', {}, h('mark', {}, a.name, tick(a.verified)), eul(a.name) + ' 내 메모에 연결할까요?'),
-      h('ul', { class: 'cx-can' }, line('check', '모든 메모 읽기'), a.write && line('check', '메모 만들고 고치기'), line('padlock', '잠긴 메모는 제외', true)),
+      h('ul', { class: 'cx-can' }, line('check', '모든 메모 읽기'), a.write && line('check', isAI(a) ? '메모 만들고 고치고 지우기' : '메모 만들고 고치기'), line('padlock', '잠긴 메모는 제외', true)),
       h('dl', {}, ...(isAI(a) ? kv('이름 확인', '안 됨. 앱이 스스로 적은 이름이에요') : [...kv('만든 사람', a.maker), ...kv('인증', a.verified ? '받음' : '없음')]), ...kv('돌아갈 곳', hostOf(back)), ...kv('내 계정', this.state.name)), err, h('div', { class: 'row end' }, no, yes));
   }
 }

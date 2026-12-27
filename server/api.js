@@ -15,6 +15,7 @@ const ERRORS = {
   notepia_slow: [429, 'rate_limited', 'At most 120 requests a minute for each user.', { 'retry-after': '60' }],
   notepia_not_found: [404, 'not_found', 'No such note, or this user cannot open it.'], notepia_locked: [404, 'not_found', 'No such note, or this user cannot open it.'],
   notepia_forbidden: [403, 'read_only_note', 'This user can only read this note.'],
+  notepia_title: [409, 'title_mismatch', 'The title does not match the note. Nothing was deleted.'],
   notepia_too_big: [413, 'too_big', 'The note is too big.'], notepia_note_limit: [409, 'note_limit', 'This user already has 500 notes.']
 };
 
@@ -25,7 +26,19 @@ async function rpc(env, name, args) {
   if (r.ok) return body;
   const known = ERRORS[body && body.message];
   if (known) throw new Stop(...known);
+  if (body && body.code === 'PGRST202') throw new Stop(503, 'not_ready', 'Notepia cannot do this yet. Nothing was changed.');   // 새 SQL 을 아직 실행하지 않은 DB
   throw new Error('db ' + r.status + ' ' + String((body && body.code) || ''));
+}
+// 지운 메모의 파일 지우기. 메모는 이미 없어서 아무도 열 수 없는 파일이지만, 남기지 않게 몇 번 더 해 본다. 다 지웠으면 true
+async function dropFiles(env, names) {
+  const base = String(env.SUPABASE_URL).replace(/\/+$/, ''), headers = { apikey: env.SUPABASE_SERVICE_KEY, authorization: 'Bearer ' + env.SUPABASE_SERVICE_KEY, 'content-type': 'application/json' }; let left = 0;
+  for (let i = 0; i < names.length; i += 100) {
+    const prefixes = names.slice(i, i + 100); let ok = false;
+    for (let n = 0; n < 3 && !ok; n++) try { ok = (await fetch(base + '/storage/v1/object/notepia', { method: 'DELETE', headers, body: JSON.stringify({ prefixes }) })).ok; } catch (e) { /* 다시 해 본다 */ }
+    if (!ok) left += prefixes.length;
+  }
+  if (left) console.log(JSON.stringify({ notepia: 'files left', note: names[0].split('/')[0], left }));
+  return !left;
 }
 async function bodyOf(req) {
   if (Number(req.headers.get('content-length')) > MAX * 4) throw new Stop(413, 'too_big', 'The request is too big.');
@@ -85,7 +98,7 @@ async function notes(req, env, id) {
 // 토큰이 없거나 끝났으면 401 과 함께 로그인 길을 알려 준다. AI 앱은 이것을 보고 허용 화면을 연다
 async function mcpEntry(req, env) {
   const deny = (sent) => reply({ error: 'invalid_token' }, 401, { 'www-authenticate': 'Bearer resource_metadata="' + metaUrl(req) + '", scope="read write"' + (sent ? ', error="invalid_token"' : '') });
-  try { const t = token(req); return await mcp(req, { rpc: (name, args) => rpc(env, name, { p_token: t, ...args }), pack, Stop, reply, body: bodyOf }); }
+  try { const t = token(req); return await mcp(req, { rpc: (name, args) => rpc(env, name, { p_token: t, ...args }), dropFiles: (names) => dropFiles(env, names), pack, Stop, reply, body: bodyOf }); }
   catch (e) { if (e instanceof Stop && e.status === 401) return deny(req.headers.has('authorization')); throw e; }
 }
 
