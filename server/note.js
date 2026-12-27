@@ -46,6 +46,17 @@ function blocks(doc) {
 const join = (list) => list.map((b) => b.md).filter(Boolean).join('\n\n');
 export const markdown = (doc) => join(blocks(doc));
 export const json = (doc) => ({ type: 'doc', content: yXmlFragmentToProsemirrorJSON(doc.getXmlFragment('default')).content || [] });
+// 찾기용 글: 꾸밈 없이 줄마다. 수식은 LaTeX, 사진과 파일은 이름으로
+export function plain(doc) {
+  let out = '';
+  const walk = (n) => {
+    const a = n.attrs || {};
+    if (n.type === 'text') out += n.text; else if (n.type === 'hardBreak') out += '\n'; else if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.latex || ''; else if (typeof a.name === 'string') out += a.name;
+    (n.content || []).forEach(walk);
+    if (!['text', 'inlineMath', 'noteLink'].includes(n.type)) out += '\n';
+  };
+  json(doc).content.forEach(walk); return out;
+}
 
 // ---------- 쓰기 ----------
 const noteOf = (href) => { const s = String(href || ''), m = /^#\/n\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(s.startsWith(APP) ? s.slice(APP.length) : s); return m && m[1]; };

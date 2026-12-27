@@ -13,6 +13,7 @@
 - `src/shelf.js`: 왼쪽 목록의 폴더와 즐겨찾기. 사람마다 따로예요.
 - `src/connect.js`: 커넥터. 다른 앱이 내 메모를 읽고 고치게 연결하는 곳(앱 만들기, 허용 화면, 인증 신청과 ✓). `connect.html` 은 앱이 보낸 허용 요청을 받는 주소, `developers.html` 은 개발 설명서예요.
 - `server/`: 연결된 앱이 부르는 메모 API. 메모와 마크다운을 서로 바꿔요. `node server/build.mjs ../taloric/worker/knowledge/notepia.js` 로 묶어서 taloric 저장소에 넣으면 Worker 와 같이 올라가요. 편집기에 새 블록을 더해도 앱에는 `[블록](notepia:block/…)` 한 줄로 보여서 지워지지 않아요. 글로 보여 주려면 `server/note.js` 에도 더해 주세요.
+- `server/mcp.js`: AI 앱(Claude, ChatGPT 등)이 메모를 찾고 읽고 쓰는 MCP. 주소는 `https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/mcp` 이고, 같은 파일로 묶여 올라가요. SQL 은 `notepia_apps` 다음에 `notepia_mcp` 를 실행해요.
 
 ## 개발
 ```
