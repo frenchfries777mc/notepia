@@ -92,8 +92,9 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .tools > button { width: 34px; padding: 0; border-color: transparent; }
 .tools > button[aria-pressed=true] { background: var(--on); color: var(--second); }
 .tools > select { border-color: transparent; margin-right: 6px; }
-.table-tools { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; padding-top: 4px; }
-.table-tools button { min-height: 28px; font-size: 13px; padding: 2px 8px; }
+/* 늘 한 줄: 두 줄이 되면 표를 드나들 때 글이 크게 밀려 엉뚱한 곳이 눌린다 */
+.table-tools { display: flex; gap: 3px; width: 100%; padding-top: 4px; overflow-x: auto; }
+.table-tools button { flex: none; min-height: 28px; font-size: 13px; padding: 2px 6px; }
 .scroll { flex: 1; overflow-y: auto; }
 .page { max-width: 820px; margin: 0 auto; padding: 24px 24px 40vh; }
 .blank { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
@@ -127,6 +128,9 @@ a { color: var(--second); }
 .tiptap .tableWrapper { overflow-x: auto; }
 .tiptap table, .ai-bubble table { border-collapse: collapse; }
 .tiptap table { table-layout: fixed; width: 100%; }
+/* 표 계산: 커서가 있는 칸만 식을 함께 보여 준다 */
+.tiptap .calc-src { display: none; color: var(--dim); }
+.tiptap.ProseMirror-focused .calc-src.on { display: inline; margin-right: 6px; }
 .tiptap th, .tiptap td, .ai-bubble th, .ai-bubble td { position: relative; border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; text-align: left; min-width: 60px; }
 .tiptap th, .ai-bubble th { font-weight: 600; border-bottom: 2px solid var(--text); }
 .tiptap th p, .tiptap td p { margin: 0; }
@@ -288,7 +292,7 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
   .wide-only, .top .status:not(.off), .ai-tab { display: none; }
   .tools { padding: 4px 8px; flex-wrap: nowrap; overflow-x: auto; }
   .tools > * { flex: none; }
-  .table-tools { width: auto; flex-wrap: nowrap; padding: 0; }
+  .table-tools { width: auto; padding: 0; overflow: visible; }
   .page { padding: 16px 16px 50vh; }
   .ver { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(96px, 28%) minmax(0, 1fr); gap: 0; }
   .ver-page { border-left: 0; border-top: 1px solid var(--line); padding: 14px 4px 24px; }
