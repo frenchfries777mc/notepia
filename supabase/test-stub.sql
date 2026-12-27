@@ -5,6 +5,7 @@ create table auth.users (id uuid primary key default gen_random_uuid(), email te
 create table auth.identities (user_id uuid, provider text, identity_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create table public.profiles (id uuid primary key, username text unique, display_name text);
+create table public.taloric_admins (user_id uuid primary key);   -- 커넥터 인증을 주는 사람
 create type storage.buckettype as enum ('STANDARD');
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner_id text, metadata jsonb);

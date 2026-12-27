@@ -24,6 +24,13 @@ const MESSAGES = {
   notepia_lock_public: '공개 메모는 잠글 수 없어요. 공개와 잠금 중 하나만 쓸 수 있어요.',
   notepia_has_password: '이미 정한 비밀번호가 있어요. 새로고침한 뒤 다시 해 주세요.',
   notepia_no_password: '잠금 비밀번호를 먼저 정해 주세요.',
+  notepia_no_app: '그 앱을 찾지 못했어요.',
+  notepia_app_home: '앱 주소는 https:// 로 시작하는 주소로 적어 주세요.',
+  notepia_app_redirect: '돌아갈 주소를 확인해 주세요. https:// 나 앱이 쓰는 주소(myapp://)를 적을 수 있어요.',
+  notepia_app_redirect_unknown: '돌아갈 주소가 이 앱에 등록된 주소와 달라요.',
+  notepia_app_pkce: '이 앱은 안전하게 연결하는 방식(PKCE)을 쓰지 않아요. 앱을 만든 사람에게 알려 주세요.',
+  notepia_app_limit: '앱은 100개까지 만들 수 있어요.',
+  notepia_app_changed: '시험하는 사이에 앱 정보가 바뀌었어요. 다시 열어 확인해 주세요.',
   notepia_too_big: '메모가 너무 커요. 나눠서 저장해 주세요.'
 };
 export class ApiError extends Error {

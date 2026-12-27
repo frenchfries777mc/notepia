@@ -1,4 +1,5 @@
 // AI 대화창: 화면 오른쪽에 붙는 탈로릭 대화. 대화는 메모마다 따로 계정에 남고(notepia_chat), 이 기기에도 한 벌 둔다. 부탁하면 메모를 바로 고치고, 부탁한 것인지 확실하지 않을 때만 단추로 묻는다.
+import { withResults } from './calc.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
@@ -52,7 +53,7 @@ export class AiPanel {
   constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
     Object.assign(this, { editor, host, uid, note, local, rpc, login, title, setTitle, items: new Map(), gen: 0, key: keyOf(uid, note), secret, chat: uid && !secret ? loadChat(keyOf(uid, note)) : [], sel: null });   // secret: 잠근 메모. 대화를 계정에만 두고 이 기기에는 남기지 않는다
     this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
-    this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => editor.markdown.serialize(json).trim() });
+    this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); } });
     if (this.chat.length) this.keep();   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite', onclick: outside, onauxclick: outside });
     this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));

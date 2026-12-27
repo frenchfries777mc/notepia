@@ -19,10 +19,10 @@ async function openPdf(buf, use) {
   const task = (await pdfjs())(buf);
   try { return await use(await task.promise, task.OPS); } catch (e) { throw e.name === 'PasswordException' ? new Error('암호가 걸린 PDF 예요') : e; } finally { task.destroy(); }
 }
-const pdf = (buf) => openPdf(buf, async (doc, OPS) => {
-  const n = Math.min(PAGES, doc.numPages), scans = [];
-  let out = '';
-  for (let i = 1; i <= n && out.length < CHARS; i++) {
+// 쪽마다의 글과, 글이 거의 없어 그림으로 봐야 하는 쪽 번호(scans)
+const pdfRead = (buf) => openPdf(buf, async (doc, OPS) => {
+  const n = Math.min(PAGES, doc.numPages), scans = [], pages = [];
+  for (let i = 1, size = 0; i <= n && size < CHARS; i++) {
     const page = await doc.getPage(i), { items } = await page.getTextContent();
     let text = '', prev = null;
     for (const it of items) {
@@ -35,11 +35,16 @@ const pdf = (buf) => openPdf(buf, async (doc, OPS) => {
     const letters = text.trim().length;
     const few = !letters || (letters < 40 && (await page.getOperatorList()).fnArray.some((f) => f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject || f === OPS.paintImageMaskXObject));   // 스캔 앱이 넣은 표시나 쪽 번호만 있는 그림
     page.cleanup(); if (few) scans.push(i);
-    out += '[p.' + i + (few ? ', almost no text: probably a picture' : '') + ']\n' + text.trim() + '\n';
+    pages.push(text.trim()); size += text.length;
   }
-  if (scans.length === n) return '';   // 스캔한 PDF. 쪽을 그림으로 본다
-  return '(' + doc.numPages + ' pages' + (doc.numPages > n ? ', only the first ' + n + ' as text' : '') + '. To see pages 3-6 as pictures, look up this file number followed by p3.)\n' + out;
+  return { total: doc.numPages, n, pages, scans };
 });
+const pdf = async (buf) => {
+  const { total, n, pages, scans } = await pdfRead(buf);
+  if (scans.length === n) return '';   // 스캔한 PDF. 쪽을 그림으로 본다
+  const out = pages.map((t, i) => '[p.' + (i + 1) + (scans.includes(i + 1) ? ', almost no text: probably a picture' : '') + ']\n' + t + '\n').join('');
+  return '(' + total + ' pages' + (total > n ? ', only the first ' + n + ' as text' : '') + '. To see pages 3-6 as pictures, look up this file number followed by p3.)\n' + out;
+};
 // PDF 를 그림으로: from 쪽부터 count 쪽. { total, pages: [canvas] }
 export const pdfPages = async (blob, from, count) => openPdf(await blob.arrayBuffer(), async (doc) => {
   const pages = [];
@@ -90,4 +95,12 @@ export async function fileText(name, blob) {
   const text = await textOf(name, await blob.arrayBuffer(), blob.type);
   if (!text.trim() && !/\.pdf$/i.test(name)) throw new Error('파일에 글이 없어요');
   return text.slice(0, CHARS);
+}
+const isPdf = (name) => /\.pdf$/i.test(name);
+export const isPicture = (name) => /\.(heic|heif|bmp|avif|tiff?|jpe?g|png|gif|webp)$/i.test(name);
+export const canRead = (name) => TEXT.test(name) || /\.(pdf|docx?|xlsx?|pptx?|hwpx?|hml|rtf|od[tsp]|zip)$/i.test(name);
+// 찾기용: 쪽마다의 글(PDF 가 아니면 한 쪽)과 그림이라 못 읽은 쪽
+export async function filePages(name, blob) {
+  if (!isPdf(name)) return { pages: [await fileText(name, blob)], left: [] };
+  const { pages, scans } = await pdfRead(await blob.arrayBuffer()); return { pages, left: scans };
 }
