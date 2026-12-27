@@ -5,7 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
-import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
+import { InlineMath } from '@tiptap/extension-mathematics';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { Markdown } from '@tiptap/markdown';
@@ -21,6 +21,8 @@ import { takeMd, fromGrid } from './dbdata.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
+import { MathBlock, GraphText } from './graph.js';
+import { Calc, putCalc, withResults, untold } from './calc.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -72,7 +74,10 @@ const Attachment = Node.create({
 export const BLOCKS = [
   { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: 'database', label: '데이터베이스', icon: 'database', key: '보드 칸반 달력 캘린더 database db board kanban calendar', run: (c) => c.insertDatabase() },
+  { id: 'sum', label: '합계', icon: 'plus', key: '더하기 sum total', inTable: true, run: (c) => c.command(putCalc('합계')) },
+  { id: 'avg', label: '평균', icon: 'avg', key: '평균값 average avg mean', inTable: true, run: (c) => c.command(putCalc('평균')) },
   { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
+  { id: 'graph', label: '그래프', icon: 'graph', key: '함수 graph plot function', act: 'graph' },
   { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
   { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
   { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
@@ -96,7 +101,7 @@ const Slash = Extension.create({
     return [Suggestion({
       editor: this.editor, char: '/', pluginKey: slashKey,
       allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === 'paragraph',
-      items: ({ editor, query }) => BLOCKS.filter((b) => b.id !== 'table' || !editor.isActive('table'))
+      items: ({ editor, query }) => BLOCKS.filter((b) => (b.id !== 'table' && !b.inTable) || editor.isActive('table') === !!b.inTable)
         .map((b) => [rank(b.label.replace(/\s/g, '') + ' ' + b.label + ' ' + b.key, query), b]).filter(([r]) => r >= 0).sort((x, y) => x[0] - y[0]).map(([, b]) => b),
       command: ({ editor, range, props }) => { const c = editor.chain().focus().deleteRange(range); if (props.act) { c.run(); this.options.act(props.act); } else props.run(c).run(); },
       render: () => popup({ label: '넣기', row: (b) => [icon(b.icon), b.label] })
@@ -115,10 +120,10 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
     extensions: [
       StarterKit.configure({ undoRedo: false, link: { openOnClick: !canEdit, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
       TableKit.configure({ table: { resizable: canEdit } }),
-      TaskList, TaskItem.configure({ nested: true }),
+      Calc, TaskList, TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: canEdit ? '내용' : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
-      BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
+      MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
       ...DatabaseKit, Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),
@@ -148,7 +153,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
 
 // ---- AI 가 쓰는 도우미 ----
 export function selectionOf(editor, from, to) {
-  const cut = editor.state.doc.cut(from, to);
+  const told = withResults(editor.state.doc, true), cut = told.doc.cut(told.mapping.map(from, -1), told.mapping.map(to));
   let media = false; cut.descendants((n) => { if (n.type.name === 'photo' || n.type.name === 'attachment') media = true; });
   return { md: editor.markdown.serialize(cut.toJSON()).trim(), media };
 }
@@ -164,7 +169,7 @@ export function anchor(editor, from, to) {
 }
 // 표 위에 [데이터베이스: 이름] 이 있으면 데이터베이스로. base(이름, 열 이름, 줄들): 원래 있던 것을 이어받게 할 때
 export function parseMd(editor, md, base = fromGrid) {
-  const { text: rest, found } = takeMd(md), text = rest.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
+  const { text: rest, found } = takeMd(untold(md)), text = rest.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
   return linkNotes(editor.markdown.parse(text).content || []).map((n) => { const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
 }
 export function insertBelow(editor, pos, md) {

@@ -3,6 +3,7 @@
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import { parseMd } from './editor.js';
 import { fromGrid, gridOf } from './dbdata.js';
+import { withResults } from './calc.js';
 
 const CHANGED = '그 사이 글이 바뀌어서 고치지 않았어요. 다시 말해 주세요.';
 const MEDIA = { photo: '사진', attachment: '파일' };
@@ -13,7 +14,7 @@ function kids(editor) { const { type } = ySyncPluginKey.getState(editor.state); 
 
 export function snapshot(editor) {
   const doc = editor.state.doc, md = [];
-  doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '[')));
+  withResults(doc, true).doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '[')));
   const empty = doc.childCount === 1 && blankP(doc.firstChild);
   return { doc, md, els: kids(editor), text: empty ? '' : md.map((t, i) => '⟦' + (i + 1) + '⟧\n' + t).join('\n\n') + '\n\n⟦end⟧' };
 }

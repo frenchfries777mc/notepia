@@ -96,14 +96,26 @@ function toMarkdown({ json, title, markdown }, pics) {
     t.content.forEach((r, y) => { let x = 0; for (const c of r.content || []) { while (grid[y][x]) x++; const { rowspan = 1, colspan = 1 } = c.attrs || {}; for (let dy = 0; dy < rowspan && grid[y + dy]; dy++) for (let dx = 0; dx < colspan; dx++) grid[y + dy][x + dx] = dy || dx ? { type: c.type, content: [{ type: 'paragraph' }] } : { ...c, attrs: { ...c.attrs, rowspan: 1, colspan: 1 } }; } });
     return { ...t, content: t.content.map((r, y) => ({ ...r, content: grid[y] })) };
   };
-  const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.map(walk) } : n);
+  const split = (n) => (n.type === 'blockMath' && n.attrs.graph ? [{ ...n, attrs: { latex: n.attrs.latex } }, ...(pics.has(graphKey(n.attrs)) ? [{ type: 'photo', attrs: { path: graphKey(n.attrs), name: '그래프' } }] : [])] : [n]);
+  const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.flatMap(split).map(walk) } : n);
   let md = markdown(walk(json)).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   md = md.replace(/\]\((#\/n\/[\w-]+)\)/g, (_, u) => '](' + HOME + u + ')').replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
   return { md: (title ? '# ' + title.replace(/([\\`*_[\]~])/g, '\\$1') + '\n\n' : '') + md + '\n', files };
 }
 
+// 그래프는 식 아래에 그림으로 넣는다. 텍스트에는 식만 남긴다
+const graphKey = (a) => 'graph:' + a.graph + '|' + (a.view || '');
+async function graphs(src, pics, kind) {
+  for (const m of src.dom.querySelectorAll('[data-graph]')) {
+    const a = { graph: m.getAttribute('data-graph'), view: m.getAttribute('data-view') }, key = graphKey(a); m.removeAttribute('data-graph'); m.removeAttribute('data-view');
+    if (kind === 'txt') { m.setAttribute('data-latex', a.graph); continue; }
+    try { if (!pics.has(key)) pics.set(key, await src.graph(a.graph, a.view)); m.replaceWith(...pics.get(key).tex.map((t) => el('p', { 'data-keep': '' }, el('span', { 'data-type': 'inline-math', 'data-latex': t }))), el('figure', { 'data-photo': '', 'data-path': key, 'data-name': '그래프', 'data-size': 'full' })); } catch (e) { console.warn(e); }   // 못 그려도 식은 남는다
+  }
+}
+
 export async function make(kind, src) {
   const title = String(src.title || '').normalize('NFC').trim(), pics = await pictures(src.dom, src.fileBlob), base = fileName(title);
+  await graphs(src, pics, kind);
   const all = src.dom.querySelectorAll('figure[data-photo]'), missing = [...all].filter((f) => !pics.has(f.getAttribute('data-path'))).length;
   const done = (ext, data) => ({ name: base + '.' + ext, blob: new Blob([data], { type: TYPES[ext] }), missing });
   if (kind === 'md') {

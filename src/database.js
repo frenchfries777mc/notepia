@@ -3,6 +3,7 @@
 import { Node } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { DatabaseView } from './dbview.js';
+import { withResults } from './calc.js';
 import { read, renew, starter, fromGrid, gridOf, toGrid, toMd, linkOf } from './dbdata.js';
 
 const attrs = (o) => () => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { default: v, rendered: false }]));
@@ -31,11 +32,11 @@ const Database = Node.create({
       tr.replaceWith(from, to, node); const end = from + node.nodeSize; if (end >= tr.doc.content.size) tr.insert(end, tr.doc.type.schema.nodes.paragraph.create());
       tr.setSelection(TextSelection.near(tr.doc.resolve(end + 1))); return true;
     },
-    // 커서가 있는 보통 표를 데이터베이스로. 표 안의 사진과 파일은 아래에 남긴다
+    // 커서가 있는 보통 표를 데이터베이스로. 합계 식은 답으로 굳히고, 표 안의 사진과 파일은 아래에 남긴다
     tableToDatabase: () => ({ tr, dispatch }) => {
       const { $from } = tr.selection; let d = $from.depth; while (d > 0 && $from.node(d).type.name !== 'table') d--; if (!d) return false;
       if (!dispatch) return true;
-      const table = $from.node(d), { head, body } = gridOf(table.toJSON()), left = []; table.descendants((n) => { if (n.type.name === 'photo' || n.type.name === 'attachment' || n.type.name === 'database') { left.push(n); return false; } });
+      const told = withResults(tr.doc), table = told.doc.nodeAt(told.mapping.map($from.before(d), -1)), { head, body } = gridOf(table.toJSON()), left = []; table.descendants((n) => { if (n.type.name === 'photo' || n.type.name === 'attachment' || n.type.name === 'database') { left.push(n); return false; } });
       const nodes = [tr.doc.type.schema.nodeFromJSON(fromGrid('', head, body)), ...left], from = $from.before(d); tr.replaceWith(from, $from.after(d), nodes);
       tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(tr.doc.content.size, from + nodes.reduce((a, n) => a + n.nodeSize, 0))))); return true;
     }

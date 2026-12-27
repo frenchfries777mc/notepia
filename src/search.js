@@ -9,7 +9,7 @@ export function plain(json) {
   const walk = (n) => {
     if (n.type === 'text') { out += n.text; return; }
     const a = n.attrs || {};
-    if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.latex || ''; else if (n.type === 'database') out += (a.title || '') + '\n'; else if (n.type === 'dbField') out += a.name || ''; else if (n.type === 'dbCell') out += a.v || ''; else if (n.type === 'photo' || n.type === 'attachment') out += a.name || '';
+    if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.graph || a.latex || ''; else if (n.type === 'database') out += (a.title || '') + '\n'; else if (n.type === 'dbField') out += a.name || ''; else if (n.type === 'dbCell') out += a.v || ''; else if (n.type === 'photo' || n.type === 'attachment') out += a.name || '';
     (n.content || []).forEach(walk);
     if (n.type !== 'inlineMath' && n.type !== 'noteLink') out += '\n';
   };
