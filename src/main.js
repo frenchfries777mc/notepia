@@ -36,8 +36,9 @@ const themeBtn = h('button', { type: 'button', class: 'ghost', 'aria-label': '�
   document.documentElement.dataset.theme = t; try { localStorage.setItem('notepia.theme', t); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ }
 } }, icon('theme'));
 const newBtn = h('button', { type: 'button', class: 'primary new', onclick: create }, '새 메모');
+const todayBtn = h('button', { type: 'button', class: 'ghost', title: '오늘 메모', 'aria-label': '오늘 메모', onclick: openToday }, icon('today'), '오늘');
 const shelf = new Shelf({ rpc, say, keep: (v) => { if (off) off.setShelf(v); }, draw: () => drawList(), create: (folder) => create(null, folder) });
-const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search), listEl, account);
+const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search, todayBtn), listEl, account);
 const main = h('main', {});
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
@@ -55,7 +56,7 @@ async function refresh() {
 // 서버에 묻지 않고, 기기에 있는 것으로 목록을 다시 그린다
 async function relist() { const o = off, list = o && (await o.overlay(true)); if (o && o === off) { state.notes = list; setNotes(list); drawList(); } }
 function drawList() {
-  newBtn.hidden = search.hidden = !state.user;
+  newBtn.hidden = todayBtn.hidden = search.hidden = !state.user;
   const m = matcher(state.q), cur = state.cur, live = m && cur ? plain(cur.editor.getJSON()) : '', body = (n) => (cur && cur.id === n.id ? live : bodies.text(n.id));
   if (m) bodies.fill(state.notes.filter((n) => !cur || cur.id !== n.id));
   const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n))).sort((a, b) => inTitle(b) - inTitle(a));
@@ -76,14 +77,31 @@ function when(iso) {
   if (s < 60) return '방금'; if (s < 3600) return Math.floor(s / 60) + '분 전'; if (s < 86400) return Math.floor(s / 3600) + '시간 전';
   return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
-async function create(_, folder) {
+// 새 메모에 제목을 미리 적는다. 못 올린 제목은 기기에 남았다가 이어지면 올라간다
+async function named(id, title) {
+  if (!title) return;
+  state.fresh = id; await off.rename(id, title, ''); await off.sendTitle(id).catch((e) => { if (e.code !== 'net') throw e; });
+}
+async function create(_, folder, title) {
   newBtn.disabled = true;
   try {
     let id = null;
     try { if (navigator.onLine || !off.solid) id = await rpc('create'); } catch (e) { if (e.code !== 'net' || !off.solid) throw e; }
-    if (id) { if (folder) await shelf.put(id, folder); await refresh(); } else { id = await off.create(folder); if (folder) shelf.places.set(id, { note: id, folder, star: false }); await relist(); }
+    if (id) { await named(id, title); if (folder) await shelf.put(id, folder); await refresh(); } else { id = await off.create(folder); await named(id, title); if (folder) shelf.places.set(id, { note: id, folder, star: false }); await relist(); }
     location.hash = '#/n/' + id;
   } catch (e) { say(e); } finally { newBtn.disabled = false; }
+}
+
+// 오늘 메모: 제목이 오늘 날짜로 시작하는 내 메모. 뒤에 글을 덧붙여도 찾고, 날짜는 이 기기의 시각을 따른다
+const dayTitle = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+async function openToday() {
+  const name = dayTitle(new Date()), find = () => { const all = state.notes.filter((n) => n.role === 'owner' && n.title.startsWith(name)); return all.find((n) => n.title === name) || all[0]; };
+  todayBtn.disabled = true;
+  try {
+    let n = find(); if (!n && navigator.onLine) { await refresh(); n = find(); }   // 다른 기기에서 방금 만들었을 수 있다
+    if (!n) return await create(null, null, name);
+    root.classList.remove('open'); location.hash = '#/n/' + n.id;
+  } finally { todayBtn.disabled = false; }
 }
 
 // ---------- 로그인 ----------
@@ -160,6 +178,7 @@ async function route() {
   if (!kept) main.replaceChildren(h('div', { class: 'blank' }, h('p', { class: 'dim' }, '여는 중…')));
   try {
     const info = kept ? kept.info : await rpc('info', { p_note: id });
+    if (!kept && o) { const t = await o.title(id); if (t != null) info.title = t; }   // 아직 못 올린 제목
     if (turn !== state.opening) return;
     if (!kept && info.trashed) await rpc('trash', { p_note: id, p_on: false });   // 지우다가 끊긴 메모는 보통 메모로 되돌린다
     const canEdit = !!state.user && info.role !== 'view';
@@ -290,7 +309,8 @@ function show(c) {
   if (canEdit) c.history = new History({ id: c.id, editor: c.editor, sync: c.sync, rpc: (name, args) => (c.info.local ? Promise.reject(new ApiError('net', '아직 저장되지 않은 메모예요.')) : rpc(name, { ...args, p_note: c.id })), at: info.updated_at, title: () => title.value, setTitle });
   if (canEdit) drawTools(c.editor, tools, act);
   c.drawInfo(); drawPeople();
-  if (canEdit && !info.title && !c.editor.getText().trim()) title.focus();
+  if (canEdit && !info.title && !c.editor.getText().trim()) title.focus(); else if (canEdit && state.fresh === c.id) c.editor.commands.focus('start');   // 제목이 이미 있는 새 메모는 바로 본문부터
+  state.fresh = null;
 }
 
 function drawTools(ed, box, act) {
