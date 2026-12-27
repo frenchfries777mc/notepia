@@ -62,6 +62,15 @@ try {
   await step('연결을 끊으면 앱이 바로 못 읽음', async () => {
     await to(q, '#/apps/linked'); await item(q, NAME).getByText('읽기, 수정').waitFor(); await shot(q, '연결된앱'); await item(q, NAME).getByRole('button').click(); await q.locator('dialog').getByRole('button', { name: '연결 끊기' }).click(); await q.getByText('앱 없음').waitFor(); assert.equal((await api('GET', '/notes', { headers: token })).status, 401);
   });
+  await step('MCP: 주소가 보이고, 스스로 등록한 AI 앱은 허용한 뒤 연결된 앱에만 나옴', async () => {
+    const ai = (await f.pool.query('select notepia_api_client($1, $2) v', ['AI ' + tag, JSON.stringify(['https://claude.ai/api/mcp/auth_callback'])])).rows[0].v, back = { client_id: ai.id, redirect_uri: 'https://claude.ai/api/mcp/auth_callback' };
+    await q.context().route('https://claude.ai/**', (x) => x.fulfill({ contentType: 'text/html', body: '<h1>AI</h1>' }));
+    await q.goto(f.url + ask(back)); await btn(q, '허용').waitFor(); const text = await q.locator('.cx-solo').innerText(); assert.ok(text.includes('앱이 스스로 적은 이름') && text.includes('claude.ai') && !text.includes('만든 사람'), text); await shot(q, 'MCP허용');
+    await btn(q, '허용').click(); await q.waitForURL(/code=/); assert.equal(new URL(q.url()).searchParams.get('iss'), 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia');
+    await q.goto(f.url + '#/apps/linked'); await item(q, 'AI ' + tag).getByText('AI 앱 (MCP)').waitFor(); await q.locator('code', { hasText: /^https:\/\/notepia\.frenchfries777\.com\/mcp$/ }).waitFor(); await shot(q, 'MCP연결됨');
+    await to(q, '#/apps'); await q.getByLabel('앱 찾기').fill('AI ' + tag); await q.getByText('앱 없음').waitFor(); await q.getByLabel('앱 찾기').fill(''); await item(q, NAME).waitFor();
+    await to(q, '#/apps/linked'); await item(q, 'AI ' + tag).getByRole('button').click(); await q.locator('dialog').getByRole('button', { name: '연결 끊기' }).click(); await item(q, 'AI ' + tag).waitFor({ state: 'detached' });
+  });
   await step('휴대폰 화면, 어두운 화면, 기능이 없는 서버', async () => {
     const ph = await f.open(b, J, { viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), x = ph.page; await x.goto(f.url); await x.locator('.cx-row').click(); await item(x, NAME).waitFor(); await x.waitForTimeout(400); await shot(x, '휴대폰모든앱'); await x.getByRole('button', { name: '메모 목록 열기' }).click(); await x.waitForTimeout(400); await shot(x, '휴대폰목록');
     await f.pool.query("update notepia_apps set proof = 'asked', what = '하는 일', how = '방법', email = 'a@b.kr' where id = $1", [id]); await to(x, '#/apps/' + id + '/review'); await btn(x, '인증 주기').waitFor(); await x.waitForTimeout(300); await shot(x, '휴대폰시험'); assert.equal(await x.evaluate(() => document.documentElement.scrollWidth), 390);

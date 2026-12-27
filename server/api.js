@@ -1,11 +1,12 @@
 // 연결된 앱이 부르는 길. 주소는 https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/... 이고 설명서는 developers.html 이다.
-//   POST /token, /revoke   GET /me   GET·POST /notes   GET·PATCH /notes/<번호>
+//   POST /mcp, /register (mcp.js)   POST /token, /revoke   GET /me   GET·POST /notes   GET·PATCH /notes/<번호>
 // 권한은 모두 DB(notepia_api_ 함수)가 정한다. 여기서는 토큰을 그대로 넘기고, 마크다운과 메모(Yjs)를 서로 바꾸기만 한다.
 // 토큰과 메모 내용은 로그에 남기지 않는다.
 import { open, markdown, json, append, replace, fresh } from './note.js';
+import { mcp, register, wellKnown, metaUrl } from './mcp.js';
 
 const MAX = 1000000, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS', 'access-control-max-age': '86400' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id', 'access-control-expose-headers': 'www-authenticate, retry-after', 'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS', 'access-control-max-age': '86400' };
 const reply = (body, status = 200, extra) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
 class Stop extends Error { constructor(status, code, message, extra) { super(message); Object.assign(this, { status, code, extra }); } }
 const ERRORS = {
@@ -81,13 +82,24 @@ async function notes(req, env, id) {
   return reply(card(await rpc(env, 'edit', { p_token: t, p_note: id, p_title: b.title === undefined ? null : b.title, p_data: data, p_was: data ? was : null })));
 }
 
-// parts: 주소를 / 로 나눈 것. parts[0] 은 'notepia'
+// 토큰이 없거나 끝났으면 401 과 함께 로그인 길을 알려 준다. AI 앱은 이것을 보고 허용 화면을 연다
+async function mcpEntry(req, env) {
+  const deny = (sent) => reply({ error: 'invalid_token' }, 401, { 'www-authenticate': 'Bearer resource_metadata="' + metaUrl(req) + '", scope="read write"' + (sent ? ', error="invalid_token"' : '') });
+  try { const t = token(req); return await mcp(req, { rpc: (name, args) => rpc(env, name, { p_token: t, ...args }), pack, Stop, reply, body: bodyOf }); }
+  catch (e) { if (e instanceof Stop && e.status === 401) return deny(req.headers.has('authorization')); throw e; }
+}
+
+// parts: 주소를 / 로 나눈 것. parts[0] 은 'notepia', 또는 /.well-known/<이름>/notepia… 의 '.well-known'
 export async function notepiaApi(req, env, parts) {
   if (req.method === 'OPTIONS') return reply(null, 204);
   try {
+    const known = parts[0] === '.well-known' ? parts[1] : parts[1] === '.well-known' ? parts[2] : null;
+    if (known) { const v = wellKnown(req, known); if (!v) throw new Stop(404, 'not_found', 'No such address.'); if (req.method !== 'GET') throw new Stop(405, 'method', 'Use GET.', { allow: 'GET' }); return reply(v); }
     const [, what, id, over] = parts, on = (m) => { if (!m.includes(req.method)) throw new Stop(405, 'method', 'Use ' + m.join(' or ') + '.', { allow: m.join(', ') }); };
     if (over !== undefined || (id !== undefined && what !== 'notes')) throw new Stop(404, 'not_found', 'No such address.');
     if (what === 'token' || what === 'revoke') { on(['POST']); return await oauth(req, env, what); }
+    if (what === 'register') { on(['POST']); return await register(req, { rpc: (name, args) => rpc(env, name, args), reply, body: bodyOf }); }
+    if (what === 'mcp') { on(['POST']); return await mcpEntry(req, env); }
     if (what === 'me') { on(['GET']); return reply(await rpc(env, 'me', { p_token: token(req) })); }
     if (what === 'notes') { on(id ? ['GET', 'PATCH'] : ['GET', 'POST']); return await notes(req, env, id); }
     throw new Stop(404, 'not_found', 'No such address.');

@@ -90,9 +90,16 @@
 <li>제목, 목록, 할 일(<code>- [ ]</code>), 표, 인용, 코드, 구분선, 굵게, 기울임, 취소선, 링크를 쓸 수 있어요.</li>
 <li>수식은 <code>$a+b$</code>, 한 줄에 크게는 <code>$$x^2$$</code>로 적어요.</li>
 <li>다른 메모로 가는 링크는 <code>https://notepia.frenchfries777.com/#/n/{id}</code>예요.</li>
-<li>사진, 파일처럼 글로 적을 수 없는 것은 <code>[사진: 산.jpg](notepia:block/123-45)</code> 한 줄로 와요. 그 줄을 그대로 돌려보내면 사진이 남고, 빼면 지워져요. 옮겨도 돼요.</li>
+<li>사진, 파일, 데이터베이스처럼 글로 적을 수 없는 것은 <code>[사진: 산.jpg](notepia:block/123-45)</code> 한 줄로 와요. 그 줄을 그대로 돌려보내면 사진이 남고, 빼면 지워져요. 옮겨도 돼요.</li>
 <li>HTML 태그는 글자로만 들어가요.</li>
 </ul>
+
+<h2>MCP</h2>
+<p>Claude, ChatGPT, Cursor처럼 MCP를 쓰는 AI 앱은 앱을 만들지 않고 이 주소만 넣으면 연결돼요. 로그인과 허용은 AI 앱이 열어 주는 화면에서 해요.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>Claude Code에서는 이렇게 추가하고 <code>/mcp</code>에서 로그인해요.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>도구</th><th>하는 일</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>제목과 본문에서 찾기. 찾을 말이 없으면 최근 메모 목록</td></tr><tr><td><code>read_note</code></td><td>메모 읽기</td></tr><tr><td><code>create_note</code></td><td>새 메모</td></tr><tr><td><code>append_to_note</code></td><td>끝에 덧붙이기</td></tr><tr><td><code>edit_note</code></td><td>글의 일부나 제목 바꾸기</td></tr><tr><td><code>rewrite_note</code></td><td>글 전체 바꾸기. 바꾸기 전 글은 이전 버전에 남아요.</td></tr></tbody></table></div>
 
 <h2>오류</h2>
 <p>오류는 <code>{ "error": "...", "message": "..." }</code>로 와요.</p>
