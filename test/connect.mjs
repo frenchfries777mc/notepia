@@ -65,9 +65,9 @@ try {
   await step('MCP: 주소가 보이고, 스스로 등록한 AI 앱은 허용한 뒤 연결된 앱에만 나옴', async () => {
     const ai = (await f.pool.query('select notepia_api_client($1, $2) v', ['AI ' + tag, JSON.stringify(['https://claude.ai/api/mcp/auth_callback'])])).rows[0].v, back = { client_id: ai.id, redirect_uri: 'https://claude.ai/api/mcp/auth_callback' };
     await q.context().route('https://claude.ai/**', (x) => x.fulfill({ contentType: 'text/html', body: '<h1>AI</h1>' }));
-    await q.goto(f.url + ask(back)); await btn(q, '허용').waitFor(); const text = await q.locator('.cx-solo').innerText(); assert.ok(text.includes('앱이 스스로 적은 이름') && text.includes('claude.ai') && !text.includes('만든 사람'), text); await shot(q, 'MCP허용');
+    await q.goto(f.url + ask(back)); await btn(q, '허용').waitFor(); const text = await q.locator('.cx-solo').innerText(); assert.ok(text.includes('앱이 스스로 적은 이름') && text.includes('claude.ai') && text.includes('메모 만들고 고치고 지우기') && !text.includes('만든 사람'), text); await shot(q, 'MCP허용');
     await btn(q, '허용').click(); await q.waitForURL(/code=/); assert.equal(new URL(q.url()).searchParams.get('iss'), 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia');
-    await q.goto(f.url + '#/apps/linked'); await item(q, 'AI ' + tag).getByText('AI 앱 (MCP)').waitFor(); await q.locator('code', { hasText: /^https:\/\/notepia\.frenchfries777\.com\/mcp$/ }).waitFor(); await shot(q, 'MCP연결됨');
+    await q.goto(f.url + '#/apps/linked'); await item(q, 'AI ' + tag).getByText('AI 앱 (MCP)').waitFor(); await item(q, 'AI ' + tag).getByText('읽기, 수정, 삭제').waitFor(); await q.locator('code', { hasText: /^https:\/\/notepia\.frenchfries777\.com\/mcp$/ }).waitFor(); await shot(q, 'MCP연결됨');
     await to(q, '#/apps'); await q.getByLabel('앱 찾기').fill('AI ' + tag); await q.getByText('앱 없음').waitFor(); await q.getByLabel('앱 찾기').fill(''); await item(q, NAME).waitFor();
     await to(q, '#/apps/linked'); await item(q, 'AI ' + tag).getByRole('button').click(); await q.locator('dialog').getByRole('button', { name: '연결 끊기' }).click(); await item(q, 'AI ' + tag).waitFor({ state: 'detached' });
   });

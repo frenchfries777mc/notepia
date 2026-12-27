@@ -15,9 +15,12 @@ const run = async (role, uid, name, args) => {
     await c.query('commit'); return r.rows[0].v;
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
 };
+let broken = false, missing = ''; const drops = [];
 const real = globalThis.fetch, env = { SUPABASE_URL: 'http://db.test', SUPABASE_SERVICE_KEY: 'service' };
 globalThis.fetch = async (url, i) => {
   if (!String(url).startsWith(env.SUPABASE_URL)) return real(url, i);
+  if (i.method === 'DELETE') { drops.push([String(url), i.headers.apikey, JSON.parse(i.body).prefixes]); return new Response('[]', { status: broken ? 500 : 200 }); }
+  if (missing && String(url).endsWith(missing)) return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }), { status: 404 });
   try { return new Response(JSON.stringify((await run('service_role', '', String(url).split('/').pop(), JSON.parse(i.body))) ?? null)); } catch (e) { return new Response(JSON.stringify({ code: e.code, message: e.message }), { status: 400 }); }
 };
 const uid = async (n) => { const { rows: [u] } = await pool.query('insert into auth.users (email) values ($1) returning id', [n + randomBytes(4).toString('hex')]); await pool.query('insert into public.profiles values ($1, $2, $3)', [u.id, n + u.id.slice(0, 8), n]); return u.id; };
@@ -52,12 +55,12 @@ if (process.argv[2]) {
   const site = (path, parts, init) => notepiaApi(new Request('https://notepia.frenchfries777.com' + path, init), env, parts), known = ['.well-known', 'oauth-protected-resource', 'notepia'];
   r = await site('/mcp', ['notepia', 'mcp'], { method: 'POST', body: '{}' }); assert.equal(r.status, 401); assert.ok(r.headers.get('www-authenticate').includes('"https://notepia.frenchfries777.com/.well-known/oauth-protected-resource/mcp"'));
   r = await (await site('/.well-known/oauth-protected-resource/mcp', [...known, 'mcp'])).json(); assert.deepEqual([r.resource, r.authorization_servers], ['https://notepia.frenchfries777.com/mcp', ['https://taloric-knowledge.frenchfries777mc.workers.dev/notepia']]);
-  r = await site('/mcp', ['notepia', 'mcp'], { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }); assert.equal((await r.json()).result.tools.length, 6);
+  r = await site('/mcp', ['notepia', 'mcp'], { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }); assert.equal((await r.json()).result.tools.length, 7);
   const old = (method, params, h) => post('/notepia/mcp', { jsonrpc: '2.0', id: ++n, method, params }, { ...auth(), ...h });
   r = await old('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } }); assert.equal(r.body.result.protocolVersion, '2025-06-18'); assert.ok(r.body.result.instructions); assert.equal(r.body.result.resultType, undefined);
   assert.equal((await old('initialize', { protocolVersion: '1999-01-01' })).body.result.protocolVersion, '2025-11-25');
   r = await post('/notepia/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, auth()); assert.deepEqual([r.status, r.body], [202, null]);
-  r = await old('tools/list', {}, { 'mcp-protocol-version': '2025-06-18' }); assert.deepEqual(r.body.result.tools.map((t) => t.name), ['search_notes', 'read_note', 'create_note', 'append_to_note', 'edit_note', 'rewrite_note']);
+  r = await old('tools/list', {}, { 'mcp-protocol-version': '2025-06-18' }); assert.deepEqual(r.body.result.tools.map((t) => t.name), ['search_notes', 'read_note', 'create_note', 'append_to_note', 'edit_note', 'rewrite_note', 'delete_note']);
   assert.deepEqual((await old('ping')).body.result, {}); r = await old('nope'); assert.deepEqual([r.status, r.body.error.code], [200, -32601]);
   assert.equal((await call('/notepia/mcp', { headers: auth() })).status, 405); assert.equal((await call('/notepia/mcp', { method: 'OPTIONS' })).status, 204);
   assert.equal((await post('/notepia/mcp', '{', auth())).body.error.code, -32700); assert.equal((await post('/notepia/mcp', [], auth())).status, 400);
@@ -87,7 +90,7 @@ if (process.argv[2]) {
   await good('append_to_note', { note_id: id, markdown: '덧붙인 줄' }); await bad('rewrite_note', { note_id: id, version, markdown: 'x' }, /changed after/); assert.match(text = await good('read_note', { note_id: id }), /덧붙인 줄$/);
   await good('rewrite_note', { note_id: id, version: +/version: (\d+)/.exec(text)[1], markdown: '새 글' }); assert.match(await good('read_note', { note_id: id }), /---\n새 글$/);
   await bad('read_note', { note_id: 'x' }, /not a note id/); await bad('read_note', {}, /required/); await bad('read_note', { note_id: id, x: 1 }, /Unknown argument/); await bad('search_notes', { limit: 0 }, /limit is not valid/); await bad('edit_note', { note_id: id, edits: [null] }, /objects/);
-  const theirs = await as(other, 'notepia_create'); await bad('read_note', { note_id: theirs }, /No such note/); assert.equal((await now('tools/call', { name: 'delete_note', arguments: {} })).body.error.code, -32602);
+  const theirs = await as(other, 'notepia_create'); await bad('read_note', { note_id: theirs }, /No such note/); assert.equal((await now('tools/call', { name: 'share_note', arguments: {} })).body.error.code, -32602);
   // 긴 메모는 나눠서. 이어 붙이면 빠진 글자가 없다
   const long = Array.from({ length: 4000 }, (_, i) => '줄 번호 ' + i + ' 입니다').join('\n\n'), lid = /note_id: (\S+)/.exec(await good('create_note', { title: '긴 글', markdown: long }))[1]; let got = '', at = 0;
   for (let i = 0; i < 9; i++) { const x = await good('read_note', { note_id: lid, offset: at }), m = /offset (\d+) for the rest/.exec(x); let part = x.slice(x.indexOf('\n---\n') + 5); if (m) part = part.slice(0, part.lastIndexOf('\n---\n')); got += part; if (!m) break; at = +m[1]; } assert.equal(got, long);
@@ -100,8 +103,24 @@ if (process.argv[2]) {
   text = await good('read_note', { note_id: dbn }); assert.match(text, /\[데이터베이스: 여행\]\(notepia:block\/[\d-]+\)\n---\nDatabases[\s\S]*\| 장소 \|[\s\S]*\| 경복궁 \|/); await good('edit_note', { note_id: dbn, edits: [{ old_text: '앞 글', new_text: '고친 글' }] });
   text = await good('read_note', { note_id: dbn }); assert.match(text, /고친 글/); assert.match(text, /경복궁/); assert.match(await good('search_notes', { query: '경복궁' }), /일정표/);
 
+  // 지우기: 주인만, 제목이 맞을 때만. 함께 보던 사람에게 알리고, 파일은 저장소에서 지운다
+  const make = async (title) => /note_id: (\S+)/.exec(await good('create_note', { title, markdown: '지울 글' }))[1], there = async (x) => (await pool.query('select 1 from public.notepia_notes where id = $1', [x])).rowCount === 1;
+  const gone = await make('지울  메모'), stay = await make('남을 메모'); for (const x of [gone, gone, stay]) await pool.query("insert into storage.objects (bucket_id, name) values ('notepia', $1)", [x + '/' + randomBytes(4).toString('hex') + '.png']);
+  await bad('delete_note', { note_id: gone }, /title is required/); await bad('delete_note', { note_id: gone, title: '남을 메모' }, /does not match.*Nothing was deleted/); await bad('delete_note', { note_id: gone, title: '' }, /does not match/); assert.ok(await there(gone)); assert.equal(drops.length, 0);
+  missing = 'delete'; await bad('delete_note', { note_id: gone, title: '지울 메모' }, /cannot do this yet/); missing = '';
+  assert.equal(await good('delete_note', { note_id: gone, title: '지울 메모'.normalize('NFD') }), 'Deleted: 지울 메모'); assert.ok(!(await there(gone)) && await there(stay));
+  assert.deepEqual([drops.length, drops[0][0], drops[0][1], drops[0][2].length], [1, 'http://db.test/storage/v1/object/notepia', 'service', 2]); assert.ok(drops[0][2].every((x) => x.startsWith(gone + '/')));
+  assert.equal((await pool.query("select 1 from realtime.messages where topic = $1 and event = 'meta'", ['notepia:' + gone])).rowCount > 0, true);
+  await bad('delete_note', { note_id: gone, title: '지울 메모' }, /No such note/); await bad('read_note', { note_id: gone }, /No such note/);
+  await good('delete_note', { note_id: await make(''), title: '(no title)' }); assert.equal(drops.length, 1);
+  broken = true; assert.match(await good('delete_note', { note_id: stay, title: '남을 메모' }), /^Deleted: 남을 메모\n.*could not be removed/); assert.equal(drops.length, 4); broken = false;
+  // 함께 쓰는 사람은 고칠 수 있어도 못 지우고, 남의 공개 메모와 잠긴 메모는 없는 것으로 답한다
+  await as(other, 'notepia_rename', { p_note: theirs, p_title: '남의 것' }); await bad('delete_note', { note_id: theirs, title: '남의 것' }, /No such note/);
+  await pool.query("insert into public.notepia_members (note_id, user_id, role) values ($1, $2, 'edit')", [theirs, user]); await bad('delete_note', { note_id: theirs, title: '남의 것' }, /Only the owner/); assert.ok(await there(theirs));
+  const shut = await make('잠글 메모'); await as(user, 'notepia_lock_password', { p_new: '1234567890' }); await as(user, 'notepia_lock', { p_note: shut }); await bad('delete_note', { note_id: shut, title: '잠글 메모' }, /No such note/); assert.ok(await there(shut));
+
   // 읽기만 허용, 연결 끊기
-  token = (await login(false)).access_token; await bad('append_to_note', { note_id: id, markdown: 'x' }, /only read/); assert.match(await good('read_note', { note_id: id }), /새 글/);
+  token = (await login(false)).access_token; await bad('append_to_note', { note_id: id, markdown: 'x' }, /only read/); await bad('delete_note', { note_id: id, title: '주간 회의록' }, /only read/); assert.match(await good('read_note', { note_id: id }), /새 글/);
   await as(user, 'notepia_app_unlink', { p_app: client }); r = await now('tools/call', { name: 'search_notes', arguments: {} }); assert.equal(r.status, 401); assert.match(r.headers.get('www-authenticate'), /resource_metadata=.*error="invalid_token"/); assert.equal((await old('initialize', {})).status, 401);
   console.log('mcp ok'); await pool.end();
 }

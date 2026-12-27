@@ -67,6 +67,7 @@ r = await call('POST', '/notes', { token: reader, body: { title: 'x' } }); asser
 // 안 되는 것들
 for (const [m, p, o, want] of [['GET', '/notes', {}, 401], ['GET', '/notes', { token: 'nta_' + '0'.repeat(64) }, 401], ['GET', '/notes', { token: 'eyJhbGciOi' }, 401], ['DELETE', '/notes/' + id, { token }, 405], ['GET', '/notes/1', { token }, 404], ['GET', '/notes/' + id.replace(/./g, (c) => (c === '-' ? c : '1')), { token }, 404], ['GET', '/versions', { token }, 404], ['GET', '/notes/' + id + '/x', { token }, 404], ['POST', '/notes', { token, body: '[' }, 400], ['POST', '/notes', { token, body: { markdown: 1 } }, 400], ['PATCH', '/notes/' + id, { token, body: {} }, 400], ['POST', '/notes', { token, body: { markdown: 'x'.repeat(1000001) } }, 413]]) assert.equal((await call(m, p, o)).status, want, m + p);
 const other = await as(maker, 'notepia_create'); assert.equal((await call('GET', '/notes/' + other, { token })).status, 404);
+await assert.rejects(run('service_role', '', 'notepia_api_delete', { p_token: token, p_note: id, p_title: '영어' }), /notepia_forbidden/);   // 지우기는 MCP 로 등록한 AI 앱만
 r = await call('GET', '/notes', {}); assert.match(r.headers.get('www-authenticate'), /^Bearer/);
 await call('POST', '/revoke', { form: { token: line.refresh_token } }); assert.equal((await call('GET', '/me', { token: line.access_token })).status, 401);
 await as(user, 'notepia_app_unlink', { p_app: app.id }); await as(user, 'notepia_app_unlink', { p_app: web.id }); assert.equal((await call('GET', '/me', { token: reader })).status, 401);
