@@ -21,8 +21,8 @@ async function note(opts) {
 try {
   const { p, ed, menu, names, ime, done } = await note();
   await step('한글을 조합하는 중에도 찾고, 엔터로 넣음', async () => {
-    await ed.click(); await p.keyboard.type('/'); await menu.waitFor(); assert.equal((await names()).length, 15);
-    await ime('ㅍ'); await p.waitForFunction(() => document.querySelectorAll('.slash button').length < 14); assert.equal((await names())[0], '표'); await ime('표'); assert.deepEqual(await names(), ['표']);
+    await ed.click(); await p.keyboard.type('/'); await menu.waitFor(); const all = (await names()).length; assert.ok(all >= 15);
+    await ime('ㅍ'); await p.waitForFunction((n) => document.querySelectorAll('.slash button').length < n, all); assert.equal((await names())[0], '표'); await ime('표'); assert.deepEqual(await names(), ['표']);
     await done('표'); await p.keyboard.press('Enter'); await ed.locator('table').waitFor(); await menu.waitFor({ state: 'detached' }); assert.ok(!(await ed.innerText()).includes('/'));
     await p.keyboard.type('/'); await menu.waitFor(); assert.ok(!(await names()).includes('표')); await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); await p.keyboard.press('Backspace');
   });

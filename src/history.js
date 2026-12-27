@@ -69,7 +69,7 @@ export class History {
         const got = await this.rpc('version', { p_note: this.id, p_id: v.id }); if (mine !== turn || !d.open) return;
         drop(); const box = h('div', {}); page.replaceChildren(h('h1', {}, got.title || '제목 없음'), box); page.scrollTop = 0;
         // 지금 편집기의 글 꼴(노드, 마크)만 가져와 읽기 전용으로 보여 준다
-        view = new Editor({ element: box, editable: false, content: got.doc, extensions: this.editor.extensionManager.extensions.filter((x) => x.type !== 'extension') });
+        view = new Editor({ element: box, editable: false, content: got.doc, extensions: this.editor.extensionManager.extensions.filter((x) => x.type !== 'extension' || x.name === 'calc') });
         cur = got; go.disabled = false;
       } catch (e) { if (mine === turn) { drop(); page.replaceChildren(); err.textContent = e.code ? e.message : '이 버전을 열지 못했어요.'; } }
     };
