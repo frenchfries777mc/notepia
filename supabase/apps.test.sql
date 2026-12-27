@@ -116,6 +116,21 @@ reset role; update public.notepia_app_grants set hits = 120, win = now(); set ro
 select pg_temp.fails(format('select pg_temp.api(%L)', format('public.notepia_api_list(%L)', current_setting('t.a'))), 'notepia_slow');
 reset role; update public.notepia_app_grants set win = now() - interval '2 minutes'; set role authenticated;
 do $$ begin assert jsonb_array_length(pg_temp.api(format('public.notepia_api_list(%L)', current_setting('t.a')))) = 3; end $$;
+-- 메모 잠금(notepia-lock.sql)이 있으면: 잠근 메모는 내가 화면에서 열어 둔 동안에도 앱에는 없는 것이다
+select to_regprocedure('public.notepia_lock(uuid)') is not null as lock \gset
+\if :lock
+select set_config('t.a', pg_temp.fresh(true), false), set_config('t.n1', :'n1', false), set_config('request.jwt.claims', '{"session_id": "s1"}', false);
+do $$ declare n uuid := current_setting('t.n1')::uuid; t text := current_setting('t.a'); c int; begin
+  c := jsonb_array_length(pg_temp.api(format('public.notepia_api_list(%L)', t)));
+  perform set_config('request.jwt.claims', '{"session_id": "s1"}', false);
+  perform public.notepia_lock_password('비밀 1234'); perform public.notepia_lock(n);
+  assert public.notepia_role(n) = 'owner', '화면에서는 열려 있음';
+  assert jsonb_array_length(pg_temp.api(format('public.notepia_api_list(%L)', t))) = c - 1, '목록에서 빠짐';
+  perform pg_temp.fails(format('select pg_temp.api(%L)', format('public.notepia_api_read(%L, %L)', t, n)), 'not_found');
+  perform pg_temp.fails(format('select pg_temp.api(%L)', format('public.notepia_api_edit(%L, %L, ''x'')', t, n)), 'not_found');
+end $$;
+\echo LOCK_CHECKED
+\endif
 -- 연결을 끊으면 바로 끝
 select public.notepia_app_unlink(current_setting('t.p'));
 select pg_temp.fails(format('select pg_temp.api(%L)', format('public.notepia_api_list(%L)', current_setting('t.a'))), 'notepia_token');
