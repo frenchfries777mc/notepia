@@ -9,10 +9,10 @@ begin
   end;
   raise exception 'should have failed: %', q;
 end $$;
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a2', 'ta@frenchfries777.com'), ('00000000-0000-0000-0000-0000000000b2', 'tb@frenchfries777.com');
-insert into public.profiles values ('00000000-0000-0000-0000-0000000000a2', 'ta', 'ta'), ('00000000-0000-0000-0000-0000000000b2', 'tb', 'tb');
-\set A '''00000000-0000-0000-0000-0000000000a2'''
-\set B '''00000000-0000-0000-0000-0000000000b2'''
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a3', 'ta@frenchfries777.com'), ('00000000-0000-0000-0000-0000000000b3', 'tb@frenchfries777.com');
+insert into public.profiles values ('00000000-0000-0000-0000-0000000000a3', 'ta', 'ta'), ('00000000-0000-0000-0000-0000000000b3', 'tb', 'tb');
+\set A '''00000000-0000-0000-0000-0000000000a3'''
+\set B '''00000000-0000-0000-0000-0000000000b3'''
 set role authenticated; select pg_temp.login(:A);
 select set_config('t.n', notepia_create()::text, false) as n \gset
 select :'n' || '/11111111-1111-4111-8111-111111111111.pdf' as p \gset
