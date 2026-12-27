@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notepia 개발 설명서</title>
+<meta name="description" content="내 앱에서 Notepia 메모를 읽고 고치는 방법">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="developers.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main>
+<h1>Notepia 개발 설명서</h1>
+<p>내 앱이 Notepia 사용자의 메모를 읽고, 만들고, 고치게 할 수 있어요. 연결은 OAuth 2.0 인증 코드 방식이고, 메모는 마크다운으로 주고받아요.</p>
+<ol>
+<li>Notepia의 <a href="./#/apps/mine">커넥터</a>에서 앱을 만들고 클라이언트 ID를 받아요. 심사 없이 바로 쓸 수 있어요.</li>
+<li>사용자를 허용 화면으로 보내고, 돌아온 코드를 토큰으로 바꿔요.</li>
+<li>토큰으로 메모 API를 불러요.</li>
+</ol>
+
+<h2>허용 받기</h2>
+<p>사용자의 브라우저를 이 주소로 보내요. 다른 페이지 안(iframe)에서는 열리지 않아요.</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=아무도 모르는 무작위 값
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>이름</th><th>설명</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>앱의 클라이언트 ID</td></tr><tr><td><code>redirect_uri</code></td><td>앱에 등록한 돌아갈 주소. 글자까지 같아야 해요. <code>http://localhost</code>와 <code>http://127.0.0.1</code>은 포트 번호만 달라도 돼요.</td></tr><tr><td><code>scope</code></td><td><code>read</code> 또는 <code>read write</code>. 빼면 앱에 정한 권한을 모두 물어봐요.</td></tr><tr><td><code>state</code></td><td>돌아올 때 그대로 돌려줘요. 보낸 값과 같은지 꼭 확인하세요.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE. <code>code_verifier</code>의 SHA-256을 base64url로 적은 것. 시크릿이 없는 앱은 꼭 있어야 하고, 시크릿이 있는 앱도 쓰는 것이 좋아요.</td></tr></tbody></table></div>
+<p>허용하면 <code>redirect_uri?code=...&amp;state=...</code>로, 거절하면 <code>?error=access_denied</code>로 돌아와요. 코드는 5분 동안 한 번만 쓸 수 있어요.</p>
+
+<h2>토큰 받기</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>시크릿이 없는 앱은 <code>client_secret</code>을 빼요. PKCE를 쓰지 않았으면 <code>code_verifier</code>를 빼요. 시크릿은 서버에만 두고, 앱이나 웹페이지 코드에 넣지 마세요.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>새 토큰으로 바꾸기</h3>
+<p>액세스 토큰은 1시간, 리프레시 토큰은 180일 동안 쓸 수 있어요. 바꿀 때마다 리프레시 토큰도 새로 나오니 새것을 저장하세요. 이미 바꾼 리프레시 토큰을 1분이 지나서 다시 쓰면 그 로그인의 토큰이 모두 끝나요.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>연결 끊기</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>메모 API</h2>
+<p>주소는 <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>이고, 모든 요청에 <code>Authorization: Bearer nta_...</code>를 넣어요. 웹페이지에서 바로 불러도 돼요.</p>
+<div class="wide"><table><thead><tr><th>요청</th><th>하는 일</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>연결한 사람의 이름과 권한. <code>id</code>는 앱마다 다른 번호예요.</td></tr><tr><td><code>GET /notes</code></td><td>메모 목록. 내 메모와 초대받은 메모가 최근 것부터 나와요.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>메모 하나의 글</td></tr><tr><td><code>POST /notes</code></td><td>새 메모. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>고치기. <code>title</code>, <code>append</code> 또는 <code>markdown</code>과 <code>version</code></td></tr></tbody></table></div>
+<p>메모 지우기, 공유 설정, 파일 내려받기는 할 수 없어요. 잠긴 메모는 목록에 나오지 않아요.</p>
+<h3>읽기</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "영어 단어",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# 1과\n\n- [ ] 외우기"
+}</code></pre>
+<h3>끝에 덧붙이기</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] 새 할 일" }</code></pre>
+<h3>글 고치기</h3>
+<p>읽은 <code>markdown</code>에서 필요한 곳만 바꿔 전체를 보내고, 읽을 때 받은 <code>version</code>을 같이 보내요. 달라진 줄만 바뀌어서, 같이 쓰던 사람의 화면에도 바로 나와요.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# 1과\n\n- [x] 외우기" }</code></pre>
+<p>그 사이에 누가 메모를 고쳤으면 <code>409 changed</code>가 와요. 다시 읽고 고쳐서 보내세요.</p>
+
+<h2>마크다운</h2>
+<ul>
+<li>제목, 목록, 할 일(<code>- [ ]</code>), 표, 인용, 코드, 구분선, 굵게, 기울임, 취소선, 링크를 쓸 수 있어요.</li>
+<li>수식은 <code>$a+b$</code>, 한 줄에 크게는 <code>$$x^2$$</code>로 적어요.</li>
+<li>다른 메모로 가는 링크는 <code>https://notepia.frenchfries777.com/#/n/{id}</code>예요.</li>
+<li>사진, 파일처럼 글로 적을 수 없는 것은 <code>[사진: 산.jpg](notepia:block/123-45)</code> 한 줄로 와요. 그 줄을 그대로 돌려보내면 사진이 남고, 빼면 지워져요. 옮겨도 돼요.</li>
+<li>HTML 태그는 글자로만 들어가요.</li>
+</ul>
+
+<h2>오류</h2>
+<p>오류는 <code>{ "error": "...", "message": "..." }</code>로 와요.</p>
+<div class="wide"><table><thead><tr><th>상태</th><th>error</th><th>뜻</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>보낸 내용이 잘못됐어요.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>코드나 리프레시 토큰이 틀렸거나, 이미 썼거나, 끝났어요. 허용부터 다시 받으세요.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>클라이언트 ID나 시크릿이 틀렸어요.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>액세스 토큰이 끝났거나 사용자가 연결을 끊었어요.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>읽기만 허용받았어요.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>사용자가 읽기만 할 수 있는 메모예요.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>메모가 없거나 볼 수 없어요.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>그 사이에 메모가 바뀌었거나, 사용자의 메모가 500개로 가득 찼어요.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>메모나 보낸 글이 너무 커요.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>한 사람의 메모를 1분에 120번 넘게 불렀어요. <code>Retry-After</code>만큼 기다리세요.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>잠시 뒤에 다시 하세요.</td></tr></tbody></table></div>
+
+<h2>예제: 서버 없는 웹 앱</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>인증 ✓</h2>
+<p>인증은 원하면 신청해요. 받지 않아도 앱은 똑같이 동작해요. 커넥터에서 앱을 열고 「인증 신청」을 누르면 관리자가 직접 시험하고, 통과하면 앱 이름 옆에 ✓가 붙어요. 앱의 이름, 소개, 주소, 권한을 바꾸면 ✓가 풀려서 다시 신청해야 해요.</p>
+</main>
+</body>
+</html>

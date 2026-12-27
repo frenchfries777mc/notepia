@@ -15,6 +15,7 @@ import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { setNotes, forgetNames } from './notelink.js';
 import { History } from './history.js';
 import { exportBox } from './export.js';
+import { Connector } from './connect.js';
 import { clipBox } from './clip.js';
 import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
@@ -45,6 +46,7 @@ const todayBtn = h('button', { type: 'button', class: 'ghost', title: '오늘 �
 const shelf = new Shelf({ rpc, say, keep: (v) => { if (off) off.setShelf(v); }, draw: () => drawList(), create: (folder) => create(null, folder) });
 const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search, todayBtn), listEl, account);
 const main = h('main', {});
+const connector = new Connector({ main, root, rpc, say, state, when, loginForm: () => loginForm(), menuBtn: () => menuBtn() }); account.before(connector.row);
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
 
@@ -184,11 +186,11 @@ async function removeNote(c) {
   refresh();
 }
 async function route() {
-  let id = idFromHash(); const turn = ++state.opening;
-  root.classList.toggle('open', !id && !!state.user);
+  let id = idFromHash(); const turn = ++state.opening, page = connector.match(location.hash);
+  root.classList.toggle('open', !id && !page && !!state.user); connector.mark(page);
   if (state.cur && state.cur.id === id && !state.cur.stale) return;
   closeNote();
-  if (!id) { drawList(); home(); return; }
+  if (!id) { drawList(); if (page) connector.show(page, () => turn === state.opening); else home(); return; }
   const o = off; let kept = o && await o.open(id), sync;
   if (kept && kept.info.role === 'view' && kept.ups.length) { await o.settle(kept.id); o.drain(); kept = null; }
   if (turn !== state.opening) return;
@@ -414,7 +416,7 @@ async function onSession(session) {
     const ask = profile(user).then((name) => { if (!stay()) return; o.setName(name); state.name = name; drawAccount(); }, () => { state.name = state.name || '이름 없음'; }); if (!k.name) await ask;
     if (!stay()) return;
   }
-  drawAccount(); if (list) { state.notes = list; setNotes(list); if (k.shelf) shelf.take(k.shelf); drawList(); refresh(); } else await refresh();
+  drawAccount(); connector.session(); if (list) { state.notes = list; setNotes(list); if (k.shelf) shelf.take(k.shelf); drawList(); refresh(); } else await refresh();
   if (stay()) { state.opening++; route(); }
 }
 // 기기에서 만든 메모가 서버의 번호를 받으면, 열어 둔 채로 번호만 바꾼다
@@ -438,7 +440,7 @@ drawAccount(); drawList();
 if (storedUser() && !/[?&]code=/.test(location.search)) onSession(null);   // 기기에 있는 것부터 바로 보여 준다
 sb.auth.getSession().then(({ data }) => {
   const back = sessionStorage.getItem('notepia.back');
-  if (data.session && back) { sessionStorage.removeItem('notepia.back'); if (/^#\/n\//.test(back) && !idFromHash()) history.replaceState(null, '', location.pathname + back); }
+  if (data.session && back) { sessionStorage.removeItem('notepia.back'); if (/^#\/(n\/|apps|connect)/.test(back) && !idFromHash()) history.replaceState(null, '', location.pathname + back); }
   if (data.session) return onSession(data.session);
   if (!state.user) route();
 }).finally(() => sb.auth.onAuthStateChange((_, s) => setTimeout(() => onSession(s), 0)));   // 안에서 바로 Supabase 를 부르면 멈출 수 있어 한 박자 뒤에

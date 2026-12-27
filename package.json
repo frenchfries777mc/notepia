@@ -5,7 +5,7 @@
   "scripts": {
     "tauri": "tauri",
     "build": "node build.mjs",
-    "test": "node test/files.mjs && node test/formula.mjs && sh test/db.sh keep && node build.mjs && node test/e2e.mjs && node test/change.mjs && node test/slash.mjs && node test/calc.mjs && node test/graph.mjs && node test/database.mjs && node test/clip.mjs && node test/versions.mjs && node test/texts.mjs && node test/offline.mjs && node test/export.mjs && node test/today.mjs"
+    "test": "node test/files.mjs && node test/formula.mjs && node server/note.test.mjs && sh test/db.sh keep && node build.mjs && node test/e2e.mjs && node test/change.mjs && node test/slash.mjs && node test/calc.mjs && node test/graph.mjs && node test/database.mjs && node test/clip.mjs && node test/versions.mjs && node test/texts.mjs && node test/offline.mjs && node test/export.mjs && node test/today.mjs && node test/api.mjs && node test/connect.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
