@@ -1,5 +1,5 @@
 -- 로컬 시험용 가짜 Supabase 바탕(auth, storage, realtime 의 필요한 부분만)
-create schema auth; create schema storage; create schema realtime;
+create schema auth; create schema storage; create schema realtime; create schema extensions;
 do $$ begin if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; create role authenticated nologin; create role service_role nologin; end if; end $$;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
 create table auth.identities (user_id uuid, provider text, identity_data jsonb);
@@ -17,6 +17,6 @@ begin
   insert into realtime.messages (topic, extension, payload, event, private) values (topic, 'broadcast', payload, event, private);
   perform pg_notify('rt', jsonb_build_object('topic', topic, 'event', event, 'payload', payload)::text);
 end $$;
-grant usage on schema auth, storage, realtime, public to anon, authenticated;
+grant usage on schema auth, storage, realtime, extensions, public to anon, authenticated;
 grant all on storage.objects, realtime.messages to anon, authenticated;
 grant execute on all functions in schema auth, realtime to anon, authenticated;

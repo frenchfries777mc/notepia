@@ -104,6 +104,14 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .login p { font-size: 13px; margin: 0; }
 .or { text-align: center; color: var(--dim); font-size: 13px; }
 a { color: var(--second); }
+/* 메모 잠금 */
+.blank > .icon { width: 28px; height: 28px; color: var(--gold-line); }
+.blank h1 { overflow-wrap: anywhere; }
+.lock-form { display: grid; gap: 10px; }
+.forgot { display: grid; justify-items: center; }
+.lock-btn[aria-pressed=true] { color: var(--gold-line); }
+.lock-btn[aria-pressed=true] .icon { fill: color-mix(in srgb, var(--gold) 45%, transparent); }
+.veil .page, .veil .ai-log, .veil dialog { visibility: hidden; }
 
 .tiptap { outline: none; min-height: 50vh; font-size: 16px; line-height: 1.75; }
 .tiptap > * { margin: 0 0 .6em; }

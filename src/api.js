@@ -20,6 +20,10 @@ const MESSAGES = {
   notepia_no_user: '그 아이디를 찾지 못했어요.',
   notepia_self: '나는 이미 이 메모의 주인이에요.',
   notepia_bad_email: '구글 이메일 주소를 확인해 주세요. Frenchfries777 계정은 아이디로 초대해 주세요.',
+  notepia_locked: '잠긴 메모예요.',
+  notepia_lock_public: '공개 메모는 잠글 수 없어요. 공개와 잠금 중 하나만 쓸 수 있어요.',
+  notepia_has_password: '이미 정한 비밀번호가 있어요. 새로고침한 뒤 다시 해 주세요.',
+  notepia_no_password: '잠금 비밀번호를 먼저 정해 주세요.',
   notepia_too_big: '메모가 너무 커요. 나눠서 저장해 주세요.'
 };
 export class ApiError extends Error {

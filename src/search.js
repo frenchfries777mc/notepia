@@ -40,19 +40,20 @@ export class Bodies {
   text(id) { const v = this.texts.get(id); return v ? v.text : ''; }
   // 닫는 메모는 화면에 있던 글을 그대로 쓴다(마지막 저장보다 새 글)
   keep(id, at, json) { this.texts.set(id, { at, text: plain(json) }); }
+  drop(id) { this.texts.delete(id); }
   retry() { this.failed.clear(); }
   stop() { this.queue = []; }
   missed(notes) { return notes.filter((n) => this.failed.get(n.id) === n.updated_at).length; }
   get loading() { return this.queue.length + this.busy.size > 0; }
   // 아직 안 읽었거나 바뀐 메모를 최근 것부터 읽는다. 여러 번 불러도 같은 메모를 겹쳐 읽지 않는다
   fill(notes) {
-    this.queue = notes.filter((n) => !this.busy.has(n.id) && (this.texts.get(n.id) || {}).at !== n.updated_at && this.failed.get(n.id) !== n.updated_at);
+    this.queue = notes.filter((n) => !n.locked && !this.busy.has(n.id) && (this.texts.get(n.id) || {}).at !== n.updated_at && this.failed.get(n.id) !== n.updated_at);
     while (this.busy.size < JOBS && this.queue.length) this.load(this.queue.shift());
   }
   async load(n) {
     const turn = this.turn; this.busy.add(n.id);
     let text = '', bad = false;
-    try { text = plain(await readDoc(this.rpc, n.id)); } catch (e) { bad = e.code !== 'notepia_not_found'; }   // 그 사이 볼 수 없게 된 메모는 빈 글
+    try { text = plain(await readDoc(this.rpc, n.id)); } catch (e) { bad = !/not_found|locked/.test(e.code); }   // 그 사이 볼 수 없게 된 메모는 빈 글
     if (turn !== this.turn) return;   // 로그인한 사람이 바뀌었다
     this.busy.delete(n.id);
     if (bad) this.failed.set(n.id, n.updated_at); else { this.failed.delete(n.id); this.texts.set(n.id, { at: n.updated_at, text }); }

@@ -1,11 +1,13 @@
 // 인터넷이 없을 때: 내 메모를 기기에 두고, 끊긴 동안 쓴 것을 모아 두었다가 이어지면 올린다.
 // 본문은 Yjs 라서 언제 올려도 남의 편집과 합쳐진다. 올린 것이 확인될 때까지 up/ 에 남으므로, 도중에 꺼져도 다시 올릴 뿐 빠지지 않는다(같은 것을 두 번 올려도 결과가 같다).
+// 잠근 메모(목록의 locked)는 본문도 사진도 기기에 두지 않는다. 못 올린 편집만 잠금 열쇠로 감춰서 두고, 다음에 열 때 올린다.
 //   list 서버에서 받은 목록 / shelf 폴더와 즐겨찾기 / name 내 이름 / doc/<메모> 본문과 정보 / up/<메모>/<시각-…> 아직 못 올린 편집
 //   title/<메모> 못 올린 제목 / new/<메모> 기기에서 만든 메모(번호는 임시) / moved/<임시 번호> 서버가 준 번호 / photo/<경로> 본 사진
 import * as Y from 'yjs';
 import { Device } from './device.js';
 import { toB64, fromB64 } from './sync.js';
 import { fileUrl } from './api.js';
+import { seal, unseal } from './lock.js';
 
 const RETRY = 30000, CHUNK = 700000, JOBS = 3;
 const idOf = (k) => k.split('/')[1];
@@ -14,12 +16,12 @@ let now = null, n = 0;
 
 export class Offline {
   // on: { cur() 지금 연 메모 번호, moved(임시, 진짜), synced(), error(오류), copied() }
-  constructor({ uid, rpc, on }) { Object.assign(this, { rpc, on, box: new Device(uid), raw: [] }); }
+  constructor({ uid, rpc, on }) { Object.assign(this, { rpc, on, box: new Device(uid), raw: [], shut: new Set(), keys: new Map() }); }
   get solid() { return this.box.solid; }
   async start() {
     await this.box.ready(); now = this;
     const { vals: [list, name, shelf] } = await this.box.read(['list', 'name', 'shelf']);
-    this.raw = list || []; this.timer = setInterval(() => { if (document.visibilityState === 'visible') this.drain(); }, RETRY);
+    this.raw = list || []; this.shut = new Set(this.raw.filter((x) => x.locked).map((x) => x.id)); this.timer = setInterval(() => { if (document.visibilityState === 'visible') this.drain(); }, RETRY);
     return { list: list && (await this.overlay(true)), name, shelf };
   }
   setShelf(shelf) { this.box.write({ put: [['shelf', shelf]] }); }
@@ -31,13 +33,32 @@ export class Offline {
 
   // ---- 목록 ----
   async setList(list) {
-    this.raw = list; const has = new Set(list.map((x) => x.id)), left = new Set(await this.unsent());
+    this.raw = list; this.shut = new Set(list.filter((x) => x.locked).map((x) => x.id)); for (const id of this.shut) await this.hide(id);
+    const has = new Set(list.map((x) => x.id)), left = new Set(await this.unsent());
     await this.box.write({ put: [['list', list]] });
     for (const k of (await this.box.read([], 'doc/', true)).rows) {   // 지웠거나 더는 볼 수 없는 메모
       const id = idOf(k); if (has.has(id) || left.has(id)) continue;
       const { vals: [d] } = await this.box.read([k]); if (d && !d.info.linked) await this.box.write({ del: [k] });
     }
     return this.overlay(false);
+  }
+  // 잠근 메모의 글과 사진을 기기에서 지운다
+  async hide(id) {
+    const r = await Promise.all(['doc/' + id, 'photo/' + id + '/', 'text/' + id + '/'].map((p) => this.box.read([], p, true))), del = r.flatMap((x) => x.rows);
+    if (del.length) await this.box.write({ del });
+  }
+  // 잠그거나(열쇠) 잠금을 없앤다(null)
+  async lock(id, key) {
+    this.raw = this.raw.map((x) => (x.id === id ? { ...x, locked: !!key } : x)); await this.box.write({ put: [['list', this.raw]] });
+    if (!key) { const ups = await this.hidden(id); this.shut.delete(id); this.keys.delete(id); await this.box.write({ put: ups.map((p) => [p.k, p.u]) }); return; }
+    this.shut.add(id); this.keys.set(id, key); await this.hide(id);
+    const { rows } = await this.box.read([], 'up/' + id + '/'); for (const [k, v] of rows) if (!v.ct) { const s = await seal(key, v); await this.box.write({ fix: [[k, (x) => (x ? s : undefined)]] }); }
+  }
+  // 감춰 둔 못 올린 편집. 읽지 못하는 것은 건너뛴다
+  async hidden(id) {
+    const key = this.keys.get(id), { rows } = await this.box.read([], 'up/' + id + '/'), out = [];
+    for (const [k, v] of rows) try { out.push({ k, u: await unseal(key, v), safe: true }); } catch (e) { console.warn(e); }
+    return out;
   }
   // 서버 목록 위에 기기에만 있는 것을 얹는다
   async overlay(off) {
@@ -55,14 +76,15 @@ export class Offline {
     try {
       const { vals: [to] } = await this.box.read(['moved/' + id]); if (to) id = to;
       const { vals: [d, t], rows } = await this.box.read(['doc/' + id, 'title/' + id], 'up/' + id + '/');
-      if (!d) return null;
+      if (!d || this.shut.has(id)) return null;
       const seen = this.raw.find((x) => x.id === id);
       return { ...d, id, info: { ...d.info, ...(seen && { title: seen.title, role: seen.role, is_public: seen.is_public, updated_at: seen.updated_at }), ...(t && { title: t.t }) }, ups: rows.map(([k, u]) => ({ k, u, safe: true })) };
     } catch (e) { return null; }
   }
   key(id) { return 'up/' + id + '/' + Date.now() + '-' + String(n++).padStart(6, '0') + '-' + Math.random().toString(36).slice(2, 8); }
-  put(k, u, old = []) { return this.box.write({ put: [[k, u]], del: old }); }
+  async put(k, u, old = []) { const id = idOf(k), key = this.keys.get(id); return this.box.write({ put: [[k, key ? await seal(key, u) : u]], del: old }); }
   save(info, { seq, snap, state }, sent) {
+    if (this.shut.has(info.id)) return this.box.write({ del: sent });
     return this.box.write({ del: sent, fix: [['doc/' + info.id, (d) => (d && d.seq > seq ? d : { at: d && d.at, info: { ...info, linked: !info.local && !this.raw.some((x) => x.id === info.id) }, seq, snap, state })]] });
   }
   async drop(id) { await this.box.write({ del: ['doc/' + id, 'title/' + id, 'new/' + id, ...(await this.box.read([], 'up/' + id + '/', true)).rows] }); }
@@ -102,8 +124,8 @@ export class Offline {
     try {
       for (const k of (await this.box.read([], 'new/', true)).rows) if (await this.adopt(idOf(k))) did = true;
       for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) { const { vals: [to] } = await this.box.read(['moved/' + id]); if (to) await this.rekey(id, to); }
-      for (const k of (await this.box.read([], 'title/', true)).rows) try { if ((await this.sendTitle(idOf(k), true)) != null) did = true; } catch (e) { if (!/forbidden|not_found/.test(e.code)) throw e; }
-      for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) if (id !== this.on.cur() && !(await this.box.read(['new/' + id])).vals[0] && (await this.push(id))) did = true;
+      for (const k of (await this.box.read([], 'title/', true)).rows) try { if ((await this.sendTitle(idOf(k), true)) != null) did = true; } catch (e) { if (!/forbidden|not_found|locked/.test(e.code)) throw e; }
+      for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) if (id !== this.on.cur() && !this.shut.has(id) && !(await this.box.read(['new/' + id])).vals[0] && (await this.push(id))) did = true;
     } finally { if (did) this.on.synced(); }
   }
   async push(id) {
@@ -114,7 +136,7 @@ export class Offline {
       const u = merge(part.map((r) => r[1]));
       try { await this.rpc('push', { p_note: id, p_data: toB64(u) }); } catch (e) {
         if (/forbidden|not_found/.test(e.code)) { if (await this.settle(id)) await this.adoptAll(); return true; }
-        if (e.code === 'notepia_too_big') return some;
+        if (/too_big|locked/.test(e.code)) return some;
         throw e;
       }
       await this.box.write({ del: part.map((r) => r[0]), fix: [['doc/' + id, (d) => d && { ...d, state: Y.mergeUpdates([d.state, u]) }]] }); some = true;
@@ -155,14 +177,14 @@ export class Offline {
     this.copying = true; let i = 0, stop = false; const list = this.raw;
     const job = async () => {
       while (i < list.length && !stop && !this.box.dead) {
-        const x = list[i++], key = 'doc/' + x.id; if (x.id === this.on.cur()) continue;
+        const x = list[i++], key = 'doc/' + x.id; if (x.id === this.on.cur() || this.shut.has(x.id)) continue;
         try {
           const { vals: [d] } = await this.box.read([key]); if (d && d.at === x.updated_at) continue;
           const r = await this.rpc('pull', { p_note: x.id, p_after: d ? d.seq : 0 }), doc = new Y.Doc();
           Y.transact(doc, () => { if (d) Y.applyUpdate(doc, d.state); if (r.snapshot) Y.applyUpdate(doc, fromB64(r.snapshot)); r.updates.forEach((u) => Y.applyUpdate(doc, fromB64(u))); });
           const state = Y.encodeStateAsUpdate(doc); doc.destroy();
-          await this.box.write({ fix: [[key, (y) => (y && y.seq > r.seq ? y : { seq: r.seq, snap: r.snapshot_seq, state: y ? Y.mergeUpdates([y.state, state]) : state, at: x.updated_at, info: { default_role: 'view', ...(y && y.info), id: x.id, title: x.title, role: x.role, is_public: x.is_public, linked: false } })]] });
-        } catch (e) { if (e.code && e.code !== 'notepia_not_found') stop = true; }
+          await this.box.write({ fix: [[key, (y) => (this.shut.has(x.id) ? undefined : y && y.seq > r.seq ? y : { seq: r.seq, snap: r.snapshot_seq, state: y ? Y.mergeUpdates([y.state, state]) : state, at: x.updated_at, info: { default_role: 'view', ...(y && y.info), id: x.id, title: x.title, role: x.role, is_public: x.is_public, linked: false } })]] });
+        } catch (e) { if (e.code && !/not_found|locked/.test(e.code)) stop = true; }
       }
     };
     await Promise.all(Array.from({ length: JOBS }, job)); this.copying = false;
@@ -181,6 +203,9 @@ export class Offline {
 // 사진은 한 번 보면 기기에 둔다. 경로가 같으면 내용도 같다
 export async function photoUrl(path) {
   const o = now; if (!o || !o.solid) return fileUrl(path);
+  if (o.shut.has(path.split('/')[0])) {   // 잠근 메모의 사진은 브라우저에도 남기지 않는다
+    const url = await fileUrl(path); try { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? URL.createObjectURL(await r.blob()) : url; } catch (e) { return url; }
+  }
   const key = 'photo/' + path, { vals: [hit] } = await o.box.read([key]).catch(() => ({ vals: [] }));
   if (hit) return URL.createObjectURL(new Blob([hit.data], { type: hit.type }));
   const url = await fileUrl(path);
