@@ -56,6 +56,8 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .note .found { grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note mark { background: var(--mark); color: inherit; }
 ::highlight(found) { background: var(--mark); }
+.found-file { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+.note .found .dim { font-size: inherit; }
 .pad { padding: 0 10px; }
 /* 폴더와 즐겨찾기 */
 .item { position: relative; }
