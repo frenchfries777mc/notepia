@@ -3,6 +3,7 @@ import office from '../office.cjs';
 import { toPdf } from './pdf.js';
 import { toDocx } from './docx.js';
 import { toHtml } from './html.js';
+import { toTable } from '../dbdata.js';
 
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', md: 'text/markdown', zip: 'application/zip', html: 'text/html', txt: 'text/plain' };
 // 윈도우·맥·안드로이드에서 모두 쓸 수 있는 파일 이름
@@ -46,6 +47,7 @@ async function pictures(dom, fileBlob) {
 // 편집기의 HTML → 형식에 상관없이 쓰는 HTML. 수식은 [data-latex], 사진은 img[data-path], 할 일은 li[data-done] 으로 남는다
 function clean(dom, pics) {
   const box = el('div', {}, dom);
+  for (const d of box.querySelectorAll('div[data-database]')) d.replaceWith(...d.childNodes);
   for (const f of box.querySelectorAll('figure[data-photo]')) {
     const path = f.getAttribute('data-path'), name = f.getAttribute('data-name'), p = pics.get(path);
     f.replaceWith(p ? el('figure', { 'data-size': f.getAttribute('data-size') || 'full' }, el('img', { alt: name || '', 'data-path': path, 'data-w': p.w, 'data-h': p.h })) : el('p', {}, photoText(name)));
@@ -94,7 +96,7 @@ function toMarkdown({ json, title, markdown }, pics) {
     t.content.forEach((r, y) => { let x = 0; for (const c of r.content || []) { while (grid[y][x]) x++; const { rowspan = 1, colspan = 1 } = c.attrs || {}; for (let dy = 0; dy < rowspan && grid[y + dy]; dy++) for (let dx = 0; dx < colspan; dx++) grid[y + dy][x + dx] = dy || dx ? { type: c.type, content: [{ type: 'paragraph' }] } : { ...c, attrs: { ...c.attrs, rowspan: 1, colspan: 1 } }; } });
     return { ...t, content: t.content.map((r, y) => ({ ...r, content: grid[y] })) };
   };
-  const walk = (n) => (n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.map(walk) } : n);
+  const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.map(walk) } : n);
   let md = markdown(walk(json)).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   md = md.replace(/\]\((#\/n\/[\w-]+)\)/g, (_, u) => '](' + HOME + u + ')').replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
   return { md: (title ? '# ' + title.replace(/([\\`*_[\]~])/g, '\\$1') + '\n\n' : '') + md + '\n', files };

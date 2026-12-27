@@ -9,7 +9,7 @@ export function plain(json) {
   const walk = (n) => {
     if (n.type === 'text') { out += n.text; return; }
     const a = n.attrs || {};
-    if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.latex || ''; else if (n.type === 'photo' || n.type === 'attachment') out += a.name || '';
+    if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.latex || ''; else if (n.type === 'database') out += (a.title || '') + '\n'; else if (n.type === 'dbField') out += a.name || ''; else if (n.type === 'dbCell') out += a.v || ''; else if (n.type === 'photo' || n.type === 'attachment') out += a.name || '';
     (n.content || []).forEach(walk);
     if (n.type !== 'inlineMath' && n.type !== 'noteLink') out += '\n';
   };
@@ -61,6 +61,17 @@ export class Bodies {
   }
 }
 
+// 데이터베이스는 글이 아니라 화면에 그린 칸에서 찾는다
+function jumpBase(editor, m, marks) {
+  let done = false;
+  editor.state.doc.descendants((n, pos) => {
+    if (done || n.type.name !== 'database') return !done;
+    const el = m.spot(plain(n.toJSON())) && editor.view.nodeDOM(pos); if (!el) return false;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let to = el; done = true;
+    while (walk.nextNode()) { const t = walk.currentNode, s = t.parentElement.closest('td, .db-card, .db-ev') && m.spot(t.data); if (s) { to = t.parentElement; const r = document.createRange(); r.setStart(t, s.at); r.setEnd(t, s.at + s.len); if (marks) marks.set('found', new Highlight(r)); break; } }
+    to.scrollIntoView({ block: 'center' }); return false;
+  });
+}
 // 연 메모에서 찾은 자리로 내려가 표시한다
 export function jump(editor, m) {
   const marks = window.CSS && CSS.highlights; if (marks) marks.delete('found');
@@ -68,7 +79,7 @@ export function jump(editor, m) {
   let hit = null;
   const blocks = []; editor.state.doc.descendants((n, pos) => { if (n.isTextblock) blocks.push([n.textBetween(0, n.content.size, null, '\ufffc'), pos + 1]); return !n.isTextblock; });
   for (const [text, pos] of blocks) { const s = m.spot(text); if (s && (!hit || s.len > hit.len)) hit = { from: pos + s.at, len: s.len }; }
-  if (!hit) return;
+  if (!hit) { jumpBase(editor, m, marks); return; }
   const a = editor.view.domAtPos(hit.from), b = editor.view.domAtPos(hit.from + hit.len), r = document.createRange();
   r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset);
   const el = a.node.nodeType === 1 ? a.node : a.node.parentElement; el.scrollIntoView({ block: 'center' });
