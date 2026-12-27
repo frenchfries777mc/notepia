@@ -48,6 +48,11 @@ if (process.argv[2]) {
 
   // 옛 규격
   let n = 0; const auth = () => ({ authorization: 'Bearer ' + token });
+  // 짧은 주소: Worker 가 앞에 notepia 를 붙여 넘긴다. 자기 주소를 알리고, 로그인은 API 주소로 보내고, 그 토큰으로 똑같이 쓴다
+  const site = (path, parts, init) => notepiaApi(new Request('https://notepia.frenchfries777.com' + path, init), env, parts), known = ['.well-known', 'oauth-protected-resource', 'notepia'];
+  r = await site('/mcp', ['notepia', 'mcp'], { method: 'POST', body: '{}' }); assert.equal(r.status, 401); assert.ok(r.headers.get('www-authenticate').includes('"https://notepia.frenchfries777.com/.well-known/oauth-protected-resource/mcp"'));
+  r = await (await site('/.well-known/oauth-protected-resource/mcp', [...known, 'mcp'])).json(); assert.deepEqual([r.resource, r.authorization_servers], ['https://notepia.frenchfries777.com/mcp', ['https://taloric-knowledge.frenchfries777mc.workers.dev/notepia']]);
+  r = await site('/mcp', ['notepia', 'mcp'], { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }); assert.equal((await r.json()).result.tools.length, 6);
   const old = (method, params, h) => post('/notepia/mcp', { jsonrpc: '2.0', id: ++n, method, params }, { ...auth(), ...h });
   r = await old('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } }); assert.equal(r.body.result.protocolVersion, '2025-06-18'); assert.ok(r.body.result.instructions); assert.equal(r.body.result.resultType, undefined);
   assert.equal((await old('initialize', { protocolVersion: '1999-01-01' })).body.result.protocolVersion, '2025-11-25');

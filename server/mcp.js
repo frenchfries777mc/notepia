@@ -1,4 +1,4 @@
-// MCP: Claude, ChatGPT, Cursor 같은 AI 앱이 메모를 찾고, 읽고, 쓰는 길. 주소는 …/notepia/mcp 하나다.
+// MCP: Claude, ChatGPT, Cursor 같은 AI 앱이 메모를 찾고, 읽고, 쓰는 길. 주소는 https://notepia.frenchfries777.com/mcp 이다. Cloudflare 의 Workers 경로가 이 주소를 taloric-knowledge 로 보낸다.
 //   Streamable HTTP, 상태 없음, JSON 으로만 답한다. 새 규격(2026-07-28)과 initialize 로 시작하는 옛 규격을 같이 받는다.
 //   로그인은 다른 앱과 같은 토큰(notepia_app_ 표)이다. 앱은 POST /notepia/register 로 스스로 등록하고, 사람은 connect.html 에서 허용한다.
 // 지우기와 공유 설정은 도구로 두지 않았다. 잠긴 메모는 DB 가 없는 것으로 답한다.
@@ -154,10 +154,13 @@ export async function mcp(req, o) {
 }
 
 // ---------- 앱이 로그인 길을 스스로 찾는 글(.well-known)과 등록 ----------
-export const metaUrl = (req) => new URL(req.url).origin + '/.well-known/oauth-protected-resource/notepia/mcp';
+// 짧은 주소(notepia.frenchfries777.com/mcp)로 와도 로그인과 등록은 API 주소가 맡는다. issuer 는 src/connect.js 의 iss 와 같아야 한다
+const SITE = 'notepia.frenchfries777.com', API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const place = (req) => { const u = new URL(req.url); return u.hostname === SITE ? { origin: u.origin, path: '/mcp', base: API } : { origin: u.origin, path: '/notepia/mcp', base: u.origin + '/notepia' }; };
+export const metaUrl = (req) => { const p = place(req); return p.origin + '/.well-known/oauth-protected-resource' + p.path; };
 export function wellKnown(req, what) {
-  const base = new URL(req.url).origin + '/notepia';
-  if (what === 'oauth-protected-resource') return { resource: base + '/mcp', authorization_servers: [base], bearer_methods_supported: ['header'], scopes_supported: ['read', 'write'], resource_name: 'Notepia' };
+  const { origin, path, base } = place(req);
+  if (what === 'oauth-protected-resource') return { resource: origin + path, authorization_servers: [base], bearer_methods_supported: ['header'], scopes_supported: ['read', 'write'], resource_name: 'Notepia' };
   if (what === 'oauth-authorization-server' || what === 'openid-configuration') return { issuer: base, authorization_endpoint: 'https://notepia.frenchfries777.com/connect.html', token_endpoint: base + '/token', revocation_endpoint: base + '/revoke', registration_endpoint: base + '/register',
     response_types_supported: ['code'], response_modes_supported: ['query'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'], scopes_supported: ['read', 'write'], authorization_response_iss_parameter_supported: true };
   return null;

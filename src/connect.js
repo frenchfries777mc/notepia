@@ -70,7 +70,7 @@ export class Connector {
     };
     drawTabs();
     put(top(this.menuBtn(), '커넥터', h('button', { type: 'button', class: 'primary', onclick: () => this.create() }, '앱 만들기')),
-      h('div', { class: 'scroll' }, h('div', { class: 'cx-page' }, tabs, (tab === 'all' || tab === 'linked') && h('div', { class: 'cx-fields' }, field('MCP 주소', code(API + '/mcp'), h('span', { class: 'cx-note' }, 'Claude, ChatGPT 같은 AI 앱의 커넥터 추가에 넣어요'))), find, ul, none, h('div', { class: 'row' }, more), tab === 'mine' && h('a', { href: 'developers.html', target: '_blank', rel: 'noopener' }, '개발 설명서'))));
+      h('div', { class: 'scroll' }, h('div', { class: 'cx-page' }, tabs, (tab === 'all' || tab === 'linked') && h('div', { class: 'cx-fields' }, field('MCP 주소', code('https://notepia.frenchfries777.com/mcp'), h('span', { class: 'cx-note' }, 'Claude, ChatGPT 같은 AI 앱의 커넥터 추가에 넣어요'))), find, ul, none, h('div', { class: 'row' }, more), tab === 'mine' && h('a', { href: 'developers.html', target: '_blank', rel: 'noopener' }, '개발 설명서'))));
     await load();
   }
   item(a, tab, judge, reload) {
