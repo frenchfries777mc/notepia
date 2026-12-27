@@ -11,6 +11,8 @@
 - `src-tauri/`: 설치하는 앱의 껍데기(Tauri 2). 웹 주소를 그대로 열어서, 화면을 고치면 앱을 다시 설치하지 않아도 바뀌어요. 한 번이라도 켠 뒤에는 인터넷이 없어도 켜져요.
 - `dist/`: 빌드 결과. 웹 주소로도 열 수 있게 커밋해요. `src/` 를 고치면 `node build.mjs` 를 다시 돌려 주세요.
 - `src/shelf.js`: 왼쪽 목록의 폴더와 즐겨찾기. 사람마다 따로예요.
+- `src/connect.js`: 커넥터. 다른 앱이 내 메모를 읽고 고치게 연결하는 곳(앱 만들기, 허용 화면, 인증 신청과 ✓). `connect.html` 은 앱이 보낸 허용 요청을 받는 주소, `developers.html` 은 개발 설명서예요.
+- `server/`: 연결된 앱이 부르는 메모 API. 메모와 마크다운을 서로 바꿔요. `node server/build.mjs ../taloric/worker/knowledge/notepia.js` 로 묶어서 taloric 저장소에 넣으면 Worker 와 같이 올라가요. 편집기에 새 블록을 더해도 앱에는 `[블록](notepia:block/…)` 한 줄로 보여서 지워지지 않아요. 글로 보여 주려면 `server/note.js` 에도 더해 주세요.
 
 ## 개발
 ```
