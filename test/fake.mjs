@@ -3,7 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
-export const SB = 'https://kebsbuvuutilitwlvxzv.supabase.co', AI = 'https://ff-ai.frenchfries777mc.workers.dev';
+export const SB = 'https://kebsbuvuutilitwlvxzv.supabase.co', AI = 'https://ff-ai.frenchfries777mc.workers.dev', CLIP = 'https://taloric-knowledge.frenchfries777mc.workers.dev/clip';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const uidOf = (auth) => { try { return JSON.parse(Buffer.from(String(auth).split('.')[1], 'base64url')).sub || null; } catch (e) { return null; } };
@@ -54,6 +54,7 @@ export async function start() {
         if (m && opts.noChat && m[1].startsWith('notepia_chat')) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
         if (m && opts.noShelf && m[1] === 'notepia_shelf') return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
         if (m && opts.noApps && m[1].startsWith('notepia_app')) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
+        if (m && opts.noTexts && m[1].startsWith('notepia_text')) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
         if (m && opts.noVersions && m[1].startsWith('notepia_version')) return json({ code: 'PGRST202', message: 'Could not find the function' }, 404);
         if (m) { const a = q.postDataJSON() || {}, k = Object.keys(a); return json(await as(uid, '', async (c) => (await c.query(`select public.${m[1]}(${k.map((x, i) => `${x} => $${i + 1}`).join(', ')}) as v`, Object.values(a).map((x) => (Array.isArray(x) ? JSON.stringify(x) : x)))).rows[0].v)); }
         if (u.pathname === '/rest/v1/profiles') return json((await pool.query('select username, display_name from profiles where id = $1', [u.searchParams.get('id').slice(3)])).rows[0] || null);
@@ -97,6 +98,11 @@ export async function start() {
       const text = opts.ai ? await opts.ai(b) : '**답**이에요';
       if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });
       return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: text.match(/[\s\S]{1,12}/g).map((t) => 'data: ' + JSON.stringify({ t }) + '\n\n').join('') + 'data: ' + JSON.stringify({ done: 1, stop: opts.stop || 'end_turn', q: { left: 0.75 } }) + '\n\n' });
+    });
+    await ctx.route(CLIP, async (route) => {   // opts.clip(주소) → { body, type, url } 또는 { error }
+      const q = route.request(); if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+      const r = uidOf(q.headers().authorization) ? await opts.clip(q.postDataJSON().url) : { error: 'login' };
+      return r.error ? route.fulfill({ status: 422, headers: cors, json: { error: r.error } }) : route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { ...cors, 'x-page-url': r.url || q.postDataJSON().url, 'x-page-type': r.type || 'text/html; charset=utf-8' }, body: r.body });
     });
     const page = await ctx.newPage(); page.setDefaultTimeout(8000); page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
