@@ -1,7 +1,7 @@
 // 인터넷이 없을 때: 내 메모를 기기에 두고, 끊긴 동안 쓴 것을 모아 두었다가 이어지면 올린다.
 // 본문은 Yjs 라서 언제 올려도 남의 편집과 합쳐진다. 올린 것이 확인될 때까지 up/ 에 남으므로, 도중에 꺼져도 다시 올릴 뿐 빠지지 않는다(같은 것을 두 번 올려도 결과가 같다).
 //   list 서버에서 받은 목록 / shelf 폴더와 즐겨찾기 / name 내 이름 / doc/<메모> 본문과 정보 / up/<메모>/<시각-…> 아직 못 올린 편집
-//   title/<메모> 못 올린 제목 / new/<메모> 기기에서 만든 메모(번호는 임시) / moved/<임시 번호> 서버가 준 번호 / photo/<경로> 본 사진
+//   title/<메모> 못 올린 제목 / new/<메모> 기기에서 만든 메모(번호는 임시) / moved/<임시 번호> 서버가 준 번호 / photo/<경로> 본 사진 / text/<경로> 사진과 파일 속 글자
 import * as Y from 'yjs';
 import { Device } from './device.js';
 import { toB64, fromB64 } from './sync.js';
@@ -37,8 +37,11 @@ export class Offline {
       const id = idOf(k); if (has.has(id) || left.has(id)) continue;
       const { vals: [d] } = await this.box.read([k]); if (d && !d.info.linked) await this.box.write({ del: [k] });
     }
+    await this.box.write({ del: (await this.box.read([], 'text/', true)).rows.filter((k) => !has.has(idOf(k))) });
     return this.overlay(false);
   }
+  async texts(paths) { return (await this.box.read(paths.map((p) => 'text/' + p))).vals; }
+  setText(path, v) { return this.box.write({ put: [['text/' + path, v]] }); }
   // 서버 목록 위에 기기에만 있는 것을 얹는다
   async overlay(off) {
     const [titles, news, ups] = await Promise.all(['title/', 'new/', off && 'up/'].map((p) => (p ? this.box.read([], p, p === 'up/') : { rows: [] }))), t = new Map(titles.rows.map(([k, v]) => [idOf(k), v.t])), at = new Map();

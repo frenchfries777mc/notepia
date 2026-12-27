@@ -4,7 +4,7 @@
 아이폰을 뺀 안드로이드, 윈도우, 맥 설치 파일을 만들어요. 아이폰 앱은 Apple 개발자 계정이 있어야 만들 수 있어요.
 
 ## 구조
-- `src/`: 화면. Tiptap 편집기 + Yjs. `sync.js` 가 실시간 편집, `ai.js` 가 탈로릭 AI(ff-ai), `library.js` 가 AI 의 메모 찾기, `apply.js` 가 AI 가 말한 대로 연 메모 고치기(사용자가 쓴 말만 보고 부탁한 것이 확인될 때만 바로 하고, 아니면 단추로 물어요), `newnote.js` 가 AI 가 쓴 글로 새 메모 만들기, `search.js` 가 목록에서 제목과 본문 찾기, `files.js` 와 `oldfiles.js`(hwp, doc, xls, ppt)가 첨부 파일 읽기, `popup.js` 와 `hangul.js` 가 `/` 메뉴와 `[[` 의 목록과 한글 찾기, `history.js` 가 이전 버전, `notelink.js` 가 메모끼리 잇는 링크(문서에는 번호만, 제목은 보는 사람 권한으로), `offline.js` 가 메모를 기기(`device.js`)에 두고 끊긴 동안 쓴 것을 나중에 올리는 일, `shell.js` 가 설치한 앱에서만 다른 일을 맡아요.
+- `src/`: 화면. Tiptap 편집기 + Yjs. `sync.js` 가 실시간 편집, `ai.js` 가 탈로릭 AI(ff-ai), `library.js` 가 AI 의 메모 찾기, `apply.js` 가 AI 가 말한 대로 연 메모 고치기(사용자가 쓴 말만 보고 부탁한 것이 확인될 때만 바로 하고, 아니면 단추로 물어요), `newnote.js` 가 AI 가 쓴 글로 새 메모 만들기, `search.js` 가 목록에서 제목과 본문 찾기, `filetext.js` 가 찾기에 쓸 사진·파일 속 글자(한 번 읽어 `notepia_texts` 에 남겨요. 사진은 올릴 때와 사용자가 누를 때만 탈로릭으로 읽어요), `files.js` 와 `oldfiles.js`(hwp, doc, xls, ppt)가 첨부 파일 읽기, `popup.js` 와 `hangul.js` 가 `/` 메뉴와 `[[` 의 목록과 한글 찾기, `history.js` 가 이전 버전, `notelink.js` 가 메모끼리 잇는 링크(문서에는 번호만, 제목은 보는 사람 권한으로), `offline.js` 가 메모를 기기(`device.js`)에 두고 끊긴 동안 쓴 것을 나중에 올리는 일, `shell.js` 가 설치한 앱에서만 다른 일을 맡아요.
 - `src/export.js`, `src/export/`: 메모를 PDF, 워드, 마크다운, HTML, 텍스트로 내보내기. PDF 는 브라우저가 배치한 자리를 읽어 글자로 그려요. PDF 에 넣는 글꼴은 `font/`(Pretendard, JetBrains Mono, 둘 다 OFL)에 있어요.
 - `supabase/migrations/`: 표, 권한, 파일 저장소. **권한은 전부 DB 가 정해요.** 화면은 `notepia_*` 함수로만 읽고 써요.
 - `sw.js`: 인터넷이 없어도 화면이 열리게 하는 서비스 워커. 첫 화면은 늘 서버에서 먼저 받아서 새 버전을 막지 않아요. `dist` 밖에 새 파일을 두면 여기 `EXTRA` 에도 적어 주세요.

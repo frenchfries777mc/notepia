@@ -8,7 +8,8 @@ import { NoteSync } from './sync.js';
 import { makeEditor, BLOCKS, anchor } from './editor.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat, dropChats } from './panel.js';
-import { forget } from './library.js';
+import { forget, filesIn } from './library.js';
+import { FileTexts, pageAt } from './filetext.js';
 import { Shelf } from './shelf.js';
 import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { setNotes, forgetNames } from './notelink.js';
@@ -29,8 +30,9 @@ const roleSelect = (value, onchange, label) => h('select', { 'aria-label': label
 // ---------- 틀 ----------
 const listEl = h('nav', { class: 'notes', 'aria-label': '메모 목록' });
 const account = h('div', { class: 'account' });
-const search = h('input', { type: 'search', placeholder: '찾기', 'aria-label': '메모 찾기', oninput: () => { const was = state.q.trim(); state.q = search.value; if (!state.q.trim()) { bodies.stop(); jump(null, null); } else if (!was) { bodies.retry(); refresh(); } drawList(); } });
+const search = h('input', { type: 'search', placeholder: '찾기', 'aria-label': '메모 찾기', oninput: () => { const was = state.q.trim(); state.q = search.value; if (!state.q.trim()) { bodies.stop(); texts.stop(); jump(null, null); } else if (!was) { bodies.retry(); texts.retry(); refresh(); } drawList(); } });
 const bodies = new Bodies({ rpc: read, onChange: () => { if (state.q.trim()) drawList(); } });
+const texts = new FileTexts({ rpc, box: () => off, onChange: () => { if (state.q.trim()) drawList(); } }), textOf = (path) => texts.text(path);
 const themeBtn = h('button', { type: 'button', class: 'ghost', 'aria-label': '밝은 화면과 어두운 화면 바꾸기', onclick: () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t; try { localStorage.setItem('notepia.theme', t); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ }
@@ -58,18 +60,31 @@ function drawList() {
   newBtn.hidden = search.hidden = !state.user;
   const m = matcher(state.q), cur = state.cur, live = m && cur ? plain(cur.editor.getJSON()) : '', body = (n) => (cur && cur.id === n.id ? live : bodies.text(n.id));
   if (m) bodies.fill(state.notes.filter((n) => !cur || cur.id !== n.id));
-  const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n))).sort((a, b) => inTitle(b) - inTitle(a));
+  const shut = new Set(state.notes.filter((n) => n.locked).map((n) => n.id)), liveFiles = m && cur ? filesIn(cur.editor.getJSON()) : [];   // 잠근 메모의 파일은 읽지도 찾지도 않는다
+  const files = (n) => (!m || n.locked ? [] : (cur && cur.id === n.id ? liveFiles : bodies.files(n.id)).filter((f) => !shut.has(f.path.split('/')[0]))), allFiles = m ? state.notes.flatMap(files) : [];
+  if (m) texts.fill(allFiles);
+  const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n), ...files(n).map((f) => textOf(f.path)))).sort((a, b) => inTitle(b) - inTitle(a));
   const lit = (text, s, ...room) => { if (!s) return [text]; const [a, b, c] = cut(text, s, ...room); return [a, h('mark', {}, b), c]; };
-  const found = (n) => { const s = m && m.spot(body(n)); return s && h('span', { class: 'found' }, lit(body(n), s)); };
-  const link = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => { root.classList.remove('open'); state.jump = m && n.id; if (m && cur && cur.id === n.id) jump(cur.editor, m); }, 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
+  // 본문과 파일 가운데 가장 많이 맞은 자리. 파일이면 이름과 쪽을 앞에 쓴다
+  const found = (n) => {
+    let best = null; const look = (text, f) => { const s = m.spot(text); if (s && (!best || s.len > best.s.len)) best = { s, text, f }; };
+    if (m) { look(body(n)); files(n).forEach((f) => look(textOf(f.path), f)); } if (!best) return null;
+    const { s, text, f } = best, page = f && pageAt(text, s.at);
+    return h('span', { class: 'found' }, f && h('span', { class: 'dim' }, [...f.name].slice(0, 20).join('') + (page ? ' ' + page + '쪽' : '') + ' '), lit(text, s));
+  };
+  const link = (n) => h('a', { class: 'note' + (state.cur && state.cur.id === n.id ? ' on' : ''), href: '#/n/' + n.id, onclick: () => { root.classList.remove('open'); state.jump = m && n.id; if (m && cur && cur.id === n.id) jump(cur.editor, m, textOf); }, 'aria-current': state.cur && state.cur.id === n.id ? 'page' : null },
     h('span', { class: 'name' }, lit(titleOf(n), m && m.spot(titleOf(n)), 200, 200)), h('span', { class: 'marks' }, shelf.place(n.id).star && h('i', { class: 'star', title: '즐겨찾기' }, icon('star')), n.is_public && h('i', { title: '공개 메모' }, icon('globe')), n.shared && h('i', { title: '함께 쓰는 메모' }, icon('people'))),
     found(n), h('span', { class: 'dim' }, (n.owner ? n.owner + ' · ' : '') + when(n.updated_at)));
   const row = (n) => shelf.row(n, link(n)), group = (label, list) => list.length ? [shelf.target(h('section', {}, h('h2', {}, label), list.map(row)), (id) => shelf.put(id, null))] : [];
   const { top, rest } = m ? { top: [], rest: hit } : shelf.split(hit, row);   // 찾는 동안에는 폴더를 펼쳐 한 번에 보여 준다
   const mine = rest.filter((n) => n.role === 'owner'), shared = rest.filter((n) => n.role !== 'owner');
+  const again = (what) => [h('p', { class: 'dim pad' }, what + '개는 못 읽었어요. ', h('button', { type: 'button', onclick: () => { bodies.retry(); texts.retry(); drawList(); } }, '다시 찾기'))];
+  const wait = m && (bodies.loading || texts.loading), shots = m && !wait && !texts.reading ? texts.unread(allFiles) : [];
+  const photos = m && texts.reading ? [h('p', { class: 'dim pad' }, '사진 글자 읽는 중… ' + texts.reading.done + '/' + texts.reading.all)]
+    : shots.length && navigator.onLine ? [h('p', { class: 'dim pad' }, '글자를 안 읽은 사진 ' + shots.length + '장 ', h('button', { type: 'button', onclick: () => texts.read(shots).catch(say) }, '글자 읽기'))] : [];
   listEl.replaceChildren(...top, ...group('내 메모', mine), ...group('공유받은 메모', shared),
-    ...(m && bodies.loading ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(state.notes) ? [h('p', { class: 'dim pad' }, '메모 ' + bodies.missed(state.notes) + '개는 못 읽었어요. ', h('button', { type: 'button', onclick: () => { bodies.retry(); drawList(); } }, '다시 찾기'))]
-      : state.user && !hit.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []));
+    ...(wait ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(state.notes) ? again('메모 ' + bodies.missed(state.notes)) : m && texts.missed(allFiles) ? again('파일 ' + texts.missed(allFiles))
+      : state.user && !hit.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []), ...photos);
 }
 function when(iso) {
   const d = new Date(iso), s = (Date.now() - d) / 1000;
@@ -170,7 +185,7 @@ async function route() {
         error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
     await sync.open();
     if (turn !== state.opening) { sync.close(); return; }
-    show(c); state.cur = c; drawList(); if (state.jump === id) jump(c.editor, matcher(state.q)); state.jump = null;
+    show(c); state.cur = c; drawList(); if (state.jump === id) jump(c.editor, matcher(state.q), textOf); state.jump = null;
     if (kept && !info.local) reload(c, true);
     if (state.user && main.querySelector('.note-link')) refresh();   // 그 사이 바뀐 제목
   } catch (e) {
@@ -237,21 +252,23 @@ function show(c) {
   const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : picker.click());
   async function addFiles(files, pos) {
     if (c.info.local || !navigator.onLine) { toast('사진과 파일은 인터넷에 연결된 뒤에 올릴 수 있어요.'); return; }
+    const fresh = [];
     for (const f of files) {
       if (f.size > FILE_MAX) { toast(f.name + ': 파일은 하나에 10MB까지 올릴 수 있어요.'); continue; }
       toast(f.name + ' 올리는 중…');
       const mark = pos == null ? null : pos;
       try {
         const path = await upload(c.id, f);
-        if (state.cur !== c) return;
+        if (state.cur !== c) break;
         const photo = /^image\/(png|jpeg|webp|gif)$/.test(f.type);
         const node = photo ? { type: 'photo', attrs: { path, name: f.name.slice(0, 200) } } : { type: 'attachment', attrs: { path, name: f.name.slice(0, 200), bytes: f.size } };
         const at = Math.min(mark == null ? c.editor.state.selection.to : mark, c.editor.state.doc.content.size), $p = c.editor.state.doc.resolve(at);
         const empty = $p.depth === 1 && $p.parent.type.name === 'paragraph' && !$p.parent.content.size;   // 빈 줄이면 그 자리에 넣는다
         c.editor.chain().insertContentAt(empty ? { from: $p.before(1), to: $p.after(1) } : $p.depth ? $p.after(1) : at, [node, { type: 'paragraph' }]).run();
-        toast(f.name + ' 올렸어요.');
+        toast(f.name + ' 올렸어요.'); fresh.push({ path, name: f.name, photo, blob: f });
       } catch (e) { say(e); }
     }
+    if (fresh.length && !state.notes.some((n) => n.id === c.id && n.locked)) texts.added(fresh);   // 찾기에 쓸 글자를 바로 읽어 둔다
   }
   function mathBox(node, pos) {
     if (!c.editor.isEditable) return;
@@ -351,7 +368,7 @@ async function onSession(session) {
   const user = (session && session.user) || storedUser();
   if ((user && user.id) === (state.user && state.user.id)) return;
   const old = off, stay = () => state.user === user; state.user = user; state.opening++; off = null; state.notes = []; state.name = '';
-  await closeNote(false); if (old) await old.leave().catch(() => {}); forget(); forgetNames(); shelf.reset(); bodies.clear(); state.q = search.value = '';
+  await closeNote(false); if (old) await old.leave().catch(() => {}); forget(); forgetNames(); shelf.reset(); bodies.clear(); texts.clear(); state.q = search.value = '';
   if (!stay()) return;
   let list = null, k = null;
   if (user) {
