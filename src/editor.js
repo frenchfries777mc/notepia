@@ -19,6 +19,7 @@ import { NoteLink, linkNotes } from './notelink.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
+import { Clip } from './clip.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -71,6 +72,7 @@ export const BLOCKS = [
   { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
   { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
+  { id: 'clip', label: '웹페이지', icon: 'globe', key: '링크 주소 담기 스크랩 web link url clip', act: 'clip' },
   { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
   { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
   { id: 'ul', label: '글머리 목록', icon: 'list', key: '리스트 bullet list', run: (c) => c.toggleBulletList() },
@@ -105,7 +107,7 @@ const Slash = Extension.create({
 const COLORS = ['#8a5a44', '#4c6b8a', '#5f7a4e', '#7d5a86', '#8a7a3c', '#3f7f7a'];
 export const colorOf = (id) => COLORS[id % COLORS.length];
 
-export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath }) {
+export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath, clip }) {
   const math = { katexOptions: { throwOnError: false, maxSize: 20, maxExpand: 200 } };
   const editor = new Editor({
     element, editable: canEdit,
@@ -117,7 +119,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       BlockMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       Photo.configure({ onScan }), Attachment, Markdown,
-      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
+      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
