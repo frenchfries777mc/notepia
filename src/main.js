@@ -17,6 +17,7 @@ import { setNotes, forgetNames } from './notelink.js';
 import { History } from './history.js';
 import { exportBox } from './export.js';
 import { Connector } from './connect.js';
+import { Trash } from './trash.js';
 import { clipBox } from './clip.js';
 import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
@@ -51,6 +52,7 @@ const shelf = new Shelf({ rpc, say, keep: (v) => { if (off) off.setShelf(v); }, 
 const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search, todayBtn), listEl, account);
 const main = h('main', {});
 const connector = new Connector({ main, root, rpc, say, state, when, loginForm: () => loginForm(), menuBtn: () => menuBtn() }); account.before(connector.row);
+const trash = new Trash({ main, state, rpc, say, when, titleOf, menuBtn: () => menuBtn(), refresh: () => refresh(), wipe: wipeNote });
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': '메모 목록 열기', onclick: () => root.classList.add('open') }, icon('back'));
 
@@ -73,13 +75,14 @@ function checkLock() {
 // 서버에 묻지 않고, 기기에 있는 것으로 목록을 다시 그린다
 async function relist() { const o = off, list = o && (await o.overlay(true)); if (o && o === off) { state.notes = list; setNotes(list); drawList(); } }
 function drawList() {
+  trash.draw(); const notes = state.notes.filter((n) => !n.trashed);   // 휴지통의 메모는 목록에도 찾기에도 나오지 않는다
   newBtn.hidden = todayBtn.hidden = search.hidden = !state.user;
   const m = matcher(state.q), cur = state.cur, live = m && cur ? plain(cur.editor.getJSON()) : '', body = (n) => (cur && cur.id === n.id ? live : n.locked ? '' : bodies.text(n.id));
-  if (m) bodies.fill(state.notes.filter((n) => !cur || cur.id !== n.id));
+  if (m) bodies.fill(notes.filter((n) => !cur || cur.id !== n.id));
   const shut = new Set(state.notes.filter((n) => n.locked).map((n) => n.id)), liveFiles = m && cur ? filesIn(cur.editor.getJSON()) : [];   // 잠근 메모의 파일은 읽지도 찾지도 않는다
-  const files = (n) => (!m || n.locked ? [] : (cur && cur.id === n.id ? liveFiles : bodies.files(n.id)).filter((f) => !shut.has(f.path.split('/')[0]))), allFiles = m ? state.notes.flatMap(files) : [];
+  const files = (n) => (!m || n.locked ? [] : (cur && cur.id === n.id ? liveFiles : bodies.files(n.id)).filter((f) => !shut.has(f.path.split('/')[0]))), allFiles = m ? notes.flatMap(files) : [];
   if (m) texts.fill(allFiles);
-  const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? state.notes : state.notes.filter((n) => m.test(titleOf(n), body(n), ...files(n).map((f) => textOf(f.path)))).sort((a, b) => inTitle(b) - inTitle(a));
+  const inTitle = (n) => m && !!m.spot(titleOf(n)), hit = !m ? notes : notes.filter((n) => m.test(titleOf(n), body(n), ...files(n).map((f) => textOf(f.path)))).sort((a, b) => inTitle(b) - inTitle(a));
   const lit = (text, s, ...room) => { if (!s) return [text]; const [a, b, c] = cut(text, s, ...room); return [a, h('mark', {}, b), c]; };
   // 본문과 파일 가운데 가장 많이 맞은 자리. 파일이면 이름과 쪽을 앞에 쓴다
   const found = (n) => {
@@ -99,7 +102,7 @@ function drawList() {
   const photos = m && texts.reading ? [h('p', { class: 'dim pad' }, '사진 글자 읽는 중… ' + texts.reading.done + '/' + texts.reading.all)]
     : shots.length && navigator.onLine ? [h('p', { class: 'dim pad' }, '글자를 안 읽은 사진 ' + shots.length + '장 ', h('button', { type: 'button', onclick: () => texts.read(shots).catch(say) }, '글자 읽기'))] : [];
   listEl.replaceChildren(...top, ...group('내 메모', mine), ...group('공유받은 메모', shared),
-    ...(wait ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(state.notes) ? again('메모 ' + bodies.missed(state.notes)) : m && texts.missed(allFiles) ? again('파일 ' + texts.missed(allFiles))
+    ...(wait ? [h('p', { class: 'dim pad' }, '찾는 중…')] : m && bodies.missed(notes) ? again('메모 ' + bodies.missed(notes)) : m && texts.missed(allFiles) ? again('파일 ' + texts.missed(allFiles))
       : state.user && !hit.length ? [h('p', { class: 'dim pad' }, '메모 없음')] : []), ...photos);
 }
 function when(iso) {
@@ -125,7 +128,7 @@ async function create(_, folder, title) {
 // 오늘 메모: 제목이 오늘 날짜로 시작하는 내 메모. 뒤에 글을 덧붙여도 찾고, 날짜는 이 기기의 시각을 따른다
 const dayTitle = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
 async function openToday() {
-  const name = dayTitle(new Date()), find = () => { const all = state.notes.filter((n) => n.role === 'owner' && n.title.startsWith(name)); return all.find((n) => n.title === name) || all[0]; };
+  const name = dayTitle(new Date()), find = () => { const all = state.notes.filter((n) => n.role === 'owner' && !n.trashed && n.title.startsWith(name)); return all.find((n) => n.title === name) || all[0]; };
   todayBtn.disabled = true;
   try {
     let n = find(); if (!n && navigator.onLine) { await refresh(); n = find(); }   // 다른 기기에서 방금 만들었을 수 있다
@@ -165,7 +168,7 @@ function blank(...kids) { main.replaceChildren(h('header', { class: 'top' }, men
 function home() {
   document.title = 'Notepia';
   if (!state.user) return blank(h('h1', {}, 'Notepia'), loginForm());
-  blank(h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), '새 메모'));
+  blank(h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), '새 메모'), h('button', { type: 'button', class: 'ghost', onclick: () => { location.hash = '#/trash'; } }, icon('trash'), '휴지통'));
 }
 
 // ---------- 메모 ----------
@@ -205,31 +208,40 @@ async function showLock(id) {
   } }));
   if (matchMedia('(hover: hover)').matches) main.querySelector('.blank input').focus();
 }
-// 서버는 표시(trash)해 둔 메모만 지운다. 표시하면 함께 보던 사람이 먼저 나가고, 그다음 파일과 메모를 지운다.
+// 휴지통으로. 표시하면 함께 보던 사람은 나가고, 되살리면 다시 볼 수 있다. 아직 서버에 없는 메모는 휴지통이 없어서 바로 지운다
 async function removeNote(c) {
-  if (!(await confirmBox('메모 지우기', '되돌릴 수 없어요.', '지우기')) || state.cur !== c) return;
-  const uid = state.user.id, name = c.saveName; c.saveName = null; await closeNote(!c.info.local, true);
-  if (c.info.local) { await off.drop(c.id); dropChat(uid, c.id); await relist(); if (!state.cur) location.hash = ''; return; }
-  blank(h('p', { class: 'dim' }, '지우는 중…'));
+  if (c.info.local) {
+    if (!(await confirmBox('메모 지우기', '되돌릴 수 없어요.', '지우기')) || state.cur !== c) return;
+    if (c.info.local) { const uid = state.user.id; c.saveName = null; await closeNote(false); await off.drop(c.id); dropChat(uid, c.id); await relist(); if (!state.cur) location.hash = ''; return; }
+  }
+  if (c.saveName) await c.saveName(); if (state.cur !== c) return;
+  await closeNote(true, true); blank(h('p', { class: 'dim' }, '휴지통으로 옮기는 중…'));
   const here = () => idFromHash() === c.id && !state.cur;
   try {
     await rpc('trash', { p_note: c.id, p_on: true });
-    await removeFiles(c.id); await rpc('delete', { p_note: c.id }); await off.drop(c.id); dropChat(uid, c.id);
-    if (here()) location.hash = '';
-  } catch (e) {
-    await rpc('trash', { p_note: c.id, p_on: false }).catch(() => {}); if (c.key) await rpc('relock', { p_note: c.id }).catch(() => {});
-    if (name) name();
-    say(e); if (here()) route();
-  }
+    if (here()) location.hash = ''; toast('휴지통으로 옮겼어요.', { label: '되돌리기', run: () => trash.restore(c.id) });
+  } catch (e) { say(e); if (here()) route(); }
+  if (c.key) await rpc('relock', { p_note: c.id }).catch(() => {});
   refresh();
+}
+function trashMenu(c, btn) {
+  const r = btn.getBoundingClientRect();
+  popup({ x: r.right, y: r.bottom, right: true, back: btn }, [{ label: c.info.local ? '지우기' : '휴지통으로 옮기기', ico: 'trash', run: () => removeNote(c) }, { label: '휴지통 열기', ico: 'list', run: () => { location.hash = '#/trash'; } }]);
+}
+// 완전히 지우기. 메모가 없어지면 파일을 지울 권한도 없어지므로 파일을 먼저 지운다
+async function wipeNote(id) {
+  const uid = state.user.id, o = off, c = state.cur && state.cur.id === id ? state.cur : null;
+  if (c) { await closeNote(false, true); blank(h('p', { class: 'dim' }, '지우는 중…')); }
+  try { await removeFiles(id); await rpc('delete', { p_note: id }); } catch (e) { if (c && idFromHash() === id && !state.cur) route(); throw e; }
+  await o.drop(id); dropChat(uid, id); bodies.drop(id); if (c && idFromHash() === id && !state.cur) location.hash = '#/trash';
 }
 // pass: 방금 연 잠근 메모 { id, key }
 async function route(pass) {
-  let id = idFromHash(); const turn = ++state.opening, page = connector.match(location.hash);
-  root.classList.toggle('open', !id && !page && !!state.user); connector.mark(page);
+  let id = idFromHash(); const turn = ++state.opening, page = connector.match(location.hash), bin = !!state.user && trash.match(location.hash);
+  root.classList.toggle('open', !id && !page && !bin && !!state.user); connector.mark(page);
   if (state.cur && state.cur.id === id && !state.cur.stale) return;
   closeNote();
-  if (!id) { drawList(); if (page) connector.show(page, () => turn === state.opening); else home(); return; }
+  if (!id) { drawList(); if (page) connector.show(page, () => turn === state.opening); else if (bin) trash.show(); else home(); return; }
   if (pass instanceof Event || (pass && pass.id !== id)) pass = null;
   if (!pass && state.notes.some((n) => n.id === id && n.locked)) { drawList(); showLock(id); return; }
   const o = off, key = pass && pass.key; let kept = o && await o.open(id), sync;
@@ -241,8 +253,7 @@ async function route(pass) {
     const info = kept ? kept.info : await rpc('info', { p_note: id });
     if (!kept && o) { const t = await o.title(id); if (t != null) info.title = t; }   // 아직 못 올린 제목
     if (turn !== state.opening) return;
-    if (!kept && info.trashed) await rpc('trash', { p_note: id, p_on: false });   // 지우다가 끊긴 메모는 보통 메모로 되돌린다
-    const canEdit = !!state.user && info.role !== 'view';
+    const canEdit = !!state.user && info.role !== 'view' && !info.trashed;
     const ups = key ? await o.hidden(id) : null;
     if (turn !== state.opening) return;
     const c = { id, info, canEdit, key };
@@ -276,11 +287,10 @@ async function reload(c, first) {
   try {
     const info = await rpc('info', { p_note: c.id });
     if (state.cur !== c) return;
-    if (first && info.trashed) await rpc('trash', { p_note: c.id, p_on: false });
     if (off) { off.learn(info); const t = await off.title(c.id); if (t != null) info.title = t; if (state.cur !== c) return; }
-    const able = !!state.user && info.role !== 'view';
-    if (!able && c.canEdit && c.sync.dirty) { denied(c); return; }
-    if (able !== c.canEdit) { c.stale = true; toast(able ? '이제 편집할 수 있어요.' : '이제 읽기만 할 수 있어요.'); route(); refresh(); return; }
+    const may = !!state.user && info.role !== 'view', able = may && !info.trashed;   // 휴지통에 있어도 주인이 쓰던 글은 올라간다
+    if (!may && c.canEdit && c.sync.dirty) { denied(c); return; }
+    if (able !== c.canEdit) { c.stale = true; toast(info.trashed ? '휴지통으로 옮긴 메모예요.' : able ? '이제 편집할 수 있어요.' : '이제 읽기만 할 수 있어요.'); route(); refresh(); return; }
     c.info = info; c.drawInfo(); if (first && c.history && !c.history.began) c.history.at = info.updated_at; if (!first) refresh();
   } catch (e) { if (state.cur !== c) return; if (e.code === 'notepia_not_found') denied(c); else if (e.code === 'notepia_locked') shutNote(c); }
 }
@@ -305,14 +315,14 @@ function show(c) {
   };
   c.status(c.sync.state);
   const people = h('div', { class: 'people', 'aria-label': '함께 보는 사람' }), tag = h('span', { class: 'tag' });
-  const share = info.role === 'owner' && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유'));
-  const listed = state.notes.some((n) => n.id === c.id), lock = state.user && locks.on && listed && h('button', { type: 'button', class: 'ghost lock-btn', 'aria-label': '메모 잠금', title: '메모 잠금', onclick: () => lockMenu(c, lock) }, icon('lock'));
+  const share = info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, '공유'));
+  const listed = state.notes.some((n) => n.id === c.id), lock = state.user && locks.on && listed && !info.trashed && h('button', { type: 'button', class: 'ghost lock-btn', 'aria-label': '메모 잠금', title: '메모 잠금', onclick: () => lockMenu(c, lock) }, icon('lock'));
   c.drawInfo = () => {
     if (lock) { lock.hidden = !!c.info.local; lock.setAttribute('aria-pressed', String(!!c.key)); }
     if (document.activeElement !== title && !c.saveName) title.value = c.info.title;
     document.title = titleOf(c.info) + ' - Notepia'; if (share) share.hidden = !!c.info.local;   // 아직 서버에 없는 메모는 공유할 수 없다
    
-    tag.textContent = canEdit ? (c.info.is_public ? '공개' : '') : '열람 전용'; tag.hidden = !tag.textContent;
+    tag.textContent = info.trashed ? '휴지통' : canEdit ? (c.info.is_public ? '공개' : '') : '열람 전용'; tag.hidden = !tag.textContent;
   };
   const drawPeople = () => people.replaceChildren(...[...c.sync.awareness.getStates()].filter(([, s], i, all) => s.user && s.user.uid !== (state.user && state.user.id) && all.findIndex(([, o]) => o.user && o.user.uid === s.user.uid) === i).slice(0, 5).map(([, s]) => h('span', { title: String(s.user.name).slice(0, 30), style: 'background:' + (/^#[0-9a-f]{6}$/i.test(s.user.color) ? s.user.color : '#777') }, [...String(s.user.name)][0] || '?')));
   c.sync.awareness.on('change', drawPeople);
@@ -375,8 +385,9 @@ function show(c) {
       h('button', { type: 'button', class: 'ghost ai-btn', 'aria-label': 'AI', onclick: () => c.panel.toggle() }, icon('ai')),
       h('button', { type: 'button', class: 'ghost', 'aria-label': '내보내기', title: '내보내기', onclick: () => exportBox({ editor: c.editor, title: title.value }) }, icon('export')),
       lock, share,
-      info.role === 'owner' && h('button', { type: 'button', class: 'ghost', 'aria-label': '메모 지우기', onclick: () => removeNote(c) }, icon('trash')),
+      info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', 'aria-label': '메모 지우기, 휴지통', title: '지우기', 'aria-haspopup': 'menu', onclick: (e) => trashMenu(c, e.currentTarget) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox('메모에서 나가기', '다시 보려면 초대받아야 해요.', '나가기')) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, '나가기')),
+    ...(info.trashed ? [h('div', { class: 'notice' }, h('button', { type: 'button', onclick: async () => { if (await trash.restore(c.id) && state.cur === c) { c.stale = true; route(); } } }, '되살리기'), h('button', { type: 'button', onclick: () => trash.erase(c.id) }, '완전히 지우기'))] : []),
     ...(canEdit ? [tools, picker] : []),
     h('div', { class: 'scroll' }, body), bubble);
 
@@ -510,7 +521,7 @@ drawAccount(); drawList();
 if (storedUser() && !/[?&]code=/.test(location.search)) onSession(null);   // 기기에 있는 것부터 바로 보여 준다
 sb.auth.getSession().then(({ data }) => {
   const back = sessionStorage.getItem('notepia.back');
-  if (data.session && back) { sessionStorage.removeItem('notepia.back'); if (/^#\/(n\/|apps|connect)/.test(back) && !idFromHash()) history.replaceState(null, '', location.pathname + back); }
+  if (data.session && back) { sessionStorage.removeItem('notepia.back'); if (/^#\/(n\/|apps|connect|trash)/.test(back) && !idFromHash()) history.replaceState(null, '', location.pathname + back); }
   if (data.session) return onSession(data.session);
   if (!state.user) route();
 }).finally(() => sb.auth.onAuthStateChange((_, s) => setTimeout(() => onSession(s), 0)));   // 안에서 바로 Supabase 를 부르면 멈출 수 있어 한 박자 뒤에

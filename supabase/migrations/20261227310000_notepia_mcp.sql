@@ -41,20 +41,20 @@ begin
   return jsonb_build_object('items', items, 'next', i);
 end $$;
 
--- 메모 지우기(서버만 부른다). 스스로 등록한 AI 앱만, 주인만. 엉뚱한 메모를 지우지 않게 제목이 맞을 때만 지운다(빈칸은 견주지 않는다).
--- 화면처럼 먼저 표시해서 함께 보던 사람을 내보내고 지운다. 파일은 SQL 로 지울 수 없어서 이름을 돌려주고, 서버가 저장소 API 로 지운다
-create or replace function public.notepia_api_delete(p_token text, p_note uuid, p_title text) returns jsonb
+-- 메모를 휴지통으로(서버만 부른다). 스스로 등록한 AI 앱만, 주인만. 엉뚱한 메모를 옮기지 않게 제목이 맞을 때만 옮긴다(빈칸은 견주지 않는다).
+-- 되살리기와 완전히 지우기는 앱에 주지 않고 화면에서만 한다. 예전의 notepia_api_delete 는 바로 지웠으므로 없앤다
+drop function if exists public.notepia_api_delete(text, uuid, text);
+create or replace function public.notepia_api_discard(p_token text, p_note uuid, p_title text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare i jsonb := public.notepia_api_enter(p_token, true); t text; files jsonb; gap text := '[[:space:]\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+';
+declare i jsonb := public.notepia_api_enter(p_token, true); t text; gap text := '[[:space:]\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+';
 begin
   if i ->> 'app' not like 'ntm\_%' then raise exception 'notepia_forbidden'; end if;
   if not public.notepia_api_has(p_note) then raise exception 'notepia_not_found'; end if;
   perform public.notepia_need(p_note, 'owner');
   select n.title into t from public.notepia_notes n where n.id = p_note for update;
   if regexp_replace(normalize(coalesce(t, '')), gap, '', 'g') <> regexp_replace(normalize(coalesce(p_title, '')), gap, '', 'g') then raise exception 'notepia_title'; end if;
-  select coalesce(jsonb_agg(o.name), '[]'::jsonb) into files from storage.objects o where o.bucket_id = 'notepia' and o.name like p_note::text || '/%';
-  perform public.notepia_trash(p_note, true), public.notepia_delete(p_note);
-  return jsonb_build_object('title', t, 'files', files);
+  perform public.notepia_trash(p_note, true);
+  return jsonb_build_object('title', t);
 end $$;
 
 -- 커넥터 목록: notepia-apps.sql 의 것에서, 스스로 등록한 AI 앱을 「모든 앱」에서만 뺐다
@@ -75,10 +75,10 @@ begin
     'asks', case when judge then (select count(*) from public.notepia_apps a where a.proof = 'asked') end);
 end $$;
 
-revoke execute on function public.notepia_api_client(text, jsonb), public.notepia_api_many(text, jsonb), public.notepia_api_delete(text, uuid, text), public.notepia_apps(text, text, int) from public, anon, authenticated;
-grant execute on function public.notepia_api_client(text, jsonb), public.notepia_api_many(text, jsonb), public.notepia_api_delete(text, uuid, text) to service_role;
+revoke execute on function public.notepia_api_client(text, jsonb), public.notepia_api_many(text, jsonb), public.notepia_api_discard(text, uuid, text), public.notepia_apps(text, text, int) from public, anon, authenticated;
+grant execute on function public.notepia_api_client(text, jsonb), public.notepia_api_many(text, jsonb), public.notepia_api_discard(text, uuid, text) to service_role;
 grant execute on function public.notepia_apps(text, text, int) to authenticated;
 notify pgrst, 'reload schema';
 
 -- ---------- 확인: 함수 3 이 나오면 끝 ----------
-select (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('notepia_api_client', 'notepia_api_many', 'notepia_api_delete')) as "함수";
+select (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('notepia_api_client', 'notepia_api_many', 'notepia_api_discard')) as "함수";

@@ -15,11 +15,10 @@ const run = async (role, uid, name, args) => {
     await c.query('commit'); return r.rows[0].v;
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
 };
-let broken = false, missing = ''; const drops = [];
+let missing = '';
 const real = globalThis.fetch, env = { SUPABASE_URL: 'http://db.test', SUPABASE_SERVICE_KEY: 'service' };
 globalThis.fetch = async (url, i) => {
   if (!String(url).startsWith(env.SUPABASE_URL)) return real(url, i);
-  if (i.method === 'DELETE') { drops.push([String(url), i.headers.apikey, JSON.parse(i.body).prefixes]); return new Response('[]', { status: broken ? 500 : 200 }); }
   if (missing && String(url).endsWith(missing)) return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }), { status: 404 });
   try { return new Response(JSON.stringify((await run('service_role', '', String(url).split('/').pop(), JSON.parse(i.body))) ?? null)); } catch (e) { return new Response(JSON.stringify({ code: e.code, message: e.message }), { status: 400 }); }
 };
@@ -103,17 +102,16 @@ if (process.argv[2]) {
   text = await good('read_note', { note_id: dbn }); assert.match(text, /\[데이터베이스: 여행\]\(notepia:block\/[\d-]+\)\n---\nDatabases[\s\S]*\| 장소 \|[\s\S]*\| 경복궁 \|/); await good('edit_note', { note_id: dbn, edits: [{ old_text: '앞 글', new_text: '고친 글' }] });
   text = await good('read_note', { note_id: dbn }); assert.match(text, /고친 글/); assert.match(text, /경복궁/); assert.match(await good('search_notes', { query: '경복궁' }), /일정표/);
 
-  // 지우기: 주인만, 제목이 맞을 때만. 함께 보던 사람에게 알리고, 파일은 저장소에서 지운다
-  const make = async (title) => /note_id: (\S+)/.exec(await good('create_note', { title, markdown: '지울 글' }))[1], there = async (x) => (await pool.query('select 1 from public.notepia_notes where id = $1', [x])).rowCount === 1;
-  const gone = await make('지울  메모'), stay = await make('남을 메모'); for (const x of [gone, gone, stay]) await pool.query("insert into storage.objects (bucket_id, name) values ('notepia', $1)", [x + '/' + randomBytes(4).toString('hex') + '.png']);
-  await bad('delete_note', { note_id: gone }, /title is required/); await bad('delete_note', { note_id: gone, title: '남을 메모' }, /does not match.*Nothing was deleted/); await bad('delete_note', { note_id: gone, title: '' }, /does not match/); assert.ok(await there(gone)); assert.equal(drops.length, 0);
-  missing = 'delete'; await bad('delete_note', { note_id: gone, title: '지울 메모' }, /cannot do this yet/); missing = '';
-  assert.equal(await good('delete_note', { note_id: gone, title: '지울 메모'.normalize('NFD') }), 'Deleted: 지울 메모'); assert.ok(!(await there(gone)) && await there(stay));
-  assert.deepEqual([drops.length, drops[0][0], drops[0][1], drops[0][2].length], [1, 'http://db.test/storage/v1/object/notepia', 'service', 2]); assert.ok(drops[0][2].every((x) => x.startsWith(gone + '/')));
-  assert.equal((await pool.query("select 1 from realtime.messages where topic = $1 and event = 'meta'", ['notepia:' + gone])).rowCount > 0, true);
-  await bad('delete_note', { note_id: gone, title: '지울 메모' }, /No such note/); await bad('read_note', { note_id: gone }, /No such note/);
-  await good('delete_note', { note_id: await make(''), title: '(no title)' }); assert.equal(drops.length, 1);
-  broken = true; assert.match(await good('delete_note', { note_id: stay, title: '남을 메모' }), /^Deleted: 남을 메모\n.*could not be removed/); assert.equal(drops.length, 4); broken = false;
+  // 지우기: 휴지통으로 옮기기만 한다. 주인만, 제목이 맞을 때만. 함께 보던 사람에게 알리고, 글과 파일은 그대로 둬서 되살릴 수 있다
+  const make = async (title) => /note_id: (\S+)/.exec(await good('create_note', { title, markdown: '지울 글' }))[1], state = async (x) => { const { rows: [n] } = await pool.query('select trashed_at from public.notepia_notes where id = $1', [x]); return !n ? '없음' : n.trashed_at ? '휴지통' : '있음'; }, there = async (x) => (await state(x)) === '있음';
+  const gone = await make('지울  메모'), stay = await make('남을 메모'); await pool.query("insert into storage.objects (bucket_id, name) values ('notepia', $1)", [gone + '/a.png']);
+  await bad('delete_note', { note_id: gone }, /title is required/); await bad('delete_note', { note_id: gone, title: '남을 메모' }, /does not match.*Nothing was moved/); await bad('delete_note', { note_id: gone, title: '' }, /does not match/); assert.ok(await there(gone));
+  missing = 'discard'; await bad('delete_note', { note_id: gone, title: '지울 메모' }, /cannot do this yet/); missing = '';
+  assert.match(await good('delete_note', { note_id: gone, title: '지울 메모'.normalize('NFD') }), /^Moved to the trash: 지울 메모\n/); assert.equal(await state(gone), '휴지통'); assert.ok(await there(stay));
+  assert.equal((await pool.query("select 1 from realtime.messages where topic = $1 and event = 'meta'", ['notepia:' + gone])).rowCount > 0, true); assert.equal((await pool.query('select 1 from storage.objects where name = $1', [gone + '/a.png'])).rowCount, 1);
+  await bad('delete_note', { note_id: gone, title: '지울 메모' }, /No such note/); await bad('read_note', { note_id: gone }, /No such note/); await bad('append_to_note', { note_id: gone, markdown: 'x' }, /No such note/); assert.doesNotMatch(await good('search_notes', {}), /지울/); assert.match(await good('search_notes', { query: '지울 글' }), /남을 메모/);
+  await as(user, 'notepia_trash', { p_note: gone, p_on: false }); assert.match(await good('read_note', { note_id: gone }), /지울 글/);
+  const bare = await make(''); await good('delete_note', { note_id: bare, title: '(no title)' }); assert.equal(await state(bare), '휴지통');
   // 함께 쓰는 사람은 고칠 수 있어도 못 지우고, 남의 공개 메모와 잠긴 메모는 없는 것으로 답한다
   await as(other, 'notepia_rename', { p_note: theirs, p_title: '남의 것' }); await bad('delete_note', { note_id: theirs, title: '남의 것' }, /No such note/);
   await pool.query("insert into public.notepia_members (note_id, user_id, role) values ($1, $2, 'edit')", [theirs, user]); await bad('delete_note', { note_id: theirs, title: '남의 것' }, /Only the owner/); assert.ok(await there(theirs));

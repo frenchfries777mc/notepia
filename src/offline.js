@@ -72,7 +72,7 @@ export class Offline {
       .map((x) => ({ ...x, ...(t.has(x.id) && { title: t.get(x.id) }), ...(at.has(x.id) && Date.parse(at.get(x.id)) > Date.parse(x.updated_at) && { updated_at: at.get(x.id) }) }));
     return news.rows.length || at.size ? all.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)) : all;
   }
-  learn(info) { this.raw = this.raw.map((x) => (x.id === info.id ? { ...x, title: info.title, role: info.role, is_public: info.is_public } : x)); this.box.write({ fix: [['doc/' + info.id, (d) => d && { ...d, info: { ...d.info, ...info } }]] }); }
+  learn(info) { this.raw = this.raw.map((x) => (x.id === info.id ? { ...x, title: info.title, role: info.role, is_public: info.is_public, trashed: !!info.trashed } : x)); this.box.write({ fix: [['doc/' + info.id, (d) => d && { ...d, info: { ...d.info, ...info } }]] }); }
 
   // ---- 메모 하나 ----
   // 기기에 있으면 { id, info, seq, snap, state, ups }. 임시 번호로 불러도 진짜 번호를 준다
@@ -82,7 +82,7 @@ export class Offline {
       const { vals: [d, t], rows } = await this.box.read(['doc/' + id, 'title/' + id], 'up/' + id + '/');
       if (!d || this.shut.has(id)) return null;
       const seen = this.raw.find((x) => x.id === id);
-      return { ...d, id, info: { ...d.info, ...(seen && { title: seen.title, role: seen.role, is_public: seen.is_public, updated_at: seen.updated_at }), ...(t && { title: t.t }) }, ups: rows.map(([k, u]) => ({ k, u, safe: true })) };
+      return { ...d, id, info: { ...d.info, ...(seen && { title: seen.title, role: seen.role, is_public: seen.is_public, trashed: !!seen.trashed, updated_at: seen.updated_at }), ...(t && { title: t.t }) }, ups: rows.map(([k, u]) => ({ k, u, safe: true })) };
     } catch (e) { return null; }
   }
   key(id) { return 'up/' + id + '/' + Date.now() + '-' + String(n++).padStart(6, '0') + '-' + Math.random().toString(36).slice(2, 8); }

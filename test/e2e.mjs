@@ -235,14 +235,31 @@ try {
   await step('내보내면 바로 닫힘(공개를 끈 뒤)', async () => {
     await p.getByRole('button', { name: '공유', exact: true }).click(); await p.getByLabel(/링크가 있으면 누구나/).uncheck(); await p.locator('dialog').getByRole('button', { name: '내보내기' }).click(); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); await p.locator('dialog [aria-label=닫기]').click();
   });
-  await step('지우다 실패하면 메모가 그대로 남음', async () => {
-    await p.route('**/rpc/notepia_delete', (r) => r.abort()); await p.getByRole('button', { name: '메모 지우기' }).click(); await p.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click();
-    await p.getByText('서버에 연결하지 못했어요').waitFor(); await p.locator('.tiptap[contenteditable=true]').waitFor(); assert.ok((await text(p)).includes('안녕')); await p.unroute('**/rpc/notepia_delete');
+  const menu = async (pg, t) => { await pg.getByRole('button', { name: '메모 지우기' }).click(); await pg.locator('.pop').getByText(t, { exact: true }).click(); }, row = (pg) => pg.locator('aside .note', { hasText: '시험 메모' }), binRow = (pg) => pg.locator('main .cx-list li', { hasText: '시험 메모' }), sure = (pg, t) => pg.locator('dialog').getByRole('button', { name: t, exact: true }).click();
+  const shots = async (pg, name) => { if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT + '-' + name + '.png' }); };
+  await step('휴지통으로 못 옮기면 메모가 그대로 남음', async () => {
+    await p.route('**/rpc/notepia_trash', (r) => r.abort()); await menu(p, '휴지통으로 옮기기');
+    await p.getByText('서버에 연결하지 못했어요').waitFor(); await p.locator('.tiptap[contenteditable=true]').waitFor(); assert.ok((await text(p)).includes('안녕')); await p.unroute('**/rpc/notepia_trash');
   });
-  await step('취소하면 남고, 지우면 바로 사라짐', async () => {
-    await p.getByRole('button', { name: '메모 지우기' }).click(); await p.getByRole('button', { name: '취소', exact: true }).click(); assert.equal(await p.locator('.note', { hasText: '시험 메모' }).count(), 1);
-    await p.getByRole('button', { name: '메모 지우기' }).click(); await p.locator('dialog').getByRole('button', { name: '지우기', exact: true }).click();
-    await wait(async () => (await p.locator('.note', { hasText: '시험 메모' }).count()) === 0 && !p.url().includes('/n/'), '목록에서 사라짐'); assert.equal(await p.getByText('휴지통').count(), 0);
+  await step('휴지통으로 옮기면 목록, 찾기, 함께 보던 화면에서 사라지고, 되돌리기로 바로 돌아옴', async () => {
+    await f.as(A.id, '', (k) => k.query('select notepia_invite($1, $2, $3)', [id, B.name, 'edit'])); await q.goto(f.url + '#/'); await q.goto(f.url + '#/n/' + id); await q.locator('.tiptap[contenteditable=true]').waitFor();
+    const o = await f.open(b, A), m = o.page; await m.goto(f.url + '#/n/' + id); await m.locator('.tiptap[contenteditable=true]').waitFor();
+    await body(p).click(); await p.keyboard.press('Control+End'); await p.keyboard.type(' 마지막 줄'); await menu(p, '휴지통으로 옮기기'); await wait(async () => (await row(p).count()) === 0 && !p.url().includes('/n/'), '목록에서 사라짐');
+    assert.equal(await p.locator('aside').getByText('휴지통').count(), 0); await q.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor(); assert.equal(await row(q).count(), 0);
+    await m.locator('.notice').waitFor(); assert.equal(await m.locator('.tiptap').getAttribute('contenteditable'), 'false'); assert.ok((await text(m)).includes('마지막 줄')); assert.equal(await m.locator('.tag').textContent(), '휴지통'); assert.equal(await m.getByRole('button', { name: '공유', exact: true }).count(), 0);
+    await p.getByLabel('메모 찾기').fill('마지막 줄'); await p.waitForTimeout(500); assert.equal(await row(p).count(), 0); await p.getByLabel('메모 찾기').fill('');
+    await p.locator('#toast').getByText('되돌리기').click(); await row(p).waitFor(); await m.locator('.tiptap[contenteditable=true]').waitFor(); await q.reload(); await q.locator('.tiptap[contenteditable=true]').waitFor(); assert.ok((await text(q)).includes('마지막 줄')); assert.deepEqual(m.errors, []); await o.ctx.close();
+  });
+  await step('휴지통에서 열어 보고 되살리기, 완전히 지우기', async () => {
+    await row(p).click(); await p.locator('.tiptap[contenteditable=true]').waitFor(); await menu(p, '휴지통으로 옮기기'); await wait(async () => !p.url().includes('/n/'), '옮김'); await p.locator('main').getByRole('button', { name: '휴지통' }).click(); await binRow(p).waitFor(); await shots(p, 'bin');
+    await p.reload(); await binRow(p).locator('a').click(); await p.locator('.notice').waitFor(); assert.equal(await p.locator('.tiptap').getAttribute('contenteditable'), 'false'); await shots(p, 'note'); await p.reload(); await p.locator('.notice').waitFor();   // 열어 보기만 해서는 되살아나지 않는다
+    await p.locator('.notice').getByText('되살리기').click(); await p.locator('.tiptap[contenteditable=true]').waitFor(); await row(p).waitFor(); assert.equal(await p.locator('.notice').count(), 0);
+    await menu(p, '휴지통으로 옮기기'); await wait(async () => !p.url().includes('/n/'), '옮김'); await p.goto(f.url + '#/trash'); await binRow(p).getByRole('button', { name: '되살리기' }).click(); await row(p).waitFor(); await wait(async () => (await binRow(p).count()) === 0, '휴지통에서 빠짐');
+    await row(p).click(); await menu(p, '휴지통으로 옮기기'); await wait(async () => !p.url().includes('/n/'), '옮김'); const g = (await f.open(b, A, { hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })).page;
+    await g.goto(f.url); await g.locator('aside .note').first().tap(); await g.getByRole('button', { name: '메모 지우기' }).tap(); await shots(g, 'phone-menu'); await g.locator('.pop').getByText('휴지통 열기').tap(); await binRow(g).waitFor(); assert.equal(await g.locator('aside').isVisible(), false); await shots(g, 'phone-bin');
+    await binRow(g).getByRole('button', { name: '완전히 지우기' }).tap(); await sure(g, '취소'); assert.equal(await binRow(g).count(), 1);
+    await g.route('**/rpc/notepia_delete', (r) => r.abort()); await binRow(g).getByRole('button', { name: '완전히 지우기' }).tap(); await sure(g, '완전히 지우기'); await g.getByText('서버에 연결하지 못했어요').waitFor(); assert.equal(await binRow(g).count(), 1); await g.unroute('**/rpc/notepia_delete');
+    await binRow(g).locator('a').tap(); await g.locator('.notice').getByText('완전히 지우기').tap(); await sure(g, '완전히 지우기'); await wait(async () => g.url().endsWith('#/trash') && (await binRow(g).count()) === 0, '완전히 지움'); assert.equal((await f.pool.query('select 1 from notepia_notes where id = $1', [id])).rowCount, 0); assert.deepEqual(g.errors, []); await g.close();
     await p.goto(f.url + '#/n/' + id); await p.getByText('메모가 없거나 볼 수 있는 권한이 없어요').waitFor();
   });
   assert.deepEqual([...p.errors, ...q.errors], []); console.log('E2E_OK');
