@@ -16,6 +16,8 @@ import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToA
 import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
 import { NoteLink, linkNotes } from './notelink.js';
+import { DatabaseKit } from './database.js';
+import { takeMd, fromGrid } from './dbdata.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
@@ -71,6 +73,7 @@ const Attachment = Node.create({
 
 export const BLOCKS = [
   { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  { id: 'database', label: '데이터베이스', icon: 'database', key: '보드 칸반 달력 캘린더 database db board kanban calendar', run: (c) => c.insertDatabase() },
   { id: 'sum', label: '합계', icon: 'plus', key: '더하기 sum total', inTable: true, run: (c) => c.command(putCalc('합계')) },
   { id: 'avg', label: '평균', icon: 'avg', key: '평균값 average avg mean', inTable: true, run: (c) => c.command(putCalc('평균')) },
   { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
@@ -122,7 +125,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
-      Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
+      ...DatabaseKit, Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
@@ -164,9 +167,10 @@ export function anchor(editor, from, to) {
     same() { const r = this.range(); return !!r && editor.state.doc.cut(r.from, r.to).textContent === before; }
   };
 }
-export function parseMd(editor, md) {
-  const text = untold(md).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return linkNotes(editor.markdown.parse(text).content || []);
+// 표 위에 [데이터베이스: 이름] 이 있으면 데이터베이스로. base(이름, 열 이름, 줄들): 원래 있던 것을 이어받게 할 때
+export function parseMd(editor, md, base = fromGrid) {
+  const { text: rest, found } = takeMd(untold(md)), text = rest.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
+  return linkNotes(editor.markdown.parse(text).content || []).map((n) => { const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
 }
 export function insertBelow(editor, pos, md) {
   const $p = editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size));

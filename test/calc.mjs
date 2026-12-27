@@ -66,6 +66,10 @@ try {
     await f.as(A.id, '', async (c) => { const t = (x) => ({ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: x }] }] }] }); await c.query('select notepia_version_save($1, $2, $3, null, true)', [id, '옛것', JSON.stringify({ type: 'doc', content: [{ type: 'table', content: ['7', '8', '=합계'].map(t) }] })]); });
     await p.getByLabel('이전 버전').click(); await wait(async () => (await p.locator('.ver-page td').last().innerText()).trim() === '15', '이전 버전'); await p.keyboard.press('Escape');
   });
+  await step('데이터베이스로 바꾸면 식 대신 답이 남음', async () => {
+    await cell(1, 1).click(); await press('데이터베이스로 바꾸기'); const db = ed.locator('.db'); await db.waitFor(); const t = await db.locator('tbody').innerText(); assert.ok(t.includes('1,200') && !t.includes('='), t);
+    await p.getByRole('button', { name: '되돌리기', exact: true }).click(); await db.waitFor({ state: 'detached' }); await reads(3, 1, '1,200');
+  });
   await step('대화창을 열어 좁아져도 표 단추는 한 줄', async () => {
     await cell(1, 1).click(); await p.locator('.ai-tab').click(); await cell(1, 1).click(); assert.ok(await p.locator('.table-tools').evaluate((e) => e.offsetHeight) < 45); await p.locator('.table-tools').getByText('표 지우기').scrollIntoViewIfNeeded();
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-ai.png' }); await p.getByLabel('대화창 닫기').click();
