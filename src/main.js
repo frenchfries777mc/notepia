@@ -14,6 +14,8 @@ import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { setNotes, forgetNames } from './notelink.js';
 import { History } from './history.js';
 import { exportBox } from './export.js';
+import { clipBox } from './clip.js';
+import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
@@ -254,7 +256,7 @@ function show(c) {
 
   const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': '편집 도구' });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
-  const act = (what) => (what === 'math' ? mathBox() : what === 'graph' ? drawBox() : what === 'history' ? c.history.open() : picker.click());
+  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'clip' ? clipBox(clip) : picker.click());
   async function addFiles(files, pos) {
     if (c.info.local || !navigator.onLine) { toast('사진과 파일은 인터넷에 연결된 뒤에 올릴 수 있어요.'); return; }
     for (const f of files) {
@@ -313,8 +315,10 @@ function show(c) {
     ...(canEdit ? [tools, picker] : []),
     h('div', { class: 'scroll' }, body), bubble);
 
-  c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onScan: (attrs, after) => c.panel.scan(attrs, after) });
   const setTitle = (t) => { title.value = t; title.dispatchEvent(new Event('input')); };
+  const clip = { title: () => title.value, setTitle, make: async (page) => { const id = await makeNote({ editor: c.editor, rpc, ...page }); if (page.cut) toast('길어서 앞부분만 담았어요.'); await refresh(); if (state.cur === c) location.hash = '#/n/' + id; } };
+  c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, clip: state.user && canEdit && clip, onScan: (attrs, after) => c.panel.scan(attrs, after) });
+  clip.editor = c.editor;
   c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, setTitle, who: state.name, onNote: refresh });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), '물어보기'));   // 눌러도 고른 글이 풀리지 않는다
