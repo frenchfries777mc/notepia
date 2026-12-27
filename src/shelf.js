@@ -106,7 +106,7 @@ const moreBtn = (label, open) => { const b = h('button', { type: 'button', class
 
 // 누른 자리에 뜨는 메뉴. items 의 null 은 구분선, on 이 있으면 고른 표시를 할 수 있는 항목
 let shut = null;
-function popup(at, items) {
+export function popup(at, items) {
   if (shut) shut();
   const box = h('div', { class: 'menu pop', role: 'menu' }, items.map((i) => (i ? h('button', { type: 'button', role: i.on == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': i.on == null ? null : String(i.on), onclick: () => { close(); i.run(); } }, icon(i.ico), h('span', { class: 'name' }, i.label), i.on && icon('check')) : h('hr'))));
   const away = (e) => { if (!box.contains(e.target)) close(); };

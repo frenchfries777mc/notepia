@@ -88,6 +88,13 @@ if (process.argv[2]) {
   for (let i = 0; i < 9; i++) { const x = await good('read_note', { note_id: lid, offset: at }), m = /offset (\d+) for the rest/.exec(x); let part = x.slice(x.indexOf('\n---\n') + 5); if (m) part = part.slice(0, part.lastIndexOf('\n---\n')); got += part; if (!m) break; at = +m[1]; } assert.equal(got, long);
   assert.match(await good('search_notes', { query: '3999' }), /긴 글[\s\S]*excerpt: .*3999/);
 
+  // 데이터베이스: 글에는 한 줄, 내용은 끝에 읽을 것으로. 글을 고쳐도 그대로 남고, 칸의 글도 찾아진다
+  const Y = await import('yjs'), { build } = await import('../src/dbdata.js'), dbn = /note_id: (\S+)/.exec(await good('create_note', { title: '일정표', markdown: '앞 글' }))[1], cur = await as(user, 'notepia_pull', { p_note: dbn, p_after: 0 }), yd = new Y.Doc();
+  for (const u of cur.updates) Y.applyUpdate(yd, Buffer.from(u, 'base64')); const sv = Y.encodeStateVector(yd), el = (n) => { const e = new Y.XmlElement(n.type); for (const [k, v] of Object.entries(n.attrs || {})) if (v != null) e.setAttribute(k, v); if (n.content) e.insert(0, n.content.map(el)); return e; };
+  yd.getXmlFragment('default').insert(1, [el(build({ title: '여행', fields: [{ id: 'f1', name: '장소', type: 'text' }], views: [], rows: [{ id: 'r1', cells: { f1: '경복궁' } }] }))]); await as(user, 'notepia_push', { p_note: dbn, p_data: Buffer.from(Y.encodeStateAsUpdate(yd, sv)).toString('base64') });
+  text = await good('read_note', { note_id: dbn }); assert.match(text, /\[데이터베이스: 여행\]\(notepia:block\/[\d-]+\)\n---\nDatabases[\s\S]*\| 장소 \|[\s\S]*\| 경복궁 \|/); await good('edit_note', { note_id: dbn, edits: [{ old_text: '앞 글', new_text: '고친 글' }] });
+  text = await good('read_note', { note_id: dbn }); assert.match(text, /고친 글/); assert.match(text, /경복궁/); assert.match(await good('search_notes', { query: '경복궁' }), /일정표/);
+
   // 읽기만 허용, 연결 끊기
   token = (await login(false)).access_token; await bad('append_to_note', { note_id: id, markdown: 'x' }, /only read/); assert.match(await good('read_note', { note_id: id }), /새 글/);
   await as(user, 'notepia_app_unlink', { p_app: client }); r = await now('tools/call', { name: 'search_notes', arguments: {} }); assert.equal(r.status, 401); assert.match(r.headers.get('www-authenticate'), /resource_metadata=.*error="invalid_token"/); assert.equal((await old('initialize', {})).status, 401);

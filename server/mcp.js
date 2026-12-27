@@ -2,7 +2,7 @@
 //   Streamable HTTP, 상태 없음, JSON 으로만 답한다. 새 규격(2026-07-28)과 initialize 로 시작하는 옛 규격을 같이 받는다.
 //   로그인은 다른 앱과 같은 토큰(notepia_app_ 표)이다. 앱은 POST /notepia/register 로 스스로 등록하고, 사람은 connect.html 에서 허용한다.
 // 지우기와 공유 설정은 도구로 두지 않았다. 잠긴 메모는 DB 가 없는 것으로 답한다.
-import { open, markdown, json, append, replace, fresh, plain } from './note.js';
+import { open, markdown, json, append, replace, fresh, plain, databases } from './note.js';
 
 const MODERN = ['2026-07-28'], LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], VERSIONS = [...MODERN, ...LEGACY], META = 'io.modelcontextprotocol/';
 const SERVER = { name: 'notepia', title: 'Notepia', version: '1.0.0' }, CAPS = { tools: {} };
@@ -39,6 +39,11 @@ function check(schema, args) {
 }
 const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 const head = (n) => ['title: ' + (flat(n.title) || '(no title)'), 'note_id: ' + n.id, 'url: ' + NOTE_URL + n.id, 'updated: ' + n.updated_at, ...(n.role === 'view' ? ['read only for this user'] : [])].join('\n');
+// 데이터베이스는 도구로 고칠 수 없어서 글과 따로, 끝에 읽을 것으로만 준다
+function inside(doc) {
+  const all = databases(doc).join('\n\n');
+  return all && '\n---\nDatabases in this note, for reading only. They are not part of the text above and cannot be changed with these tools:\n\n' + all.slice(0, PAGE) + (all.length > PAGE ? '\n(cut: ' + all.length + ' characters in all)' : '');
+}
 const entity = (s) => s.replace(/&(?!(amp|lt|gt);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fold = (s) => String(s).normalize('NFC').toLowerCase();
 function excerpt(text, words) {
@@ -66,10 +71,10 @@ const RUN = {
     return (hits.length ? hits.slice(0, limit).join('\n\n') + (hits.length >= limit ? '\n\nThere may be more. Add words or raise limit.' : '') : 'No note has all of these words.') + rest;
   },
   async read_note({ note_id, offset = 0 }, call) {
-    const n = await call('read', { p_note: note_id }), text = markdown(open(n));
+    const n = await call('read', { p_note: note_id }), doc = open(n), text = markdown(doc);
     if (offset && offset >= text.length) throw new Bad('offset is past the end. The note has ' + text.length + ' characters.');
     let end = Math.min(text.length, offset + PAGE); if (end < text.length) { const nl = text.lastIndexOf('\n', end); if (nl > offset + PAGE / 2) end = nl; }
-    return head(n) + '\nversion: ' + n.seq + '\n---\n' + (text.slice(offset, end) || '(empty)') + (end < text.length ? '\n---\nThis is characters ' + offset + '-' + end + ' of ' + text.length + '. Call read_note with offset ' + end + ' for the rest.' : '');
+    return head(n) + '\nversion: ' + n.seq + '\n---\n' + (text.slice(offset, end) || '(empty)') + (end < text.length ? '\n---\nThis is characters ' + offset + '-' + end + ' of ' + text.length + '. Call read_note with offset ' + end + ' for the rest.' : inside(doc));
   },
   async create_note({ title, markdown: text = '' }, call, pack) {
     const data = text.trim() ? pack(() => append(fresh(), text)) : null;

@@ -4,6 +4,7 @@
 // 메모의 맨 바깥 줄(문단, 표, 목록 …)을 하나씩 비교해서 달라진 것만 바꾼다. 그래서 앱이 한 줄을 고쳐도 나머지 줄의 사진, 표 너비, 다른 사람이 쓰던 자리가 그대로다.
 // 마크다운으로 적을 수 없는 것(사진, 파일, 앞으로 생길 블록)은 [사진: 이름](notepia:block/번호) 한 줄로 주고, 그 줄이 돌아오면 원래 것을 그대로 둔다.
 import * as Y from 'yjs';
+import { toMd } from '../src/dbdata.js';
 import { getSchema, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
@@ -12,7 +13,7 @@ import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import { MarkdownManager } from '@tiptap/markdown';
 import { yXmlFragmentToProsemirrorJSON, prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 
-const APP = 'https://notepia.frenchfries777.com/', BLOCK = 'notepia:block/', LABEL = { photo: '사진', attachment: '파일' };
+const APP = 'https://notepia.frenchfries777.com/', BLOCK = 'notepia:block/', LABEL = { photo: '사진', attachment: '파일', database: '데이터베이스' };
 const NoteLink = Node.create({
   name: 'noteLink', group: 'inline', inline: true, atom: true,
   addAttributes: () => ({ note: { default: null } }), renderHTML: () => ['a'],
@@ -36,7 +37,7 @@ const known = (n) => !!tools().schema.nodes[n.type] && (n.content || []).every((
 const blockId = (el) => el._item.id.client + '-' + el._item.id.clock;
 function blockMd(el, json) {
   if (json && known(json)) return tools().md.serialize({ type: 'doc', content: [json] }).trim();
-  const type = el.nodeName, name = String((el.getAttribute && el.getAttribute('name')) || '').replace(/[\\[\]\n]/g, ' ').trim();
+  const type = el.nodeName, name = String((el.getAttribute && (el.getAttribute('name') || (type === 'database' && el.getAttribute('title')))) || '').replace(/[\\[\]\n]/g, ' ').trim();
   return '[' + (LABEL[type] || '블록') + (name ? ': ' + name : '') + '](' + BLOCK + blockId(el) + ')';
 }
 function blocks(doc) {
@@ -46,12 +47,14 @@ function blocks(doc) {
 const join = (list) => list.map((b) => b.md).filter(Boolean).join('\n\n');
 export const markdown = (doc) => join(blocks(doc));
 export const json = (doc) => ({ type: 'doc', content: yXmlFragmentToProsemirrorJSON(doc.getXmlFragment('default')).content || [] });
+// 데이터베이스의 내용(읽기만). 메모의 글에는 [데이터베이스: 이름](notepia:block/번호) 한 줄로만 나온다
+export const databases = (doc) => { const frag = doc.getXmlFragment('default'), list = json(doc).content; return frag.toArray().flatMap((el, i) => (el.nodeName === 'database' && list[i] ? [BLOCK + blockId(el) + '\n' + toMd(list[i])] : [])); };
 // 찾기용 글: 꾸밈 없이 줄마다. 수식은 LaTeX, 사진과 파일은 이름으로
 export function plain(doc) {
   let out = '';
   const walk = (n) => {
     const a = n.attrs || {};
-    if (n.type === 'text') out += n.text; else if (n.type === 'hardBreak') out += '\n'; else if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.latex || ''; else if (typeof a.name === 'string') out += a.name;
+    if (n.type === 'text') out += n.text; else if (n.type === 'hardBreak') out += '\n'; else if (n.type === 'inlineMath' || n.type === 'blockMath') out += a.graph || a.latex || ''; else if (n.type === 'dbCell') out += a.v || ''; else if (n.type === 'database') out += (a.title || '') + '\n'; else if (typeof a.name === 'string') out += a.name;
     (n.content || []).forEach(walk);
     if (!['text', 'inlineMath', 'noteLink'].includes(n.type)) out += '\n';
   };

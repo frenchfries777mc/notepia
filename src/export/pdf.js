@@ -185,6 +185,7 @@ async function draw(root, { title, pics }, used) {
     if (name === 'IMG') { items.push({ kind: 'image', ...r, top: r.y, path: e.dataset.path }); keep(r.y, r.y + r.h); return; }
     if (name === 'TR' || (e.classList.contains('katex'))) keep(r.y, r.y + r.h);
     if (/^H[1-3]$/.test(name) && e.nextElementSibling) { const n = at(e.nextElementSibling.getBoundingClientRect()); keep(r.y, Math.min(n.y + n.h, n.y + 36 * K)); }   // 제목만 쪽 끝에 남지 않게
+    if (e.dataset.keep != null) { let n = e; while (n.dataset.keep != null && n.nextElementSibling) n = n.nextElementSibling; keep(r.y, at(n.getBoundingClientRect()).y + n.getBoundingClientRect().height); }   // 그래프의 식과 그림은 같은 쪽에
     const bg = color(cs.backgroundColor); if (bg.a > 0) for (const q of e.getClientRects()) { const b = at(q); box(b.x, b.y, b.w, b.h, bg.c); }
     const w = ['Top', 'Right', 'Bottom', 'Left'].map((s) => (/none|hidden/.test(cs['border' + s + 'Style']) ? 0 : parseFloat(cs['border' + s + 'Width']))), bc = (s) => color(cs['border' + s + 'Color']).c;
     if (name === 'TD' || name === 'TH') {   // 붙은 칸의 선은 칸 경계 위에 한 번만 온다

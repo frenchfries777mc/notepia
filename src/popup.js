@@ -1,8 +1,8 @@
-// 글을 쓰다가 여는 목록(Tiptap suggestion 의 render). 화면 자판이 올라와 있으면 남은 자리 안에만 그린다.
+// 글을 쓰다가 여는 목록(Tiptap suggestion 의 render). idle: 화살표로 고르기 전에는 아무것도 골라 두지 않아서, 엔터가 그대로 줄바꿈이 된다. 화면 자판이 올라와 있으면 남은 자리 안에만 그린다.
 import { h, tap } from './dom.js';
 
 const vv = window.visualViewport;
-export function popup({ label, row }) {
+export function popup({ label, row, idle }) {
   let box, items, at, last;
   const paint = (i) => { at = i; [...box.children].forEach((b, n) => { b.classList.toggle('on', n === at); b.setAttribute('aria-selected', String(n === at)); }); };
   const place = (e) => {
@@ -19,7 +19,7 @@ export function popup({ label, row }) {
     last = p; if (p.loading) return;
     items = p.items; box.hidden = !items.length;
     box.replaceChildren(...items.map((it, i) => h('button', { type: 'button', role: 'option', tabindex: '-1', onmousemove: () => { if (i !== at) paint(i); }, ...tap(() => last.command(it)) }, row(it))));
-    paint(0); box.scrollTop = 0; place();
+    paint(idle ? -1 : 0); box.scrollTop = 0; place();
   };
   const watch = (on) => { const f = on ? 'addEventListener' : 'removeEventListener'; document[f]('scroll', place, true); if (vv) { vv[f]('resize', place); vv[f]('scroll', place); } };
   return {
@@ -28,7 +28,7 @@ export function popup({ label, row }) {
     onKeyDown: ({ event }) => {
       if (!items.length) return false;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { paint((at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length); box.children[at].scrollIntoView({ block: 'nearest' }); return true; }
-      if (event.key === 'Enter' || event.key === 'Tab') { last.command(items[at]); return true; }
+      if (at >= 0 && (event.key === 'Enter' || event.key === 'Tab')) { last.command(items[at]); return true; }
       return false;
     },
     onExit: () => { if (box) { watch(false); box.remove(); box = null; } }
