@@ -205,17 +205,15 @@ export class Offline {
   }
 }
 
-// 사진은 한 번 보면 기기에 둔다. 경로가 같으면 내용도 같다
-export async function photoUrl(path) {
-  const o = now; if (!o || !o.solid) return fileUrl(path);
-  if (o.shut.has(path.split('/')[0])) {   // 잠근 메모의 사진은 브라우저에도 남기지 않는다
-    const url = await fileUrl(path); try { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? URL.createObjectURL(await r.blob()) : url; } catch (e) { return url; }
-  }
+// 사진과 PDF 는 한 번 보면 기기에 둔다. 경로가 같으면 내용도 같다. 잠근 메모의 것은 브라우저에도 남기지 않는다
+export async function fileKept(path) {
+  const o = now, get = async (how) => { const r = await fetch(await fileUrl(path), how); if (!r.ok) throw new Error('file ' + r.status); return r.blob(); };
+  if (!o || !o.solid) return get(); if (o.shut.has(path.split('/')[0])) return get({ cache: 'no-store' });
   const key = 'photo/' + path, { vals: [hit] } = await o.box.read([key]).catch(() => ({ vals: [] }));
-  if (hit) return URL.createObjectURL(new Blob([hit.data], { type: hit.type }));
-  const url = await fileUrl(path);
-  try {
-    const r = await fetch(url); if (!r.ok) return url;
-    const b = await r.blob(); b.arrayBuffer().then((data) => o.box.write({ put: [[key, { data, type: b.type }]] })).catch(() => {}); return URL.createObjectURL(b);
-  } catch (e) { return url; }
+  if (hit) return new Blob([hit.data], { type: hit.type });
+  const b = await get(); b.arrayBuffer().then((data) => (o.shut.has(path.split('/')[0]) ? null : o.box.write({ put: [[key, { data, type: b.type }]] }))).catch(() => {}); return b;
+}
+export async function photoUrl(path) {
+  if (!now || !now.solid) return fileUrl(path);
+  try { return URL.createObjectURL(await fileKept(path)); } catch (e) { return fileUrl(path); }
 }

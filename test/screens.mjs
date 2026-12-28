@@ -59,6 +59,7 @@ async function walk(code) {
   await p.evaluate(() => { location.hash = '#/trash'; }); await p.waitForTimeout(400); await look(p, 'trash');
   await p.setViewportSize({ width: 375, height: 740 }); await p.goto(f.url); await p.waitForTimeout(400); await look(p, 'phone-list');
   await p.locator('.note').first().click(); await p.locator('.title').waitFor(); await p.waitForTimeout(400); await look(p, 'phone-note');
+  await p.locator('main input[type=file]').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('files/plain.pdf', import.meta.url)) }); await p.locator('.attachment button').first().click(); await p.locator('.pdf-page canvas').first().waitFor(); await p.locator('.pdf-tools button').first().click(); await p.waitForTimeout(200); await look(p, 'pdf'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.status', { hasText: t('저장됨') }).waitFor({ state: 'attached' });
   for (const page of ['mcp', 'privacy', 'developers']) {
     await p.goto(f.url + page + '.html'); assert.equal(await p.locator('article:visible').count(), 1); assert.equal(await p.locator('article:visible').getAttribute('lang'), code); await look(p, 'page-' + page);
     await p.locator('nav a[lang=ko]').click(); await p.locator('article[lang=ko]').waitFor({ state: 'visible' }); assert.match(await p.title(), /[가-힣]/);   // 주소로 고르기

@@ -21,6 +21,7 @@ import { Trash } from './trash.js';
 import { clipBox } from './clip.js';
 import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
+import { PdfView } from './pdfview.js';
 import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from './i18n.js';
 import { langPick, beforeLang } from './langpick.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
@@ -186,7 +187,7 @@ async function putAway(c, send, hold) {
   if (!c) return;
   if (c.lease) c.lease.stop();
   if (!c.key) bodies.keep(c.id, (state.notes.find((n) => n.id === c.id) || {}).updated_at, c.editor.getJSON()); jump(null, null);
-  c.panel.close(); clearTimeout(c.nameT); const named = c.saveName && c.saveName();
+  if (c.pdf) c.pdf.close(); c.panel.close(); clearTimeout(c.nameT); const named = c.saveName && c.saveName();
   if (c.history) c.history.close();
   c.editor.destroy(); await c.sync.close(send).catch(() => {});
   if (c.key && !hold) { await named; await rpc('relock', { p_note: c.id }).catch(() => {}); }   // 못 닫아도 3분 뒤에는 서버가 닫는다
@@ -397,7 +398,7 @@ function show(c) {
 
   const setTitle = (t) => { title.value = t; title.dispatchEvent(new Event('input')); };
   const clip = { title: () => title.value, setTitle, make: async (page) => { const id = await makeNote({ editor: c.editor, rpc, ...page }); if (page.cut) toast(tr('길어서 앞부분만 담았어요.')); await refresh(); if (state.cur === c) location.hash = '#/n/' + id; } };
-  c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, clip: state.user && canEdit && clip, onScan: (attrs, after) => c.panel.scan(attrs, after) });
+  c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onPdf: (file) => { if (c.pdf) c.pdf.close(); c.pdf = new PdfView({ file, sync: c.sync, canEdit, onClose: () => { c.pdf = null; } }); }, clip: state.user && canEdit && clip, onScan: (attrs, after) => c.panel.scan(attrs, after) });
   clip.editor = c.editor;
   c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, setTitle, who: state.name, onNote: refresh, secret: !!c.key });
   c.panel.auto();
@@ -516,7 +517,7 @@ const resting = (c) => off && off.solid && c.sync.safe && (c.sync.state === 'off
 window.addEventListener('beforeunload', (e) => { const c = state.cur; if (c && (c.sync.dirty || c.saveName)) { c.sync.flush(); if (c.saveName) c.saveName(); if (!resting(c)) e.preventDefault(); } });
 beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName) || resting(c)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast(tr('Google 로그인을 마치지 못했어요. 다시 해 주세요.')); else if (loginDlg) loginDlg.close(); }).catch(console.error);
-const idle = () => { const c = state.cur; return !document.querySelector('dialog[open], .db-pop') && !state.shut && !(c && (c.key || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
+const idle = () => { const c = state.cur; return !document.querySelector('dialog[open], .db-pop, .pdf') && !state.shut && !(c && (c.key || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') freshen(idle); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); } });
 window.addEventListener('online', () => { if (state.user) refresh(); freshen(idle); });
