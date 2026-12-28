@@ -164,13 +164,13 @@ function guess(name, vals, first) {
 }
 const gridRows = (fields, rows) => rows.map((r) => ({ cells: Object.fromEntries(fields.map((f, i) => [f.id, parse(f.type, r[i] || '')])) }));
 const withOptions = (fields, rows) => fields.map((f) => (f.type === 'select' || f.type === 'multi' ? { ...f, options: optionsOf({ ...f, options: f.options || [] }, rows) } : f));
-// 글자로 된 표 → 데이터베이스. was 가 있으면 고친 표로 보고, 이름이 같은 열의 종류와 보기 설정을 이어받는다
-export function fromGrid(title, head, body, was) {
+// 글자로 된 표 → 데이터베이스. was 가 있으면 고친 표로 보고, 이름이 같은 열의 종류와 보기 설정을 이어받는다. types: 이미 아는 열의 종류(가져오기)
+export function fromGrid(title, head, body, was, types = []) {
   const old = was && read(was), free = old ? [...old.fields] : [], width = Math.max(1, head.length, ...body.map((r) => r.length));
   let fields = Array.from({ length: width }, (_, i) => {
     const name = (head[i] || '').replace(/\s+/g, ' ').trim() || tr('열 {0}', i + 1), k = free.findIndex((f) => f.name.replace(/\s+/g, ' ').trim() === name || (!f.name.trim() && name === tr('열 {0}', i + 1)));
     if (k >= 0) return { ...free.splice(k, 1)[0], at: i + 1 };
-    return { id: uid(), at: i + 1, name, type: guess(name, body.map((r) => r[i] || ''), !i) };
+    return { id: uid(), at: i + 1, name, type: types[i] || guess(name, body.map((r) => r[i] || ''), !i) };
   });
   const rows = gridRows(fields, body); fields = withOptions(fields, rows);
   if (!old) return build({ title, fields, views: viewsFor(fields), rows });
