@@ -1,4 +1,5 @@
 // 내보낼 파일 만들기. 메모를 깨끗한 HTML 한 벌로 바꾸고, 형식마다 그것을 옮긴다(마크다운만 편집기의 변환을 쓴다).
+import { tr, labels } from '../i18n.js';
 import office from '../office.cjs';
 import { toPdf } from './pdf.js';
 import { toDocx } from './docx.js';
@@ -10,12 +11,12 @@ const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-of
 export function fileName(title) {
   const t = String(title || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim();
   const cut = [...t].slice(0, 80).join('').replace(/^[. ]+|[. ]+$/g, '');
-  return !cut ? '제목 없음' : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cut) ? cut + '_' : cut;
+  return !cut ? tr('제목 없음') : /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cut) ? cut + '_' : cut;
 }
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
 const HOME = location.origin + location.pathname;   // 다른 메모로 가는 링크는 파일 밖에서도 열리게 온전한 주소로 적는다
-const photoText = (name) => '[사진: ' + (name || '이름 없음') + ']';
+const photoText = (name) => '[' + tr('사진') + ': ' + (name || tr('이름 없음')) + ']';
 
 // 저장소가 알려 준 형식 대신 내용의 첫머리로 사진 형식을 정한다
 async function imageType(blob) {
@@ -52,7 +53,7 @@ function clean(dom, pics) {
     const path = f.getAttribute('data-path'), name = f.getAttribute('data-name'), p = pics.get(path);
     f.replaceWith(p ? el('figure', { 'data-size': f.getAttribute('data-size') || 'full' }, el('img', { alt: name || '', 'data-path': path, 'data-w': p.w, 'data-h': p.h })) : el('p', {}, photoText(name)));
   }
-  for (const a of box.querySelectorAll('div[data-attachment]')) a.replaceWith(el('p', {}, '[파일: ' + (a.getAttribute('data-name') || '이름 없음') + '] ' + sizeText(Number(a.getAttribute('data-bytes')) || 0)));
+  for (const a of box.querySelectorAll('div[data-attachment]')) a.replaceWith(el('p', {}, '[' + tr('파일') + ': ' + (a.getAttribute('data-name') || tr('이름 없음')) + '] ' + sizeText(Number(a.getAttribute('data-bytes')) || 0)));
   for (const li of box.querySelectorAll('ul[data-type=taskList] > li')) {
     const body = li.querySelector(':scope > div'), n = el('li', { 'data-done': li.getAttribute('data-checked') === 'true' ? '1' : '0' });
     n.append(...(body || li).childNodes); li.replaceWith(n);
@@ -96,9 +97,9 @@ function toMarkdown({ json, title, markdown }, pics) {
     t.content.forEach((r, y) => { let x = 0; for (const c of r.content || []) { while (grid[y][x]) x++; const { rowspan = 1, colspan = 1 } = c.attrs || {}; for (let dy = 0; dy < rowspan && grid[y + dy]; dy++) for (let dx = 0; dx < colspan; dx++) grid[y + dy][x + dx] = dy || dx ? { type: c.type, content: [{ type: 'paragraph' }] } : { ...c, attrs: { ...c.attrs, rowspan: 1, colspan: 1 } }; } });
     return { ...t, content: t.content.map((r, y) => ({ ...r, content: grid[y] })) };
   };
-  const split = (n) => (n.type === 'blockMath' && n.attrs.graph ? [{ ...n, attrs: { latex: n.attrs.latex } }, ...(pics.has(graphKey(n.attrs)) ? [{ type: 'photo', attrs: { path: graphKey(n.attrs), name: '그래프' } }] : [])] : [n]);
+  const split = (n) => (n.type === 'blockMath' && n.attrs.graph ? [{ ...n, attrs: { latex: n.attrs.latex } }, ...(pics.has(graphKey(n.attrs)) ? [{ type: 'photo', attrs: { path: graphKey(n.attrs), name: tr('그래프') } }] : [])] : [n]);
   const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.flatMap(split).map(walk) } : n);
-  let md = markdown(walk(json)).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  let md = labels(markdown(walk(json))).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   md = md.replace(/\]\((#\/n\/[\w-]+)\)/g, (_, u) => '](' + HOME + u + ')').replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
   return { md: (title ? '# ' + title.replace(/([\\`*_[\]~])/g, '\\$1') + '\n\n' : '') + md + '\n', files };
 }
@@ -109,7 +110,7 @@ async function graphs(src, pics, kind) {
   for (const m of src.dom.querySelectorAll('[data-graph]')) {
     const a = { graph: m.getAttribute('data-graph'), view: m.getAttribute('data-view') }, key = graphKey(a); m.removeAttribute('data-graph'); m.removeAttribute('data-view');
     if (kind === 'txt') { m.setAttribute('data-latex', a.graph); continue; }
-    try { if (!pics.has(key)) pics.set(key, await src.graph(a.graph, a.view)); m.replaceWith(...pics.get(key).tex.map((t) => el('p', { 'data-keep': '' }, el('span', { 'data-type': 'inline-math', 'data-latex': t }))), el('figure', { 'data-photo': '', 'data-path': key, 'data-name': '그래프', 'data-size': 'full' })); } catch (e) { console.warn(e); }   // 못 그려도 식은 남는다
+    try { if (!pics.has(key)) pics.set(key, await src.graph(a.graph, a.view)); m.replaceWith(...pics.get(key).tex.map((t) => el('p', { 'data-keep': '' }, el('span', { 'data-type': 'inline-math', 'data-latex': t }))), el('figure', { 'data-photo': '', 'data-path': key, 'data-name': tr('그래프'), 'data-size': 'full' })); } catch (e) { console.warn(e); }   // 못 그려도 식은 남는다
   }
 }
 

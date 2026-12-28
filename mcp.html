@@ -1,20 +1,64 @@
 <!doctype html>
-<html lang="ko">
+<!-- 만들어진 파일. pages/ 를 고치고 node build.mjs 로 다시 만든다 -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI 앱에 Notepia 연결하기</title>
-<meta name="description" content="Claude, ChatGPT 같은 AI 앱에서 Notepia 메모를 찾고, 읽고, 쓰는 방법">
+<title>Connect Notepia to your AI app</title>
+<meta name="description" content="How to find, read and write Notepia notes from Claude, ChatGPT and other AI apps">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="developers.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="developers.css?v=5d1b28d678">
+<script src="theme.js?v=db6ea00ffd"></script>
+<script src="lang.js?v=ccd30c59e4"></script>
 </head>
 <body>
 <main>
+<nav aria-label="Language"><a href="?lang=ko" lang="ko">한국어</a>
+<a href="?lang=en" lang="en">English</a>
+<a href="?lang=ja" lang="ja">日本語</a>
+<a href="?lang=es" lang="es">Español</a>
+<a href="?lang=fr" lang="fr">Français</a>
+<a href="?lang=de" lang="de">Deutsch</a>
+<a href="?lang=pt" lang="pt">Português</a>
+<a href="?lang=it" lang="it">Italiano</a>
+<a href="?lang=ru" lang="ru">Русский</a>
+<a href="?lang=ar" lang="ar">العربية</a>
+<a href="?lang=nl" lang="nl">Nederlands</a>
+<a href="?lang=pl" lang="pl">Polski</a>
+<a href="?lang=sv" lang="sv">Svenska</a></nav>
+<article lang="en" data-title="Connect Notepia to your AI app">
+<h1>Connect Notepia to your AI app</h1>
+<p>Find, read and write your Notepia notes from Claude and other AI apps that support MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Connect</h2>
+<ol>
+<li>Add a custom connector in <a href="https://claude.ai/customize/connectors">Claude's connectors</a> with the address above. In other apps, add it as an MCP server.</li>
+<li>Sign in to Notepia on the page that opens and choose “Allow”.</li>
+<li>Turn Notepia on in a chat and ask.</li>
+</ol>
+<p>You need a Notepia account.</p>
+
+<h2>Try asking</h2>
+<ul>
+<li>Find my Jeju trip note in Notepia and list just the schedule.</li>
+<li>Save today's meeting summary as a new note in Notepia.</li>
+<li>Add milk and eggs to the end of my shopping note in Notepia.</li>
+<li>Fix only the spelling in my reading note in Notepia.</li>
+</ul>
+
+<h2>What it can do</h2>
+<div class="wide"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Find notes by title or text, or list recent notes</td></tr><tr><td><code>read_note</code></td><td>Read a note</td></tr><tr><td><code>create_note</code></td><td>Create a note</td></tr><tr><td><code>append_to_note</code></td><td>Add text at the end of a note</td></tr><tr><td><code>edit_note</code></td><td>Change part of a note or its title</td></tr><tr><td><code>rewrite_note</code></td><td>Replace the whole text of a note</td></tr><tr><td><code>delete_note</code></td><td>Move a note to the trash</td></tr></tbody></table></div>
+<p>Only notes you own can be deleted, and a deleted note goes to the trash. You restore it or delete it for good yourself, from the trash in Notepia. The app must send the note's exact title to delete it. Sharing cannot be changed, and locked notes are not visible. The text before an edit stays in the note's version history. Databases are read-only, and photos and files appear by name.</p>
+
+<h2>Disconnect</h2>
+<p>In Notepia, open “Connectors” &gt; “Connected apps”. The <a href="privacy.html?lang=en">privacy page</a> explains how your information is handled, and the <a href="developers.html?lang=en">developer guide</a> shows how to build your own app. For help, use the <a href="https://frenchfries777.com/contact/">contact page</a>.</p>
+</article>
+<article lang="ko" data-title="AI 앱에 Notepia 연결하기">
 <h1>AI 앱에 Notepia 연결하기</h1>
-<p>Claude 같은 AI 앱에서 내 Notepia 메모를 찾고, 읽고, 쓸 수 있어요. <a href="#en">English</a></p>
+<p>Claude처럼 MCP를 쓰는 AI 앱에서 내 Notepia 메모를 찾고, 읽고, 쓸 수 있어요.</p>
 <pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
 
 <h2>연결하기</h2>
@@ -38,26 +82,316 @@
 <p>지우기는 내가 만든 메모만 되고, 지운 메모는 휴지통으로 가요. 되살리거나 완전히 지우는 것은 Notepia의 휴지통에서 직접 해요. AI는 메모의 제목까지 맞게 보내야 지울 수 있어요. 공유 설정은 바꿀 수 없고, 잠근 메모는 보이지 않아요. 고치기 전 글은 메모의 이전 버전에 남아요. 데이터베이스는 읽기만 되고, 사진과 파일은 이름만 보여요.</p>
 
 <h2>연결 끊기</h2>
-<p>Notepia의 커넥터 &gt; 「연결된 앱」에서 끊어요. 정보를 어떻게 다루는지는 <a href="privacy.html">개인정보 안내</a>에, 직접 앱을 만드는 방법은 <a href="developers.html">개발 설명서</a>에 있어요. 문제가 있으면 <a href="https://frenchfries777.com/contact/">문의 페이지</a>로 알려 주세요.</p>
+<p>Notepia의 「커넥터」 &gt; 「연결된 앱」에서 끊어요. 정보를 어떻게 다루는지는 <a href="privacy.html?lang=ko">개인정보 안내</a>에, 직접 앱을 만드는 방법은 <a href="developers.html?lang=ko">개발 설명서</a>에 있어요. 문제가 있으면 <a href="https://frenchfries777.com/contact/">문의 페이지</a>로 알려 주세요.</p>
+</article>
+<article lang="ja" data-title="AIアプリにNotepiaを接続する">
+<h1>AIアプリにNotepiaを接続する</h1>
+<p>ClaudeなどMCPに対応したAIアプリから、自分のNotepiaのノートを探し、読み、書くことができます。</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
 
-<div lang="en">
-<h2 id="en">Connect Notepia to your AI app (English)</h2>
-<p>Notepia is a note app for text, tables, math and files. Connect it to find, read and write your notes from Claude and other apps that support MCP.</p>
+<h2>接続する</h2>
 <ol>
-<li>Add a custom connector in <a href="https://claude.ai/customize/connectors">Claude</a>, or an MCP server in another app, with the address <code>https://notepia.frenchfries777.com/mcp</code>.</li>
-<li>Sign in to Notepia on the page that opens and choose Allow, the button on the right. A Notepia account is required.</li>
-<li>Turn Notepia on in a chat and ask.</li>
+<li>Claudeの<a href="https://claude.ai/customize/connectors">コネクタ</a>でカスタムコネクタの追加を選び、上のアドレスを入力します。他のアプリではMCPサーバーとして追加します。</li>
+<li>開いた画面でNotepiaにログインし、「許可」を押します。</li>
+<li>チャットでNotepiaをオンにして頼みます。</li>
 </ol>
-<h3>Try asking</h3>
+<p>Notepiaのアカウントが必要です。</p>
+
+<h2>こう頼んでみてください</h2>
 <ul>
-<li>Find my Jeju trip note in Notepia and list just the schedule.</li>
-<li>Save today's meeting summary as a new note in Notepia.</li>
-<li>Add milk and eggs to the end of my shopping note in Notepia.</li>
+<li>Notepiaで済州島旅行のノートを探して、日程だけまとめて。</li>
+<li>今日の会議の内容をNotepiaに新しいノートとして残して。</li>
+<li>Notepiaの買い物ノートの最後に牛乳と卵を追加して。</li>
+<li>Notepiaの読書ノートの誤字だけ直して。</li>
 </ul>
-<h3>Tools</h3>
-<div class="wide"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Find notes by title or text, or list recent notes</td></tr><tr><td><code>read_note</code></td><td>Read a note</td></tr><tr><td><code>create_note</code></td><td>Create a note</td></tr><tr><td><code>append_to_note</code></td><td>Add text at the end of a note</td></tr><tr><td><code>edit_note</code></td><td>Change part of a note or its title</td></tr><tr><td><code>rewrite_note</code></td><td>Replace the whole text of a note</td></tr><tr><td><code>delete_note</code></td><td>Move a note to the trash</td></tr></tbody></table></div>
-<p>Only notes you own can be deleted, and a deleted note goes to the trash in Notepia, where you can restore it or delete it for good. The app must send the note's exact title along with its id. Sharing cannot be changed from here, and locked notes are not visible. The text before an edit stays in the note's version history. Databases are read-only, and photos and files appear by name. To disconnect, open Connectors &gt; Connected apps in Notepia. See the <a href="privacy.html#en">privacy page</a>, or use the <a href="https://frenchfries777.com/contact/">contact page</a> for help.</p>
-</div>
+
+<h2>できること</h2>
+<div class="wide"><table><thead><tr><th>ツール</th><th>機能</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>タイトルと本文から探す、最近のノートの一覧</td></tr><tr><td><code>read_note</code></td><td>ノートを読む</td></tr><tr><td><code>create_note</code></td><td>新しいノートを作る</td></tr><tr><td><code>append_to_note</code></td><td>最後に書き足す</td></tr><tr><td><code>edit_note</code></td><td>文章の一部やタイトルを変える</td></tr><tr><td><code>rewrite_note</code></td><td>文章全体を置き換える</td></tr><tr><td><code>delete_note</code></td><td>ノートをゴミ箱に移す</td></tr></tbody></table></div>
+<p>削除できるのは自分が作ったノートだけで、削除したノートはゴミ箱に入ります。元に戻すことと完全に削除することは、Notepiaのゴミ箱で自分で行います。AIは正確なタイトルも送らないと削除できません。共有の設定は変えられず、ロックしたノートは見えません。編集前の文章はノートの以前のバージョンに残ります。データベースは読み取り専用で、写真とファイルは名前だけが見えます。</p>
+
+<h2>接続を解除する</h2>
+<p>Notepiaの「コネクタ」 &gt; 「接続済みアプリ」で解除します。情報の扱いは<a href="privacy.html?lang=ja">プライバシーのご案内</a>、自分でアプリを作る方法は<a href="developers.html?lang=ja">開発ガイド</a>にあります。お困りのときは<a href="https://frenchfries777.com/contact/">お問い合わせページ</a>からお知らせください。</p>
+</article>
+<article lang="es" data-title="Conecta Notepia a tu app de IA">
+<h1>Conecta Notepia a tu app de IA</h1>
+<p>Busca, lee y escribe tus notas de Notepia desde Claude y otras apps de IA compatibles con MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Conectar</h2>
+<ol>
+<li>En los <a href="https://claude.ai/customize/connectors">conectores de Claude</a>, añade un conector personalizado con la dirección de arriba. En otras apps, añádela como servidor MCP.</li>
+<li>Inicia sesión en Notepia en la página que se abre y pulsa «Permitir».</li>
+<li>Activa Notepia en un chat y pide lo que necesites.</li>
+</ol>
+<p>Necesitas una cuenta de Notepia.</p>
+
+<h2>Prueba a pedir</h2>
+<ul>
+<li>Busca en Notepia mi nota del viaje a Jeju y resume solo el itinerario.</li>
+<li>Guarda el resumen de la reunión de hoy como nota nueva en Notepia.</li>
+<li>Añade leche y huevos al final de mi nota de la compra en Notepia.</li>
+<li>Corrige solo la ortografía de mi nota de lectura en Notepia.</li>
+</ul>
+
+<h2>Qué puede hacer</h2>
+<div class="wide"><table><thead><tr><th>Herramienta</th><th>Qué hace</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Buscar notas por título o texto, o ver las recientes</td></tr><tr><td><code>read_note</code></td><td>Leer una nota</td></tr><tr><td><code>create_note</code></td><td>Crear una nota</td></tr><tr><td><code>append_to_note</code></td><td>Añadir texto al final de una nota</td></tr><tr><td><code>edit_note</code></td><td>Cambiar parte de una nota o su título</td></tr><tr><td><code>rewrite_note</code></td><td>Sustituir todo el texto de una nota</td></tr><tr><td><code>delete_note</code></td><td>Mover una nota a la papelera</td></tr></tbody></table></div>
+<p>Solo se pueden eliminar tus propias notas, y van a la papelera. Recuperarlas o eliminarlas para siempre lo haces tú, desde la papelera de Notepia. Para eliminar una nota, la app debe enviar su título exacto. No se puede cambiar con quién se comparte, y las notas bloqueadas no se ven. El texto anterior a un cambio queda en las versiones anteriores de la nota. Las bases de datos son de solo lectura, y de las fotos y archivos solo se ve el nombre.</p>
+
+<h2>Desconectar</h2>
+<p>En Notepia, abre «Conectores» &gt; «Apps conectadas». La <a href="privacy.html?lang=es">página de privacidad</a> explica cómo tratamos tu información y la <a href="developers.html?lang=es">guía para desarrolladores</a>, cómo crear tu propia app. Si necesitas ayuda, usa la <a href="https://frenchfries777.com/contact/">página de contacto</a>.</p>
+</article>
+<article lang="fr" data-title="Connecter Notepia à votre application IA">
+<h1>Connecter Notepia à votre application IA</h1>
+<p>Trouvez, lisez et écrivez vos notes Notepia depuis Claude et d'autres applications IA compatibles MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Connecter</h2>
+<ol>
+<li>Dans les <a href="https://claude.ai/customize/connectors">connecteurs de Claude</a>, ajoutez un connecteur personnalisé avec l'adresse ci-dessus. Dans les autres applications, ajoutez-la comme serveur MCP.</li>
+<li>Connectez-vous à Notepia sur la page qui s'ouvre et choisissez « Autoriser ».</li>
+<li>Activez Notepia dans une discussion et faites votre demande.</li>
+</ol>
+<p>Il faut un compte Notepia.</p>
+
+<h2>Exemples de demandes</h2>
+<ul>
+<li>Trouve ma note de voyage à Jeju dans Notepia et résume seulement le programme.</li>
+<li>Enregistre le compte rendu de la réunion d'aujourd'hui dans une nouvelle note Notepia.</li>
+<li>Ajoute du lait et des œufs à la fin de ma note de courses dans Notepia.</li>
+<li>Corrige seulement l'orthographe de ma note de lecture dans Notepia.</li>
+</ul>
+
+<h2>Ce qui est possible</h2>
+<div class="wide"><table><thead><tr><th>Outil</th><th>Ce qu'il fait</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Chercher des notes par titre ou texte, ou lister les notes récentes</td></tr><tr><td><code>read_note</code></td><td>Lire une note</td></tr><tr><td><code>create_note</code></td><td>Créer une note</td></tr><tr><td><code>append_to_note</code></td><td>Ajouter du texte à la fin d'une note</td></tr><tr><td><code>edit_note</code></td><td>Modifier une partie d'une note ou son titre</td></tr><tr><td><code>rewrite_note</code></td><td>Remplacer tout le texte d'une note</td></tr><tr><td><code>delete_note</code></td><td>Mettre une note à la corbeille</td></tr></tbody></table></div>
+<p>Seules les notes qui vous appartiennent peuvent être supprimées, et elles vont à la corbeille. Vous seul pouvez les récupérer ou les supprimer définitivement, depuis la corbeille de Notepia. Pour supprimer une note, l'application doit envoyer son titre exact. Le partage ne peut pas être modifié et les notes verrouillées ne sont pas visibles. Le texte d'avant une modification reste dans les versions précédentes de la note. Les bases de données sont en lecture seule, et seul le nom des photos et fichiers apparaît.</p>
+
+<h2>Déconnecter</h2>
+<p>Dans Notepia, ouvrez « Connecteurs » &gt; « Applications connectées ». La <a href="privacy.html?lang=fr">page de confidentialité</a> explique comment vos informations sont traitées, et le <a href="developers.html?lang=fr">guide développeur</a> comment créer votre propre application. Pour obtenir de l'aide, utilisez la <a href="https://frenchfries777.com/contact/">page de contact</a>.</p>
+</article>
+<article lang="de" data-title="Notepia mit deiner KI-App verbinden">
+<h1>Notepia mit deiner KI-App verbinden</h1>
+<p>Finde, lies und schreibe deine Notepia-Notizen aus Claude und anderen KI-Apps, die MCP unterstützen.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Verbinden</h2>
+<ol>
+<li>Füge in den <a href="https://claude.ai/customize/connectors">Konnektoren von Claude</a> einen eigenen Konnektor mit der Adresse oben hinzu. In anderen Apps trägst du sie als MCP-Server ein.</li>
+<li>Melde dich auf der Seite, die sich öffnet, bei Notepia an und wähle „Erlauben“.</li>
+<li>Schalte Notepia in einem Chat ein und frag los.</li>
+</ol>
+<p>Du brauchst ein Notepia-Konto.</p>
+
+<h2>Beispiele</h2>
+<ul>
+<li>Finde meine Notiz zur Jeju-Reise in Notepia und fasse nur den Ablauf zusammen.</li>
+<li>Speichere die Zusammenfassung der heutigen Besprechung als neue Notiz in Notepia.</li>
+<li>Füge am Ende meiner Einkaufsnotiz in Notepia Milch und Eier hinzu.</li>
+<li>Korrigiere in meiner Lesenotiz in Notepia nur die Rechtschreibung.</li>
+</ul>
+
+<h2>Was möglich ist</h2>
+<div class="wide"><table><thead><tr><th>Werkzeug</th><th>Was es macht</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Notizen nach Titel oder Text suchen oder die neuesten auflisten</td></tr><tr><td><code>read_note</code></td><td>Eine Notiz lesen</td></tr><tr><td><code>create_note</code></td><td>Eine Notiz erstellen</td></tr><tr><td><code>append_to_note</code></td><td>Text am Ende einer Notiz hinzufügen</td></tr><tr><td><code>edit_note</code></td><td>Einen Teil einer Notiz oder ihren Titel ändern</td></tr><tr><td><code>rewrite_note</code></td><td>Den ganzen Text einer Notiz ersetzen</td></tr><tr><td><code>delete_note</code></td><td>Eine Notiz in den Papierkorb verschieben</td></tr></tbody></table></div>
+<p>Nur deine eigenen Notizen können gelöscht werden; sie kommen in den Papierkorb. Zurückholen oder endgültig löschen kannst nur du, im Papierkorb von Notepia. Zum Löschen muss die App den genauen Titel mitschicken. Die Freigabe lässt sich nicht ändern, und gesperrte Notizen sind nicht sichtbar. Der Text vor einer Änderung bleibt in den früheren Versionen der Notiz. Datenbanken können nur gelesen werden, von Fotos und Dateien ist nur der Name sichtbar.</p>
+
+<h2>Trennen</h2>
+<p>Öffne in Notepia „Konnektoren“ &gt; „Verbundene Apps“. Wie wir mit deinen Daten umgehen, steht auf der <a href="privacy.html?lang=de">Datenschutzseite</a>; wie du eine eigene App baust, im <a href="developers.html?lang=de">Entwicklerleitfaden</a>. Hilfe bekommst du über die <a href="https://frenchfries777.com/contact/">Kontaktseite</a>.</p>
+</article>
+<article lang="pt" data-title="Conecte o Notepia ao seu app de IA">
+<h1>Conecte o Notepia ao seu app de IA</h1>
+<p>Busque, leia e escreva suas notas do Notepia pelo Claude e por outros apps de IA compatíveis com MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Conectar</h2>
+<ol>
+<li>Nos <a href="https://claude.ai/customize/connectors">conectores do Claude</a>, adicione um conector personalizado com o endereço acima. Em outros apps, adicione-o como servidor MCP.</li>
+<li>Entre no Notepia na página que se abre e escolha “Permitir”.</li>
+<li>Ative o Notepia em uma conversa e faça seu pedido.</li>
+</ol>
+<p>É preciso ter uma conta do Notepia.</p>
+
+<h2>Experimente pedir</h2>
+<ul>
+<li>Encontre no Notepia minha nota da viagem a Jeju e resuma só o roteiro.</li>
+<li>Salve o resumo da reunião de hoje como uma nova nota no Notepia.</li>
+<li>Adicione leite e ovos ao final da minha nota de compras no Notepia.</li>
+<li>Corrija só a ortografia da minha nota de leitura no Notepia.</li>
+</ul>
+
+<h2>O que dá para fazer</h2>
+<div class="wide"><table><thead><tr><th>Ferramenta</th><th>O que faz</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Buscar notas por título ou texto, ou listar as recentes</td></tr><tr><td><code>read_note</code></td><td>Ler uma nota</td></tr><tr><td><code>create_note</code></td><td>Criar uma nota</td></tr><tr><td><code>append_to_note</code></td><td>Adicionar texto ao final de uma nota</td></tr><tr><td><code>edit_note</code></td><td>Mudar parte de uma nota ou o título</td></tr><tr><td><code>rewrite_note</code></td><td>Substituir todo o texto de uma nota</td></tr><tr><td><code>delete_note</code></td><td>Mover uma nota para a lixeira</td></tr></tbody></table></div>
+<p>Só as suas próprias notas podem ser excluídas, e elas vão para a lixeira. Recuperar ou excluir para sempre é você quem faz, na lixeira do Notepia. Para excluir uma nota, o app precisa enviar o título exato. O compartilhamento não pode ser alterado, e notas bloqueadas não aparecem. O texto anterior a uma edição fica nas versões anteriores da nota. Bancos de dados são só para leitura, e de fotos e arquivos aparece apenas o nome.</p>
+
+<h2>Desconectar</h2>
+<p>No Notepia, abra “Conectores” &gt; “Apps conectados”. A <a href="privacy.html?lang=pt">página de privacidade</a> explica como tratamos suas informações, e o <a href="developers.html?lang=pt">guia do desenvolvedor</a> mostra como criar seu próprio app. Se precisar de ajuda, use a <a href="https://frenchfries777.com/contact/">página de contato</a>.</p>
+</article>
+<article lang="it" data-title="Connetti Notepia alla tua app IA">
+<h1>Connetti Notepia alla tua app IA</h1>
+<p>Cerca, leggi e scrivi le tue note di Notepia da Claude e da altre app IA compatibili con MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Connettere</h2>
+<ol>
+<li>Nei <a href="https://claude.ai/customize/connectors">connettori di Claude</a>, aggiungi un connettore personalizzato con l'indirizzo qui sopra. Nelle altre app, aggiungilo come server MCP.</li>
+<li>Accedi a Notepia nella pagina che si apre e scegli «Consenti».</li>
+<li>Attiva Notepia in una chat e fai la tua richiesta.</li>
+</ol>
+<p>Serve un account Notepia.</p>
+
+<h2>Prova a chiedere</h2>
+<ul>
+<li>Trova in Notepia la mia nota del viaggio a Jeju e riassumi solo il programma.</li>
+<li>Salva il riassunto della riunione di oggi come nuova nota in Notepia.</li>
+<li>Aggiungi latte e uova alla fine della mia nota della spesa in Notepia.</li>
+<li>Correggi solo l'ortografia della mia nota di lettura in Notepia.</li>
+</ul>
+
+<h2>Cosa si può fare</h2>
+<div class="wide"><table><thead><tr><th>Strumento</th><th>Cosa fa</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Cercare note per titolo o testo, o elencare le più recenti</td></tr><tr><td><code>read_note</code></td><td>Leggere una nota</td></tr><tr><td><code>create_note</code></td><td>Creare una nota</td></tr><tr><td><code>append_to_note</code></td><td>Aggiungere testo alla fine di una nota</td></tr><tr><td><code>edit_note</code></td><td>Cambiare una parte di una nota o il titolo</td></tr><tr><td><code>rewrite_note</code></td><td>Sostituire tutto il testo di una nota</td></tr><tr><td><code>delete_note</code></td><td>Spostare una nota nel cestino</td></tr></tbody></table></div>
+<p>Si possono eliminare solo le tue note, che vanno nel cestino. Recuperarle o eliminarle per sempre spetta a te, dal cestino di Notepia. Per eliminare una nota, l'app deve inviarne il titolo esatto. La condivisione non si può cambiare e le note bloccate non sono visibili. Il testo precedente a una modifica resta nelle versioni precedenti della nota. I database sono di sola lettura, e di foto e file si vede solo il nome.</p>
+
+<h2>Disconnettere</h2>
+<p>In Notepia apri «Connettori» &gt; «App connesse». La <a href="privacy.html?lang=it">pagina sulla privacy</a> spiega come trattiamo le tue informazioni e la <a href="developers.html?lang=it">guida per sviluppatori</a> come creare la tua app. Per ricevere aiuto usa la <a href="https://frenchfries777.com/contact/">pagina dei contatti</a>.</p>
+</article>
+<article lang="ru" data-title="Подключение Notepia к ИИ-приложению">
+<h1>Подключение Notepia к ИИ-приложению</h1>
+<p>Находите, читайте и пишите свои заметки Notepia из Claude и других ИИ-приложений с поддержкой MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Подключение</h2>
+<ol>
+<li>В <a href="https://claude.ai/customize/connectors">коннекторах Claude</a> добавьте свой коннектор с адресом выше. В других приложениях добавьте его как MCP-сервер.</li>
+<li>Войдите в Notepia на открывшейся странице и нажмите «Разрешить».</li>
+<li>Включите Notepia в чате и напишите просьбу.</li>
+</ol>
+<p>Нужен аккаунт Notepia.</p>
+
+<h2>Что можно попросить</h2>
+<ul>
+<li>Найди в Notepia мою заметку о поездке на Чеджу и выпиши только план.</li>
+<li>Сохрани итоги сегодняшней встречи новой заметкой в Notepia.</li>
+<li>Добавь молоко и яйца в конец моего списка покупок в Notepia.</li>
+<li>Исправь только орфографию в моей заметке о книгах в Notepia.</li>
+</ul>
+
+<h2>Возможности</h2>
+<div class="wide"><table><thead><tr><th>Инструмент</th><th>Что делает</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Поиск заметок по названию и тексту или список последних</td></tr><tr><td><code>read_note</code></td><td>Прочитать заметку</td></tr><tr><td><code>create_note</code></td><td>Создать заметку</td></tr><tr><td><code>append_to_note</code></td><td>Добавить текст в конец заметки</td></tr><tr><td><code>edit_note</code></td><td>Изменить часть заметки или её название</td></tr><tr><td><code>rewrite_note</code></td><td>Заменить весь текст заметки</td></tr><tr><td><code>delete_note</code></td><td>Переместить заметку в корзину</td></tr></tbody></table></div>
+<p>Удалять можно только свои заметки, и они попадают в корзину. Вернуть их или удалить навсегда можете только вы сами, в корзине Notepia. Чтобы удалить заметку, приложение должно передать её точное название. Доступ других людей изменить нельзя, заблокированные заметки не видны. Текст до правки остаётся в прежних версиях заметки. Базы данных можно только читать, а от фото и файлов видны только имена.</p>
+
+<h2>Отключение</h2>
+<p>В Notepia откройте «Коннекторы» &gt; «Подключённые». О том, как мы обращаемся с данными, рассказано на <a href="privacy.html?lang=ru">странице о конфиденциальности</a>, а о создании своего приложения — в <a href="developers.html?lang=ru">руководстве разработчика</a>. За помощью обращайтесь через <a href="https://frenchfries777.com/contact/">страницу связи</a>.</p>
+</article>
+<article lang="ar" dir="rtl" data-title="توصيل Notepia بتطبيق الذكاء الاصطناعي">
+<h1>توصيل Notepia بتطبيق الذكاء الاصطناعي</h1>
+<p>ابحث في ملاحظاتك على Notepia واقرأها واكتبها من Claude وغيره من تطبيقات الذكاء الاصطناعي التي تدعم MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>التوصيل</h2>
+<ol>
+<li>في <a href="https://claude.ai/customize/connectors">موصلات Claude</a>، أضف موصلًا مخصصًا بالعنوان أعلاه. وفي التطبيقات الأخرى أضفه كخادم MCP.</li>
+<li>سجّل الدخول إلى Notepia في الصفحة التي تُفتح واختر «السماح».</li>
+<li>فعّل Notepia في محادثة واطلب ما تريد.</li>
+</ol>
+<p>يلزم حساب Notepia.</p>
+
+<h2>جرّب أن تطلب</h2>
+<ul>
+<li>ابحث في Notepia عن ملاحظة رحلة جيجو ولخّص البرنامج فقط.</li>
+<li>احفظ ملخص اجتماع اليوم كملاحظة جديدة في Notepia.</li>
+<li>أضف الحليب والبيض إلى نهاية ملاحظة التسوق في Notepia.</li>
+<li>صحّح الإملاء فقط في ملاحظة القراءة في Notepia.</li>
+</ul>
+
+<h2>ما يمكن فعله</h2>
+<div class="wide"><table><thead><tr><th>الأداة</th><th>وظيفتها</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>البحث عن الملاحظات بالعنوان أو النص، أو عرض الأحدث</td></tr><tr><td><code>read_note</code></td><td>قراءة ملاحظة</td></tr><tr><td><code>create_note</code></td><td>إنشاء ملاحظة</td></tr><tr><td><code>append_to_note</code></td><td>إضافة نص إلى نهاية ملاحظة</td></tr><tr><td><code>edit_note</code></td><td>تغيير جزء من ملاحظة أو عنوانها</td></tr><tr><td><code>rewrite_note</code></td><td>استبدال نص الملاحظة كله</td></tr><tr><td><code>delete_note</code></td><td>نقل ملاحظة إلى سلة المهملات</td></tr></tbody></table></div>
+<p>يمكن حذف الملاحظات التي تملكها فقط، وتنتقل إلى سلة المهملات. استرجاعها أو حذفها نهائيًا تقوم به بنفسك من سلة المهملات في Notepia. ولحذف ملاحظة يجب أن يرسل التطبيق عنوانها الدقيق. لا يمكن تغيير إعدادات المشاركة، ولا تظهر الملاحظات المقفلة. يبقى النص السابق لأي تعديل في الإصدارات السابقة للملاحظة. قواعد البيانات للقراءة فقط، ولا يظهر من الصور والملفات إلا أسماؤها.</p>
+
+<h2>قطع الاتصال</h2>
+<p>في Notepia افتح «الموصلات» &gt; «التطبيقات المتصلة». توضح <a href="privacy.html?lang=ar">صفحة الخصوصية</a> كيف نتعامل مع معلوماتك، ويشرح <a href="developers.html?lang=ar">دليل المطوّرين</a> كيف تنشئ تطبيقك. للمساعدة استخدم <a href="https://frenchfries777.com/contact/">صفحة التواصل</a>.</p>
+</article>
+<article lang="nl" data-title="Notepia verbinden met je AI-app">
+<h1>Notepia verbinden met je AI-app</h1>
+<p>Zoek, lees en schrijf je Notepia-notities vanuit Claude en andere AI-apps die MCP ondersteunen.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Verbinden</h2>
+<ol>
+<li>Voeg bij de <a href="https://claude.ai/customize/connectors">connectoren van Claude</a> een eigen connector toe met het adres hierboven. In andere apps voeg je het toe als MCP-server.</li>
+<li>Log op de pagina die opent in bij Notepia en kies ‘Toestaan’.</li>
+<li>Zet Notepia aan in een chat en stel je vraag.</li>
+</ol>
+<p>Je hebt een Notepia-account nodig.</p>
+
+<h2>Probeer eens</h2>
+<ul>
+<li>Zoek mijn notitie over de reis naar Jeju in Notepia en zet alleen de planning op een rij.</li>
+<li>Bewaar de samenvatting van de vergadering van vandaag als nieuwe notitie in Notepia.</li>
+<li>Zet melk en eieren onder aan mijn boodschappennotitie in Notepia.</li>
+<li>Verbeter alleen de spelling in mijn leesnotitie in Notepia.</li>
+</ul>
+
+<h2>Wat er kan</h2>
+<div class="wide"><table><thead><tr><th>Tool</th><th>Wat het doet</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Notities zoeken op titel of tekst, of de recentste tonen</td></tr><tr><td><code>read_note</code></td><td>Een notitie lezen</td></tr><tr><td><code>create_note</code></td><td>Een notitie maken</td></tr><tr><td><code>append_to_note</code></td><td>Tekst onder aan een notitie toevoegen</td></tr><tr><td><code>edit_note</code></td><td>Een deel van een notitie of de titel wijzigen</td></tr><tr><td><code>rewrite_note</code></td><td>De hele tekst van een notitie vervangen</td></tr><tr><td><code>delete_note</code></td><td>Een notitie naar de prullenbak verplaatsen</td></tr></tbody></table></div>
+<p>Alleen je eigen notities kunnen worden verwijderd en die gaan naar de prullenbak. Terugzetten of definitief verwijderen doe je zelf, in de prullenbak van Notepia. Om een notitie te verwijderen moet de app de exacte titel meesturen. Het delen kan niet worden gewijzigd en vergrendelde notities zijn niet zichtbaar. De tekst van voor een wijziging blijft bij de eerdere versies van de notitie. Databases zijn alleen te lezen en van foto's en bestanden is alleen de naam zichtbaar.</p>
+
+<h2>Loskoppelen</h2>
+<p>Open in Notepia ‘Connectoren’ &gt; ‘Verbonden apps’. Op de <a href="privacy.html?lang=nl">privacypagina</a> staat hoe we met je gegevens omgaan, en in de <a href="developers.html?lang=nl">handleiding voor ontwikkelaars</a> hoe je zelf een app maakt. Hulp nodig? Gebruik de <a href="https://frenchfries777.com/contact/">contactpagina</a>.</p>
+</article>
+<article lang="pl" data-title="Połącz Notepia z aplikacją AI">
+<h1>Połącz Notepia z aplikacją AI</h1>
+<p>Szukaj, czytaj i pisz swoje notatki Notepia w Claude i innych aplikacjach AI obsługujących MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Łączenie</h2>
+<ol>
+<li>W <a href="https://claude.ai/customize/connectors">konektorach Claude</a> dodaj własny konektor z powyższym adresem. W innych aplikacjach dodaj go jako serwer MCP.</li>
+<li>Na otwartej stronie zaloguj się do Notepia i wybierz „Zezwól”.</li>
+<li>Włącz Notepia na czacie i napisz, czego potrzebujesz.</li>
+</ol>
+<p>Potrzebne jest konto Notepia.</p>
+
+<h2>Przykłady próśb</h2>
+<ul>
+<li>Znajdź w Notepia moją notatkę z podróży na Czedżu i wypisz tylko plan.</li>
+<li>Zapisz podsumowanie dzisiejszego spotkania jako nową notatkę w Notepia.</li>
+<li>Dodaj mleko i jajka na końcu mojej notatki z zakupami w Notepia.</li>
+<li>Popraw tylko pisownię w mojej notatce o książkach w Notepia.</li>
+</ul>
+
+<h2>Co można zrobić</h2>
+<div class="wide"><table><thead><tr><th>Narzędzie</th><th>Co robi</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Szukanie notatek po tytule i tekście lub lista ostatnich</td></tr><tr><td><code>read_note</code></td><td>Odczyt notatki</td></tr><tr><td><code>create_note</code></td><td>Nowa notatka</td></tr><tr><td><code>append_to_note</code></td><td>Dodanie tekstu na końcu notatki</td></tr><tr><td><code>edit_note</code></td><td>Zmiana części notatki lub tytułu</td></tr><tr><td><code>rewrite_note</code></td><td>Zastąpienie całego tekstu notatki</td></tr><tr><td><code>delete_note</code></td><td>Przeniesienie notatki do kosza</td></tr></tbody></table></div>
+<p>Usuwać można tylko własne notatki i trafiają one do kosza. Przywrócić je lub usunąć na zawsze możesz tylko Ty, w koszu Notepia. Aby usunąć notatkę, aplikacja musi podać jej dokładny tytuł. Udostępniania nie można zmienić, a zablokowane notatki są niewidoczne. Tekst sprzed zmiany zostaje we wcześniejszych wersjach notatki. Bazy danych można tylko czytać, a ze zdjęć i plików widać tylko nazwy.</p>
+
+<h2>Odłączanie</h2>
+<p>W Notepia otwórz „Konektory” &gt; „Połączone aplikacje”. O tym, jak traktujemy dane, przeczytasz na <a href="privacy.html?lang=pl">stronie o prywatności</a>, a o tworzeniu własnej aplikacji w <a href="developers.html?lang=pl">przewodniku dla programistów</a>. W razie potrzeby skorzystaj ze <a href="https://frenchfries777.com/contact/">strony kontaktowej</a>.</p>
+</article>
+<article lang="sv" data-title="Anslut Notepia till din AI-app">
+<h1>Anslut Notepia till din AI-app</h1>
+<p>Hitta, läs och skriv dina Notepia-anteckningar från Claude och andra AI-appar som stöder MCP.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+
+<h2>Anslut</h2>
+<ol>
+<li>Lägg till en egen koppling i <a href="https://claude.ai/customize/connectors">Claudes kopplingar</a> med adressen ovan. I andra appar lägger du till den som MCP-server.</li>
+<li>Logga in i Notepia på sidan som öppnas och välj ”Tillåt”.</li>
+<li>Slå på Notepia i en chatt och fråga.</li>
+</ol>
+<p>Du behöver ett Notepia-konto.</p>
+
+<h2>Prova att fråga</h2>
+<ul>
+<li>Hitta min anteckning om Jeju-resan i Notepia och lista bara schemat.</li>
+<li>Spara sammanfattningen av dagens möte som en ny anteckning i Notepia.</li>
+<li>Lägg till mjölk och ägg i slutet av min inköpsanteckning i Notepia.</li>
+<li>Rätta bara stavningen i min läsanteckning i Notepia.</li>
+</ul>
+
+<h2>Det här går att göra</h2>
+<div class="wide"><table><thead><tr><th>Verktyg</th><th>Vad det gör</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Söka anteckningar på titel eller text, eller visa de senaste</td></tr><tr><td><code>read_note</code></td><td>Läsa en anteckning</td></tr><tr><td><code>create_note</code></td><td>Skapa en anteckning</td></tr><tr><td><code>append_to_note</code></td><td>Lägga till text i slutet av en anteckning</td></tr><tr><td><code>edit_note</code></td><td>Ändra en del av en anteckning eller titeln</td></tr><tr><td><code>rewrite_note</code></td><td>Ersätta hela texten i en anteckning</td></tr><tr><td><code>delete_note</code></td><td>Flytta en anteckning till papperskorgen</td></tr></tbody></table></div>
+<p>Bara dina egna anteckningar kan tas bort, och de hamnar i papperskorgen. Du tar själv tillbaka dem eller tar bort dem för alltid, i papperskorgen i Notepia. För att ta bort en anteckning måste appen skicka den exakta titeln. Delningen kan inte ändras och låsta anteckningar syns inte. Texten före en ändring finns kvar i anteckningens tidigare versioner. Databaser kan bara läsas, och av foton och filer syns bara namnet.</p>
+
+<h2>Koppla från</h2>
+<p>Öppna ”Kopplingar” &gt; ”Anslutna appar” i Notepia. På <a href="privacy.html?lang=sv">integritetssidan</a> står det hur vi hanterar dina uppgifter, och i <a href="developers.html?lang=sv">guiden för utvecklare</a> hur du gör en egen app. Behöver du hjälp använder du <a href="https://frenchfries777.com/contact/">kontaktsidan</a>.</p>
+</article>
 </main>
 </body>
 </html>

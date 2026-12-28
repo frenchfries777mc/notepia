@@ -1,5 +1,6 @@
 // 이전 버전: 고치기 시작할 때, 쓰는 동안 3분마다, 한꺼번에 많이 지우기 직전, AI 가 고치기 직전, 되돌리기 직전의 글을 서버에 남긴다(notepia_version_save).
 // 되돌리기는 보통 편집과 똑같이 실시간으로 퍼지므로, 함께 쓰는 사람 화면도 같이 바뀌고 권한도 DB 가 똑같이 확인한다.
+import { tr, locale, dayMonth } from './i18n.js';
 import { Editor } from '@tiptap/core';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import { h, dialog, toast } from './dom.js';
@@ -14,8 +15,8 @@ function wiped(t, remote) {
 }
 export function dayTime(iso) {
   const d = new Date(iso), now = new Date(), days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
-  const day = days <= 0 ? '오늘' : days === 1 ? '어제' : d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
-  return day + ' ' + d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  const day = days <= 0 ? tr('오늘') : days === 1 ? tr('어제') : dayMonth(d);
+  return day + ' ' + d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 export class History {
@@ -55,32 +56,32 @@ export class History {
   async open() {
     let list; try { list = await this.rpc('versions', { p_note: this.id }); } catch (e) { toast(e.message); return; }
     if (this.closed) return;
-    if (!list.length) { toast('이전 버전이 없어요.'); return; }
+    if (!list.length) { toast(tr('이전 버전이 없어요.')); return; }
     let view = null, cur = null, turn = 0;
     const page = h('div', { class: 'ver-page', tabindex: '0' }), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { type: 'button', class: 'primary', disabled: true, onclick: async () => {
       go.disabled = true;
-      try { await this.restore(cur); d.close(); toast('되돌렸어요.'); } catch (e) { err.textContent = e.code ? e.message : '되돌리지 못했어요.'; if (!e.code) console.error(e); go.disabled = false; }
-    } }, '되돌리기');
+      try { await this.restore(cur); d.close(); toast(tr('되돌렸어요.|버전')); } catch (e) { err.textContent = e.code ? e.message : tr('되돌리지 못했어요.'); if (!e.code) console.error(e); go.disabled = false; }
+    } }, tr('되돌리기|버전'));
     const drop = () => { if (view) view.destroy(); view = null; };
     const pick = async (v, b) => {
       const mine = ++turn; cur = null; go.disabled = true; err.textContent = '';
       rows.forEach((r) => r.setAttribute('aria-pressed', String(r === b)));
       try {
         const got = await this.rpc('version', { p_note: this.id, p_id: v.id }); if (mine !== turn || !d.open) return;
-        drop(); const box = h('div', {}); page.replaceChildren(h('h1', {}, got.title || '제목 없음'), box); page.scrollTop = 0;
+        drop(); const box = h('div', {}); page.replaceChildren(h('h1', {}, got.title || tr('제목 없음')), box); page.scrollTop = 0;
         // 지금 편집기의 글 꼴(노드, 마크)만 가져와 읽기 전용으로 보여 준다
         view = new Editor({ element: box, editable: false, content: got.doc, extensions: this.editor.extensionManager.extensions.filter((x) => x.type !== 'extension' || x.name === 'calc') });
         cur = got; go.disabled = false;
-      } catch (e) { if (mine === turn) { drop(); page.replaceChildren(); err.textContent = e.code ? e.message : '이 버전을 열지 못했어요.'; } }
+      } catch (e) { if (mine === turn) { drop(); page.replaceChildren(); err.textContent = e.code ? e.message : tr('이 버전을 열지 못했어요.'); } }
     };
     const rows = list.map((v) => { const b = h('button', { type: 'button', class: 'ghost', 'aria-pressed': 'false', onclick: () => pick(v, b) }, dayTime(v.at)); return b; });
-    const d = this.dlg = dialog('이전 버전', h('div', { class: 'ver' }, h('div', { class: 'ver-list' }, rows), page), err, h('div', { class: 'row end' }, go));
+    const d = this.dlg = dialog(tr('이전 버전'), h('div', { class: 'ver' }, h('div', { class: 'ver-list' }, rows), page), err, h('div', { class: 'row end' }, go));
     d.classList.add('versions'); d.addEventListener('close', () => { turn++; drop(); this.dlg = null; });
     pick(list[0], rows[0]);
   }
   // 지금 글을 먼저 남기고 바꾼다. 남기는 사이에 누가 고치면 그 글까지 다시 남긴다
   async restore({ title, doc }) {
-    const { editor } = this, gone = () => { if (this.closed || !editor.isEditable) throw Object.assign(new Error('이 메모에서는 할 수 없는 일이에요.'), { code: 'notepia_forbidden' }); };
+    const { editor } = this, gone = () => { if (this.closed || !editor.isEditable) throw Object.assign(new Error(tr('이 메모에서는 할 수 없는 일이에요.')), { code: 'notepia_forbidden' }); };
     gone(); editor.schema.nodeFromJSON(doc).check();   // 못 읽는 글이면 아무것도 바꾸지 않는다
     await this.sync.pull();
     for (let before, i = 0; i < 5 && !(before && before.eq(editor.state.doc)); i++) { gone(); before = editor.state.doc; await this.rpc('version_save', this.args(before, null, true)); }

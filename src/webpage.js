@@ -1,15 +1,16 @@
 // 웹페이지 → 메모. 원문은 탈로릭 서버의 /clip 이 대신 받아 오고(브라우저는 다른 사이트를 직접 못 읽는다), 본문 고르기와 바꾸기는 이 기기에서 한다. AI 사용량은 쓰지 않는다.
 // 받은 HTML 은 화면에 붙이지 않는다. DOMParser 로만 읽고(스크립트가 돌지 않는다), 편집기가 아는 글·표·목록·링크만 남긴다.
+import { tr } from './i18n.js';
 import { Readability } from '@mozilla/readability';
 import { DOMParser as PMParser } from '@tiptap/pm/model';
 import { token } from './api.js';
 
 const CLIP_URL = 'https://taloric-knowledge.frenchfries777mc.workers.dev/clip', CHARS = 250000, WAIT = 45000;
-const NONE = '본문을 찾지 못했어요. 로그인이 필요하거나 담을 수 없는 페이지예요.';
+const NONE = tr('본문을 찾지 못했어요. 로그인이 필요하거나 담을 수 없는 페이지예요.');
 const ERRORS = {
-  login: '웹페이지를 담으려면 로그인해 주세요.', rate: '요청이 너무 잦아요. 1분 뒤에 다시 해 주세요.', off: '지금은 웹페이지를 담을 수 없어요.',
-  blocked: '담을 수 없는 주소예요.', robots: '이 사이트는 자동으로 읽는 것을 막아 두었어요. 글을 복사해서 붙여넣어 주세요.', denied: '로그인이 필요하거나 접근을 막은 페이지예요.',
-  gone: '없는 페이지예요.', type: '웹페이지가 아니에요.', timeout: '페이지가 너무 늦게 열려요. 조금 뒤에 다시 해 주세요.'
+  login: tr('웹페이지를 담으려면 로그인해 주세요.'), rate: tr('요청이 너무 잦아요. 1분 뒤에 다시 해 주세요.'), off: tr('지금은 웹페이지를 담을 수 없어요.'),
+  blocked: tr('담을 수 없는 주소예요.'), robots: tr('이 사이트는 자동으로 읽는 것을 막아 두었어요. 글을 복사해서 붙여넣어 주세요.'), denied: tr('로그인이 필요하거나 접근을 막은 페이지예요.'),
+  gone: tr('없는 페이지예요.'), type: tr('웹페이지가 아니에요.'), timeout: tr('페이지가 너무 늦게 열려요. 조금 뒤에 다시 해 주세요.')
 };
 
 // 글 전체가 웹 주소 하나일 때만 그 주소를 돌려준다
@@ -29,12 +30,12 @@ export async function fetchPage(url, signal) {
   const stop = AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(WAIT)]) : signal;
   try {
     const r = await fetch(CLIP_URL, { method: 'POST', signal: stop, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t }, body: JSON.stringify({ url: readable(url) }) });
-    if (!r.ok) throw Object.assign(new Error(ERRORS[(await r.json().catch(() => ({}))).error] || '페이지를 가져오지 못했어요.'), { told: true });
+    if (!r.ok) throw Object.assign(new Error(ERRORS[(await r.json().catch(() => ({}))).error] || tr('페이지를 가져오지 못했어요.')), { told: true });
     const type = r.headers.get('x-page-type') || '';
     return { html: decode(new Uint8Array(await r.arrayBuffer()), type), type, url: r.headers.get('x-page-url') || url };
   } catch (e) {
     if (e.told || signal.aborted) throw e;
-    throw new Error(e.name === 'TimeoutError' ? ERRORS.timeout : '페이지를 가져오지 못했어요. 연결을 확인해 주세요.');
+    throw new Error(e.name === 'TimeoutError' ? ERRORS.timeout : tr('페이지를 가져오지 못했어요. 연결을 확인해 주세요.'));
   }
 }
 
@@ -106,4 +107,4 @@ export function readPage({ html, type, url }, schema) {
   if (!nodes.length) throw new Error(NONE);
   return { title, nodes: [source(url), ...nodes], cut };
 }
-const source = (url) => ({ type: 'paragraph', content: [{ type: 'text', text: '출처: ' }, { type: 'text', text: new URL(url).hostname.replace(/^www\./, ''), marks: [{ type: 'link', attrs: { href: url } }] }] });
+const source = (url) => ({ type: 'paragraph', content: [{ type: 'text', text: tr('출처') + ': ' }, { type: 'text', text: new URL(url).hostname.replace(/^www\./, ''), marks: [{ type: 'link', attrs: { href: url } }] }] });

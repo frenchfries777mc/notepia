@@ -17,8 +17,16 @@
 - `src/trash.js`: 휴지통(`#/trash`). 왼쪽 목록에는 두지 않고 메모 위쪽의 지우기 단추와 첫 화면에서 열어요. 저절로 비우지 않아요.
 - `src/connect.js`: 커넥터. 다른 앱이 내 메모를 읽고 고치게 연결하는 곳(앱 만들기, 허용 화면, 인증 신청과 ✓). `connect.html` 은 앱이 보낸 허용 요청을 받는 주소, `developers.html` 은 개발 설명서예요.
 - `server/`: 연결된 앱이 부르는 메모 API. 메모와 마크다운을 서로 바꿔요. `node server/build.mjs ../taloric/worker/knowledge/notepia.js` 로 묶어서 taloric 저장소에 넣으면 Worker 와 같이 올라가요. 편집기에 새 블록을 더해도 앱에는 `[Block](notepia:block/…)` 한 줄로 보여서 지워지지 않아요. 데이터베이스는 MCP 의 읽기에서만 내용을 끝에 따로 보여 줘요. 글로 보여 주려면 `server/note.js` 에도 더해 주세요.
-- `mcp.html` 은 AI 앱 연결 방법, `privacy.html` 은 개인정보 안내(둘 다 한국어와 영어, Claude 디렉터리에 내는 주소). 저장하거나 보내는 정보가 바뀌면 `privacy.html` 도 고쳐요.
+- `mcp.html`(AI 앱 연결 방법), `privacy.html`(개인정보 안내), `developers.html`(개발 설명서)은 `pages/` 에서 만들어요. 앞의 둘은 Claude 디렉터리에 내는 주소라 바꾸지 않아요. 틀은 `pages/*.html`, 글은 `pages/<언어>.json` 이고, `[[허용]]` 처럼 적은 말은 앱에 보이는 그 언어의 버튼 이름으로 바뀌어요. 저장하거나 보내는 정보가 바뀌면 `privacy.html` 의 글도 고쳐요.
 - `server/mcp.js`: AI 앱(Claude, ChatGPT 등)이 메모를 찾고 읽고 쓰고 지우는 MCP. 지우기는 휴지통으로 옮기기만 하고, 스스로 등록한 AI 앱만 되고 메모 API 에는 없어요. 주소는 `https://notepia.frenchfries777.com/mcp` 이고, 같은 파일로 묶여 올라가요. Cloudflare 의 Workers 경로 두 개(`notepia.frenchfries777.com/mcp`, `notepia.frenchfries777.com/.well-known/oauth-protected-resource*`)가 이 주소를 `taloric-knowledge` 로 보내요. 로그인과 등록은 API 주소가 그대로 맡아요. SQL 은 `notepia_apps` 다음에 `notepia_mcp` 를 실행해요.
+
+## 언어
+한국어, 영어, 일본어, 스페인어, 프랑스어, 독일어, 포르투갈어, 이탈리아어, 러시아어, 아랍어, 네덜란드어, 폴란드어, 스웨덴어. 기기 언어를 따르고, 없는 언어면 영어예요. 왼쪽 아래에서 바꿀 수 있어요.
+- **새 글을 더하면 모든 언어에 번역을 넣어요.** 코드에는 한국어로 적고 `tr('한국어')` 로 감싸고, `src/lang/<언어>.json` 에 번역을 넣어요. 하나라도 빠지면 `node test/lang.mjs` 가 실패해요. 규칙은 `src/i18n.js` 맨 위에 있어요.
+- 언어를 더하려면 `src/lang/` 과 `pages/` 에 파일을 넣고, `src/i18n.js` 의 `LANGS`, `lang.js` 의 `ALL`, `developers.css` 의 목록에 적어요.
+- `lang.js` 가 화면을 그리기 전에 언어를 정하고 그 언어의 번역 파일만 불러와요. 설명 페이지는 `?lang=en` 으로 언어를 정해 링크할 수 있어요.
+- 아랍어는 오른쪽에서 왼쪽으로 써요. CSS 에는 `left`, `right` 대신 `inline-start`, `inline-end` 를 써요.
+- AI 와 주고받는 글의 표시(`[사진: 이름]`)는 어느 언어에서나 한국어예요. 화면에 보일 때만 바꿔요.
 
 ## 개발
 ```

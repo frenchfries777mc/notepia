@@ -56,7 +56,14 @@ export async function saveFile(name, blob, onTap) {
 // 열어 둔 탭도 돌아왔을 때 새 버전이 나와 있으면 다시 연다. 쓰던 것이 있으면(idle 이 거짓이면) 다음에 한다
 const APP = /dist\/app\.js\?v=(\w+)/, mine = (APP.exec((document.querySelector('script[src*="dist/app.js"]') || {}).src) || [])[1];
 let checked = 0;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // 인터넷이 없어도 열리게
+// 쓰는 언어의 번역 파일을 기기에 둔다(인터넷이 없어도 이 언어로 열리게). 그만 쓰는 언어 것은 치운다
+async function keepLang() {
+  const tag = document.querySelector('script[src*="dist/lang/"]'); if (!('caches' in window)) return;
+  await navigator.serviceWorker.ready; const box = await caches.open('notepia-app');
+  if (tag && !(await box.match(tag.src))) await box.add(tag.src);
+  for (const q of await box.keys()) if (q.url.includes('dist/lang/') && !(tag && q.url.split('?')[0] === tag.src.split('?')[0])) await box.delete(q);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(keepLang).catch(() => {});   // 인터넷이 없어도 열리게
 export async function freshen(idle) {
   if (!mine || Date.now() - checked < 30000) return;
   checked = Date.now();

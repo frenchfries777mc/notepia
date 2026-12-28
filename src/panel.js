@@ -3,6 +3,7 @@ import { withResults } from './calc.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
+import { tr, isTold, labels } from './i18n.js';
 import { h, icon, toast, confirmBox } from './dom.js';
 import { ask, scan, usage, withoutAsks, mayApply } from './ai.js';
 import { Library, filesIn } from './library.js';
@@ -45,9 +46,9 @@ if (vv) {
 // AI 는 남이 쓴 메모도 읽는다. 그 글이 시켜서 내 메모 내용을 실은 주소를 만들 수 있으므로, 바깥 주소는 전체를 보여 주고 물은 뒤에만 연다
 async function outside(e) {
   const a = e.target.closest && e.target.closest('.ai-bubble a[href]'); if (!a || a.href.startsWith(webBase + '#/n/')) return;
-  e.preventDefault(); if (await confirmBox('링크 열기', a.href, '열기')) window.open(a.href, '_blank', 'noopener');
+  e.preventDefault(); if (await confirmBox(tr('링크 열기'), a.href, tr('열기'))) window.open(a.href, '_blank', 'noopener');
 }
-const STEP = { find: '메모 찾는 중…', list: '메모 찾는 중…', open: '메모 읽는 중…', file: '사진·파일 읽는 중…', write: '메모 고치는 중…' };
+const STEP = { find: tr('메모 찾는 중…'), list: tr('메모 찾는 중…'), open: tr('메모 읽는 중…'), file: tr('사진·파일 읽는 중…'), write: tr('메모 고치는 중…') };
 
 export class AiPanel {
   constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
@@ -59,17 +60,17 @@ export class AiPanel {
     this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));
     this.stage = h('div', { class: 'ai-stage' }, this.empty, this.log);
     this.cardText = h('span', { class: 'ai-card-t' });
-    this.card = h('div', { class: 'ai-card', role: 'group', 'aria-label': '선택한 글', hidden: true }, h('span', { class: 'dim' }, '선택'), this.cardText,
-      h('button', { type: 'button', 'aria-label': '선택한 글 빼기', onclick: () => { this.pick(null); this.input.focus(); } }, '×'));
-    this.input = h('textarea', { rows: '1', maxlength: '3000', placeholder: '메시지를 입력하세요', 'aria-label': '메시지', oninput: () => this.fit() });
+    this.card = h('div', { class: 'ai-card', role: 'group', 'aria-label': tr('선택한 글'), hidden: true }, h('span', { class: 'dim' }, tr('선택|글')), this.cardText,
+      h('button', { type: 'button', 'aria-label': tr('선택한 글 빼기'), onclick: () => { this.pick(null); this.input.focus(); } }, '×'));
+    this.input = h('textarea', { rows: '1', maxlength: '3000', placeholder: tr('메시지를 입력하세요'), 'aria-label': tr('메시지'), oninput: () => this.fit() });
     this.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!this.abort) this.send(); } });
     this.sendBtn = h('button', { class: 'ai-send' });
     this.left = h('span', { class: 'ai-use', role: 'img', hidden: true });   // 오늘 남은 양: 탈로릭 설정의 동그란 게이지(js/usage.js)와 같은 모양
     this.left.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="14"/><circle class="fg" cx="18" cy="18" r="14" pathLength="100" transform="rotate(-90 18 18)"/></svg>';
     this.clearBtn = h('button', { type: 'button', class: 'ghost', onclick: () => this.clear() });
-    this.el = h('section', { class: 'ai', hidden: true, 'aria-label': '탈로릭' },
+    this.el = h('section', { class: 'ai', hidden: true, 'aria-label': tr('탈로릭') },
       h('header', {}, h('img', { class: 'logo-l', src: 'img/logo-light-360.png', alt: 'Taloric' }), h('img', { class: 'logo-d', src: 'img/logo-dark-360.png', alt: 'Taloric' }), this.left, this.clearBtn,
-        h('button', { type: 'button', class: 'ghost', 'aria-label': '대화창 닫기', onclick: () => { this.close(); remember(false); } }, icon('close'))),
+        h('button', { type: 'button', class: 'ghost', 'aria-label': tr('대화창 닫기'), onclick: () => { this.close(); remember(false); } }, icon('close'))),
       this.stage,
       h('form', { class: 'ai-composer', onsubmit: (e) => { e.preventDefault(); if (this.abort) this.halt(); else this.send(); } }, this.card, h('div', { class: 'ai-pill' }, this.input, this.sendBtn)));
     this.tab = h('button', { type: 'button', class: 'ai-tab', 'aria-label': 'AI', onclick: () => this.toggle() }, h('img', { src: 'img/taloric.svg', alt: '' }), 'AI');   // 닫혀 있을 때 오른쪽 가장자리에 남는 탭
@@ -94,7 +95,7 @@ export class AiPanel {
   halt() { if (this.abort) this.abort.abort(); }
   setLeft(v) {
     if (v == null) return; left = v; leftAt = Date.now();
-    const p = v <= 0 ? 0 : Math.min(100, Math.max(1, Math.round(v * 100))), label = '오늘 ' + p + '% 남음';   // 조금이라도 남았으면 0% 로 보이지 않게
+    const p = v <= 0 ? 0 : Math.min(100, Math.max(1, Math.round(v * 100))), label = tr('오늘 {0}% 남음', p);   // 조금이라도 남았으면 0% 로 보이지 않게
     this.left.className = 'ai-use' + (p <= 0 ? ' out' : p <= 20 ? ' low' : ''); this.left.querySelector('.fg').setAttribute('stroke-dasharray', p + ' 100');
     this.left.title = label; this.left.setAttribute('aria-label', label); this.left.hidden = false;
   }
@@ -102,10 +103,10 @@ export class AiPanel {
   fit() { const i = this.input; i.style.height = 'auto'; i.style.height = i.scrollHeight + 'px'; this.sync(); }
   sync() {
     const busy = !!this.abort;
-    this.sendBtn.replaceChildren(icon(busy ? 'stop' : 'send')); this.sendBtn.setAttribute('aria-label', busy ? '멈추기' : '보내기'); this.sendBtn.disabled = !busy && !this.input.value.trim();
+    this.sendBtn.replaceChildren(icon(busy ? 'stop' : 'send')); this.sendBtn.setAttribute('aria-label', busy ? tr('멈추기') : tr('보내기')); this.sendBtn.disabled = !busy && !this.input.value.trim();
     this.empty.hidden = !!this.log.childElementCount; this.clearBtn.hidden = !this.log.childElementCount; this.unsure();
   }
-  unsure() { clearTimeout(this.sureT); this.sure = false; this.clearBtn.replaceChildren(icon('trash')); this.clearBtn.setAttribute('aria-label', '대화 지우기'); this.clearBtn.classList.remove('sure'); }
+  unsure() { clearTimeout(this.sureT); this.sure = false; this.clearBtn.replaceChildren(icon('trash')); this.clearBtn.setAttribute('aria-label', tr('대화 지우기')); this.clearBtn.classList.remove('sure'); }
   // 이 기기에만 있는 말을 올리고, 다른 기기에서 나눈 말을 받아 온다
   async pull() {
     if (noServer || !this.uid || this.abort || this.local) return;
@@ -129,7 +130,7 @@ export class AiPanel {
     this.sync(); if (low) this.down();
   }
   async clear() {
-    if (!this.sure) { this.sure = true; this.clearBtn.replaceChildren('지우기'); this.clearBtn.classList.add('sure'); this.sureT = setTimeout(() => this.unsure(), 3000); return; }
+    if (!this.sure) { this.sure = true; this.clearBtn.replaceChildren(tr('지우기')); this.clearBtn.classList.add('sure'); this.sureT = setTimeout(() => this.unsure(), 3000); return; }
     this.halt(); this.gen++;
     if (!noServer && !this.local) try { await this.rpc('chat_clear', { p_note: this.note }); } catch (e) { if (e.code === 'setup') noServer = true; else { this.unsure(); toast(e.message); return; } }
     this.gen++; this.chat = []; this.items.clear(); this.log.replaceChildren(); try { localStorage.removeItem(this.key); } catch (e) { /* 저장소를 못 쓰는 브라우저 */ } this.sync();
@@ -137,11 +138,11 @@ export class AiPanel {
 
   // 메모에서 고른 글을 입력창 위에 붙인다
   open({ from, to }) { if (!this.show()) return false; remember(true); this.pick({ ...selectionOf(this.editor, from, to), at: anchor(this.editor, from, to) }); this.input.focus(); return true; }
-  pick(sel) { this.sel = sel; this.card.hidden = !sel; this.cardText.textContent = sel ? sel.md.replace(/\s+/g, ' ').slice(0, 300) : ''; }
+  pick(sel) { this.sel = sel; this.card.hidden = !sel; this.cardText.textContent = sel ? labels(sel.md).replace(/\s+/g, ' ').slice(0, 300) : ''; }
 
   bubble(m) {
     const b = h('div', { class: 'ai-bubble' }), me = m.r === 'me';
-    if (me) b.append(...(m.q ? [h('div', { class: 'ai-quote' }, h('mark', {}, m.q))] : []), m.t); else b.innerHTML = toHtml(m.t);   // toHtml 이 DOMPurify 로 거른다
+    if (me) b.append(...(m.q ? [h('div', { class: 'ai-quote' }, h('mark', {}, labels(m.q)))] : []), m.t); else b.innerHTML = toHtml(m.t);   // toHtml 이 DOMPurify 로 거른다
     const item = h('article', { class: me ? 'me' : 'bot' }, !me && h('img', { class: 'ai-face', src: 'img/taloric.svg', alt: '' }), b);
     this.log.append(item); return { item, b };
   }
@@ -149,7 +150,7 @@ export class AiPanel {
   // 새 메모를 만들고 주소를 돌려준다
   async make({ title, md }) { const id = await makeNote({ editor: this.editor, rpc: this.rpc, title, md: this.lib.links(md, webBase) }); this.onNote(); return webBase + '#/n/' + id; }
   undoBtn(undo) {
-    const b = h('button', { type: 'button', onclick: () => { if (undo()) { b.remove(); toast('되돌렸어요.'); } else toast('그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.'); } }, '되돌리기');
+    const b = h('button', { type: 'button', onclick: () => { if (undo()) { b.remove(); toast(tr('되돌렸어요.')); } else toast(tr('그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.')); } }, tr('되돌리기'));
     return b;
   }
   // todo { label, run }: 아직 하지 않은 고치기, undo: 이미 고친 것을 되돌리는 함수
@@ -157,13 +158,13 @@ export class AiPanel {
     const can = this.editor.isEditable;
     const make = note && h('button', { type: 'button', class: 'on', onclick: async () => {   // 부탁한 것인지 확실하지 않거나 만들지 못했을 때만 보인다
       make.disabled = true;
-      try { const url = await this.make(note), go = h('button', { type: 'button', class: 'on', onclick: () => { location.href = url; } }, '새 메모 열기'); make.replaceWith(go); } catch (e) { toast(e.message); make.disabled = false; }
-    } }, '새 메모 만들기');
+      try { const url = await this.make(note), go = h('button', { type: 'button', class: 'on', onclick: () => { location.href = url; } }, tr('새 메모 열기')); make.replaceWith(go); } catch (e) { toast(e.message); make.disabled = false; }
+    } }, tr('새 메모 만들기'));
     const go = can && todo && h('button', { type: 'button', class: 'on', onclick: () => { try { go.replaceWith(this.undoBtn(todo.run())); } catch (e) { toast(e.message); } } }, todo.label);
     if (undo) { item.append(h('div', { class: 'ai-acts' }, make, this.undoBtn(undo))); return; }
     item.append(h('div', { class: 'ai-acts' }, make, go,
-      can && !todo && h('button', { type: 'button', onclick: () => { insertBelow(this.editor, below(), text); toast('메모에 넣었어요.'); } }, '메모에 넣기'),
-      h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(text).then(() => toast('복사했어요.'), () => toast('복사하지 못했어요.')) }, '복사')));
+      can && !todo && h('button', { type: 'button', onclick: () => { insertBelow(this.editor, below(), text); toast(tr('메모에 넣었어요.')); } }, tr('메모에 넣기')),
+      h('button', { type: 'button', onclick: () => navigator.clipboard.writeText(text).then(() => toast(tr('복사했어요.')), () => toast(tr('복사하지 못했어요.'))) }, tr('복사'))));
   }
 
   send() {
@@ -176,13 +177,13 @@ export class AiPanel {
       return undo;
     };
     this.input.value = '';
-    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, '생각하는 중…', (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, filesIn(this.editor.getJSON())), who: this.who }, on, step, signal),
+    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, filesIn(this.editor.getJSON())), who: this.who }, on, step, signal),
       { apply, show: (ops) => preview(ops, snap, sel), below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   scan(photo, after) {
     if (!this.show()) return;
     const at = anchor(this.editor, after() - 1, after());
-    this.run({ r: 'me', t: '글자 읽기', q: '사진: ' + (photo.name || '이름 없음') }, '사진 읽는 중…', (on, signal) => scan(photo.path, on, signal), { below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
+    this.run({ r: 'me', t: tr('글자 읽기'), q: tr('사진') + ': ' + (photo.name || tr('이름 없음')) }, tr('사진 읽는 중…'), (on, signal) => scan(photo.path, on, signal), { below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   async run(mine, label, job, act) {
     this.halt();
@@ -202,16 +203,16 @@ export class AiPanel {
     try {
       const r = await job((t) => { text = t; if (!raf) raf = requestAnimationFrame(draw); }, abort.signal, (list) => { cancelAnimationFrame(raf); raf = 0; text = ''; waiting(STEP[list[0].kind]); });
       cancelAnimationFrame(raf); this.setLeft(r.left);
-      const ops = r.ops || []; let failed = r.failed || (r.blind ? '메모에서 읽지 못한 부분은 고치지 않았어요.' : ''), note = r.note, undo = null, lead = r.out; text = r.text;
+      const ops = r.ops || []; let failed = r.failed || (r.blind ? tr('메모에서 읽지 못한 부분은 고치지 않았어요.') : ''), note = r.note, undo = null, lead = r.out; text = r.text;
       if (ops.length) {
-        if (!r.failed && this.editor.isEditable && mayApply(ops, r.may)) try { undo = act.apply(ops); } catch (e) { if (!/[가-힣]/.test(e.message)) console.error(e); failed = /[가-힣]/.test(e.message) ? e.message : '메모에 넣지 못했어요.'; }
+        if (!r.failed && this.editor.isEditable && mayApply(ops, r.may)) try { undo = act.apply(ops); } catch (e) { if (!isTold(e)) console.error(e); failed = isTold(e) ? e.message : tr('메모에 넣지 못했어요.'); }
         lead = undo ? r.out || doneText(ops) : act.show(ops);   // 하지 않은 일을 했다고 말하지 않는다
         text = [lead, note && r.text.slice(r.out.length).trim()].filter(Boolean).join('\n\n');
       } else if (r.blind) text = lead = '';
-      if (note && r.sure) try { const url = await this.make(note); text = [lead, '[' + (note.title.replace(/[[\]\\]/g, ' ').trim() || '제목 없음') + '](' + url + ')'].filter(Boolean).join('\n\n'); note = null; } catch (e) { failed = e.message; }
+      if (note && r.sure) try { const url = await this.make(note); text = [lead, '[' + (note.title.replace(/[[\]\\]/g, ' ').trim() || tr('제목 없음')) + '](' + url + ')'].filter(Boolean).join('\n\n'); note = null; } catch (e) { failed = e.message; }
       if (!shown()) { bad(failed); return; }
       draw(); const said = shown(); add({ r: 'ai', t: said }, item);
-      const hint = [r.partial && '메모가 길어서 앞부분만 읽었어요.', r.cut && !undo && '답이 길어서 중간에 끊겼어요.'].filter(Boolean).join(' ');
+      const hint = [r.partial && tr('메모가 길어서 앞부분만 읽었어요.'), r.cut && !undo && tr('답이 길어서 중간에 끊겼어요.')].filter(Boolean).join(' ');
       if (hint) item.append(h('p', { class: 'dim' }, hint));
       if (failed) item.append(h('p', { class: 'error' }, failed));
       this.acts(item, said, { ...act, note, undo, todo: ops.length > 0 && !undo && { label: doText(ops), run: () => act.apply(ops) } });

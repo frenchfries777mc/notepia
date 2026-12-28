@@ -1,0 +1,128 @@
+<h1>{{d.title}}</h1>
+<p>{{d.lead}}</p>
+<ol>
+<li>{{d.1}}</li>
+<li>{{d.2}}</li>
+<li>{{d.3}}</li>
+</ol>
+
+<h2>{{d.h1}}</h2>
+<p>{{d.auth}}</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state={{d.xstate}}
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>{{d.name}}</th><th>{{d.desc}}</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>{{d.p1}}</td></tr><tr><td><code>redirect_uri</code></td><td>{{d.p2}}</td></tr><tr><td><code>scope</code></td><td>{{d.p3}}</td></tr><tr><td><code>state</code></td><td>{{d.p4}}</td></tr><tr><td><code>code_challenge</code></td><td>{{d.p5}}</td></tr></tbody></table></div>
+<p>{{d.back}}</p>
+
+<h2>{{d.h2}}</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>{{d.token}}</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>{{d.h3}}</h3>
+<p>{{d.refresh}}</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>[[연결 끊기]]</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>{{d.h4}}</h2>
+<p>{{d.api}}</p>
+<div class="wide"><table><thead><tr><th>{{d.req}}</th><th>{{t.does}}</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>{{d.r1}}</td></tr><tr><td><code>GET /notes</code></td><td>{{d.r2}}</td></tr><tr><td><code>GET /notes/{id}</code></td><td>{{d.r3}}</td></tr><tr><td><code>POST /notes</code></td><td>{{d.r4}}</td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>{{d.r5}}</td></tr></tbody></table></div>
+<p>{{d.no}}</p>
+<h3>{{d.h5}}</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "{{d.xtitle}}",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# {{d.xhead}}\n\n- [ ] {{d.xtodo}}"
+}</code></pre>
+<h3>{{d.h6}}</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] {{d.xnew}}" }</code></pre>
+<h3>{{d.h7}}</h3>
+<p>{{d.edit}}</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# {{d.xhead}}\n\n- [x] {{d.xtodo}}" }</code></pre>
+<p>{{d.409}}</p>
+
+<h2>{{d.h8}}</h2>
+<ul>
+<li>{{d.m1}}</li>
+<li>{{d.m2}}</li>
+<li>{{d.m3}}</li>
+<li>{{d.m4}}</li>
+<li>{{d.m5}}</li>
+</ul>
+
+<h2>MCP</h2>
+<p>{{d.mcp1}}</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>{{d.mcp2}}</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>{{t.tool}}</th><th>{{t.does}}</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>{{d.t1}}</td></tr><tr><td><code>read_note</code></td><td>{{t.2}}</td></tr><tr><td><code>create_note</code></td><td>{{t.3}}</td></tr><tr><td><code>append_to_note</code></td><td>{{t.4}}</td></tr><tr><td><code>edit_note</code></td><td>{{t.5}}</td></tr><tr><td><code>rewrite_note</code></td><td>{{d.t6}}</td></tr><tr><td><code>delete_note</code></td><td>{{d.t7}}</td></tr></tbody></table></div>
+
+<h2>{{d.h9}}</h2>
+<p>{{d.err}}</p>
+<div class="wide"><table><thead><tr><th>{{d.status}}</th><th>error</th><th>{{d.mean}}</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>{{d.e1}}</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>{{d.e2}}</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>{{d.e3}}</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>{{d.e4}}</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>{{d.e5}}</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>{{d.e6}}</td></tr><tr><td>404</td><td><code>not_found</code></td><td>{{d.e7}}</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>{{d.e8}}</td></tr><tr><td>413</td><td><code>too_big</code></td><td>{{d.e9}}</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>{{d.e10}}</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>{{d.e11}}</td></tr></tbody></table></div>
+
+<h2>{{d.h10}}</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>[[인증]] ✓</h2>
+<p>{{d.verify}}</p>

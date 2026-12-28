@@ -1,6 +1,7 @@
 // 메모 잠금. 막는 일은 DB 가 한다(notepia_role, notepia_need): 잠긴 메모는 열기 전에는 본문, 이전 버전, 파일, 대화를 주지 않는다.
 // 여기서는 비밀번호와 지문·얼굴을 받아 여는 일과, 열어 둔 동안 늘리고 자리를 비우면 닫는 일을 맡는다.
 // 지문·얼굴은 패스키(WebAuthn)의 PRF 로 한다. 기기가 지문을 확인한 뒤에만 내주는 비밀값이 비밀번호를 대신하므로, 화면을 속여서는 열 수 없다.
+import { tr, locale } from './i18n.js';
 import { h, icon, dialog, toast } from './dom.js';
 import { toB64, fromB64 } from './sync.js';
 
@@ -49,62 +50,62 @@ const quit = (e) => e.name === 'NotAllowedError' || e.name === 'AbortError';   /
 // ---------- 비밀번호 칸 ----------
 const norm = (s) => s.normalize('NFC');   // 맥과 윈도우가 한글을 다르게 담는다
 const field = (label, auto) => h('input', { type: 'password', placeholder: label, 'aria-label': label, autocomplete: auto || 'off', maxlength: '64' });
-const span = (s) => (s < 60 ? s + '초' : s < 3600 ? Math.ceil(s / 60) + '분' : '1시간');
-const wrong = (r) => (r.wait ? '여러 번 틀렸어요. ' + span(r.wait) + ' 뒤에 다시 해 주세요.' : '비밀번호가 맞지 않아요.');
+const span = (s) => (s < 60 ? tr('{0}초', s) : s < 3600 ? tr('{0}분', Math.ceil(s / 60)) : tr('1시간'));
+const wrong = (r) => (r.wait ? tr('여러 번 틀렸어요. {0} 뒤에 다시 해 주세요.', span(r.wait)) : tr('비밀번호가 맞지 않아요.'));
 // 비밀번호를 정하는 칸. old 가 참이면 지금 비밀번호도 받는다. done(새 비밀번호)
 function passForm(rpc, { old, action, done }) {
-  const was = old && field('지금 비밀번호'), a = field('새 비밀번호', 'new-password'), b = field('새 비밀번호 다시', 'new-password'), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary' }, action);
+  const was = old && field(tr('지금 비밀번호')), a = field(tr('새 비밀번호'), 'new-password'), b = field(tr('새 비밀번호 다시'), 'new-password'), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary' }, action);
   return h('form', { class: 'lock-form', onsubmit: async (e) => {
     e.preventDefault(); if (go.disabled) return; err.textContent = ''; const v = norm(a.value);
-    if ([...v].length < 4) { err.textContent = '네 글자 이상으로 정해 주세요.'; return; }
-    if (new TextEncoder().encode(v).length > 72) { err.textContent = '비밀번호가 너무 길어요.'; return; }
-    if (v !== norm(b.value)) { err.textContent = '두 비밀번호가 서로 달라요.'; return; }
+    if ([...v].length < 4) { err.textContent = tr('네 글자 이상으로 정해 주세요.'); return; }
+    if (new TextEncoder().encode(v).length > 72) { err.textContent = tr('비밀번호가 너무 길어요.'); return; }
+    if (v !== norm(b.value)) { err.textContent = tr('두 비밀번호가 서로 달라요.'); return; }
     go.disabled = true;
     try { const r = await rpc('lock_password', { p_new: v, p_old: was ? norm(was.value) : null }); if (!r.ok) err.textContent = wrong(r); else await done(v); } catch (x) { err.textContent = x.message; } finally { go.disabled = false; }
   } }, was, a, b, err, h('div', { class: 'row end' }, go));
 }
 export function passwordBox(locks, { old, done }) {
-  const d = dialog(old ? '비밀번호 바꾸기' : '잠금 비밀번호', passForm(locks.rpc, { old, action: old ? '바꾸기' : '정하기', done: async (v) => { await done(v, d); } }));
+  const d = dialog(old ? tr('비밀번호 바꾸기') : tr('잠금 비밀번호'), passForm(locks.rpc, { old, action: old ? tr('바꾸기') : tr('정하기'), done: async (v) => { await done(v, d); } }));
   return d;
 }
 // 지문·얼굴 켜기. 비밀번호를 방금 받았으면(password) 바로 켤 수 있다
 export async function fingerBox(locks, { uid, name, password, dlg }) {
   if (!(await canFinger())) { if (dlg) dlg.close(); return; }
-  const pw = password == null && field('비밀번호'), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary' }, '켜기');
+  const pw = password == null && field(tr('비밀번호')), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary' }, tr('켜기'));
   if (dlg) dlg.close();
-  const d = dialog('지문·얼굴로 열기', h('form', { class: 'lock-form', onsubmit: async (e) => {
+  const d = dialog(tr('지문·얼굴로 열기'), h('form', { class: 'lock-form', onsubmit: async (e) => {
     e.preventDefault(); if (go.disabled) return; go.disabled = true; err.textContent = '';
     try {
       const k = await enroll(uid, name, locks.keys);
-      if (!k.secret) { err.textContent = '이 기기나 브라우저에서는 쓸 수 없어요. 비밀번호로 열어 주세요.'; return; }
+      if (!k.secret) { err.textContent = tr('이 기기나 브라우저에서는 쓸 수 없어요. 비밀번호로 열어 주세요.'); return; }
       const r = await locks.rpc('lock_key', { p_cred: k.id, p_secret: k.secret, p_password: pw ? norm(pw.value) : password });
       if (!r.ok) { err.textContent = wrong(r); return; }
-      remember(k.id); await locks.load(); d.close(); toast('이제 지문이나 얼굴로 열 수 있어요.');
-    } catch (x) { if (!quit(x)) { err.textContent = x.code ? x.message : '켜지 못했어요.'; if (!x.code) console.warn(x); } } finally { go.disabled = false; }
-  } }, pw, err, h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, '나중에'), go)));
+      remember(k.id); await locks.load(); d.close(); toast(tr('이제 지문이나 얼굴로 열 수 있어요.'));
+    } catch (x) { if (!quit(x)) { err.textContent = x.code ? x.message : tr('켜지 못했어요.'); if (!x.code) console.warn(x); } } finally { go.disabled = false; }
+  } }, pw, err, h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, tr('나중에')), go)));
 }
 export async function dropFinger(locks) { const id = locks.finger; if (!id) return; await locks.rpc('lock_key_drop', { p_cred: id }); remember(null); await locks.load(); }
 
 // ---------- 잠긴 화면 ----------
 // done(열쇠): 열렸을 때. before(): 앞서 닫던 일이 끝나기를 기다린다
 export function lockView({ locks, id, title, done, before }) {
-  const pw = field('비밀번호', 'current-password'), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary wide' }, '열기'), forgot = h('div', { class: 'forgot' });
+  const pw = field(tr('비밀번호'), 'current-password'), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { class: 'primary wide' }, tr('열기')), forgot = h('div', { class: 'forgot' });
   const open = async (args) => {
     err.textContent = ''; go.disabled = true;
-    try { await before(); const r = await locks.rpc('unlock', { p_note: id, ...args }); if (r.ok) await done(r.key); else { err.textContent = args.p_secret ? '이 지문으로는 열 수 없어요. 비밀번호로 열어 주세요.' : wrong(r); pw.select(); } } catch (e) { err.textContent = e.code ? e.message : '메모를 열지 못했어요.'; if (!e.code) console.error(e); } finally { go.disabled = false; }
+    try { await before(); const r = await locks.rpc('unlock', { p_note: id, ...args }); if (r.ok) await done(r.key); else { err.textContent = args.p_secret ? tr('이 지문으로는 열 수 없어요. 비밀번호로 열어 주세요.') : wrong(r); pw.select(); } } catch (e) { err.textContent = e.code ? e.message : tr('메모를 열지 못했어요.'); if (!e.code) console.error(e); } finally { go.disabled = false; }
   };
   const finger = locks.finger && h('button', { type: 'button', class: 'wide', onclick: async () => {
-    let k; try { k = await ask([locks.finger]); } catch (e) { if (!quit(e)) { console.warn(e); err.textContent = '지문을 확인하지 못했어요. 비밀번호로 열어 주세요.'; } return; }
-    if (k.secret) await open({ p_secret: k.secret }); else err.textContent = '지문을 확인하지 못했어요. 비밀번호로 열어 주세요.';
-  } }, icon('finger'), '지문·얼굴로 열기');
+    let k; try { k = await ask([locks.finger]); } catch (e) { if (!quit(e)) { console.warn(e); err.textContent = tr('지문을 확인하지 못했어요. 비밀번호로 열어 주세요.'); } return; }
+    if (k.secret) await open({ p_secret: k.secret }); else err.textContent = tr('지문을 확인하지 못했어요. 비밀번호로 열어 주세요.');
+  } }, icon('finger'), tr('지문·얼굴로 열기'));
   const drawForgot = () => {
     const at = locks.resetAt && Date.parse(locks.resetAt);
-    if (at && at <= Date.now()) forgot.replaceChildren(h('button', { type: 'button', class: 'ghost', onclick: () => passwordBox(locks, { done: async (v, d) => { d.close(); await locks.load(); await open({ p_password: v }); } }) }, '새 비밀번호 정하기'));
-    else if (at) forgot.replaceChildren(h('p', { class: 'dim' }, new Date(at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '부터 새 비밀번호를 정할 수 있어요.'));
+    if (at && at <= Date.now()) forgot.replaceChildren(h('button', { type: 'button', class: 'ghost', onclick: () => passwordBox(locks, { done: async (v, d) => { d.close(); await locks.load(); await open({ p_password: v }); } }) }, tr('새 비밀번호 정하기')));
+    else if (at) forgot.replaceChildren(h('p', { class: 'dim' }, tr('{0}부터 새 비밀번호를 정할 수 있어요.', new Date(at).toLocaleString(locale, { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))));
     else forgot.replaceChildren(h('button', { type: 'button', class: 'ghost dim', onclick: () => {
-      const d = dialog('비밀번호를 잊었어요', h('p', {}, '하루 뒤에 새 비밀번호를 정할 수 있어요. 그 전에 메모를 열면 취소돼요.'), h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, '취소'),
-        h('button', { type: 'button', class: 'primary', onclick: async () => { try { locks.resetAt = await locks.rpc('lock_forgot'); d.close(); drawForgot(); } catch (e) { toast(e.message); } } }, '신청')));
-    } }, '비밀번호를 잊었어요'));
+      const d = dialog(tr('비밀번호를 잊었어요'), h('p', {}, tr('하루 뒤에 새 비밀번호를 정할 수 있어요. 그 전에 메모를 열면 취소돼요.')), h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, tr('취소')),
+        h('button', { type: 'button', class: 'primary', onclick: async () => { try { locks.resetAt = await locks.rpc('lock_forgot'); d.close(); drawForgot(); } catch (e) { toast(e.message); } } }, tr('신청|비밀번호'))));
+    } }, tr('비밀번호를 잊었어요')));
   };
   drawForgot();
   return [icon('lock'), h('h1', {}, title), h('div', { class: 'login' }, h('form', { onsubmit: (e) => { e.preventDefault(); if (pw.value && !go.disabled) open({ p_password: norm(pw.value) }); } }, pw, err, go), finger, forgot)];

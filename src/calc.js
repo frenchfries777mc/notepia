@@ -1,5 +1,6 @@
 // 표 계산: 칸에 "=합계" 나 "=평균" 만 있으면 위쪽(또는 "(왼쪽)")의 숫자를 셈해 보여 준다.
 // 문서에는 식만 글자로 두고 답은 화면에서만 그린다. 그래서 함께 고쳐도 답끼리 부딪히지 않고, 숫자나 줄이 바뀌면 답도 따라 바뀐다.
+import { tr as say, lang } from './i18n.js';
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -34,12 +35,12 @@ const round = (v, dec) => Number(Number(v.toPrecision(15)).toFixed(Math.min(dec,
 export function reckon(name, list, left = 0) {
   let nums = list; const one = (key, xs) => new Set(xs.map(key).filter((k) => k && k !== '|')).size < 2;
   if (new Set(nums.map(same)).size > 1) { nums = nums.filter((x) => !LABEL.test(x.unit)); left += list.filter((x) => LABEL.test(x.unit) && !x.head).length; }
-  const note = left ? ' (' + left + '칸 제외)' : '';
+  const note = left ? ' ' + say('({0}칸 제외)', left) : '';
   if (!nums.length) return { text: (name === '합계' ? '0' : '–') + note, num: null };
   const plain = nums.some((x) => same(x) === '|'), as = nums.find((x) => same(x) !== '|') || nums[0];
   let { cash, word, unit } = as;
   if (!one(same, nums) || (plain && word)) {   // "3만원" 과 "5,000원" 처럼 적는 법이 다르면 원래 크기로 맞춘다
-    if (!one(base, nums)) return { text: '단위가 달라요', num: null, bad: true };
+    if (!one(base, nums)) return { text: say('단위가 달라요'), num: null, bad: true };
     nums = nums.map((x) => ({ ...x, v: round(x.v * 10 ** x.ten, x.dec), dec: Math.max(0, x.dec - x.ten) }));
     cash = word = ''; unit = base(nums.find(base) || nums[0]); if (/^[$€¥£]$/.test(unit)) { cash = unit; unit = ''; }
   }
@@ -106,7 +107,7 @@ export const putCalc = (name) => ({ tr, state, dispatch }) => {
     const at = tableStart + posAt(row, col), p = state.schema.nodes.paragraph.create(null, state.schema.text(text));
     tr.replaceWith(at + 1, at + 1 + cellAt(row, col).content.size, p); if (go) tr.setSelection(TextSelection.create(tr.doc, at + 2 + text.length)); return true;
   };
-  const code = (dir) => '=' + name + (dir === LEFT ? '(왼쪽)' : ''), single = posAt(top, left) === posAt(bottom - 1, right - 1), { has } = reader(table);
+  const code = (dir) => (lang === 'ko' ? '=' + name + (dir === LEFT ? '(왼쪽)' : '') : (name === '합계' ? '=sum' : '=average') + (dir === LEFT ? '(left)' : '')), single = posAt(top, left) === posAt(bottom - 1, right - 1), { has } = reader(table);
   if (single) {
     const cell = cellAt(top, left), f = formulaOf(cell);
     if (f) return write(top, left, code(f.dir), true);
@@ -126,7 +127,7 @@ export const putCalc = (name) => ({ tr, state, dispatch }) => {
   if (!last || !cols.every((c) => map.findCell(posAt(last, c)).left === c && blank(cellAt(last, c)))) {
     addRow(tr, rect, map.height); table = tr.doc.nodeAt(tableStart - 1); map = TableMap.get(table); last++;
     for (const c of cols.reverse()) write(last, c, code(UP));
-    if (left) write(last, 0, name);   // 새로 만든 줄에는 이름을 적어 둔다
+    if (left) write(last, 0, say(name));   // 새로 만든 줄에는 이름을 적어 둔다
     return true;
   }
   for (const c of cols.reverse()) write(last, c, code(UP));

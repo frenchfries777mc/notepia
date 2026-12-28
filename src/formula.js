@@ -1,9 +1,10 @@
 // 그래프로 그릴 식 읽기. 손으로 친 식(y = x^2/3, sin 2x, √x)과 LaTeX 를 모두 받아 계산하는 함수로 바꾼다. 글을 코드로 실행하지 않는다.
+import { tr } from './i18n.js';
 const FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sec: (v) => 1 / Math.cos(v), csc: (v) => 1 / Math.sin(v), cot: (v) => 1 / Math.tan(v), asin: Math.asin, acos: Math.acos, atan: Math.atan, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, ln: Math.log, log: Math.log10, exp: Math.exp, floor: Math.floor, ceil: Math.ceil, sgn: Math.sign };
 const ALIAS = { arcsin: 'asin', arccos: 'acos', arctan: 'atan', cosec: 'csc', abs: 'abs', sqrt: 'sqrt', cbrt: 'cbrt', pi: 'π' };
 const INVERSE = { sin: 'asin', cos: 'acos', tan: 'atan' }, TRIG = /^(sin|cos|tan|sec|csc|cot)$/;
 const NAMES = [...Object.keys(FN), ...Object.keys(ALIAS)].sort((a, b) => b.length - a.length);
-const BAD = '식을 읽을 수 없어요.', MAX = 300;
+const BAD = tr('식을 읽을 수 없어요.'), MAX = 300;
 const fail = (m = BAD) => { throw Object.assign(new Error(m), { code: 'formula' }); };
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁽⁾ˣⁿ', SUP_TO = '0123456789+-()xn';
 
@@ -20,7 +21,7 @@ function tokens(src) {
     .replace(/\\[dtc]frac(?![a-z])/g, '\\frac').replace(/\\frac\s*(\d)\s*(\d)/g, '\\frac{$1}{$2}').replace(/\\(frac|sqrt)\s*(\d)/g, '\\$1{$2}')
     .replace(/\\(?:text|mathrm|operatorname|mathit)\s*\{([^{}]*)\}/g, ' $1 ').replace(/\\(?:cdot|times|ast)(?![a-z])/g, '*').replace(/\\div(?![a-z])/g, '/').replace(/\\(?:displaystyle|limits|quad|qquad|,|;|:|!| )/g, ' ')
     .replace(/\\(?:le|ge|leq|geq|lt|gt|ne|neq)(?![a-z])/g, '<').replace(/\\lfloor(?![a-z])/g, '⌊').replace(/\\rfloor(?![a-z])/g, '⌋').replace(/\\([a-zA-Z]+)/g, (_, w) => ' ' + (w === 'frac' ? '⊘' : w) + ' ').replace(/~/g, ' ');
-  if (/[<>≤≥≠]/.test(s)) fail('부등식은 그릴 수 없어요.');
+  if (/[<>≤≥≠]/.test(s)) fail(tr('부등식은 그릴 수 없어요.'));
   const out = [];
   for (let i = 0, gap = false; i < s.length;) {
     const c = s[i], put = (k, v, n) => { out.push({ k, v, gap }); gap = false; i += n; };
@@ -79,8 +80,8 @@ function parse(t) {
       case '(': return inside(')'); case '{': return inside('}'); case '⟨': return { t: 'abs', a: inside('⟩') }; case '⌊': return { t: 'fn', n: 'floor', a: inside('⌋') };
       case '|': { bars++; const e = sum(); bars--; eat('|'); return { t: 'abs', a: e }; }
       case '⊘': { eat('{'); const a = inside('}'); eat('{'); return { t: '/', a, b: inside('}') }; }
-      case '[': return fail('[ ] 대신 ( ) 나 floor( ) 를 써 주세요.');
-      case 'id': if (x.v === 'x' || x.v === 'y') return { t: 'var', n: x.v }; if (x.v === 'e' || x.v === 'π') return { t: 'const', n: x.v }; return fail(x.v + ' 값을 알 수 없어요. x와 y만 쓸 수 있어요.');
+      case '[': return fail(tr('[ ] 대신 ( ) 나 floor( ) 를 써 주세요.'));
+      case 'id': if (x.v === 'x' || x.v === 'y') return { t: 'var', n: x.v }; if (x.v === 'e' || x.v === 'π') return { t: 'const', n: x.v }; return fail(tr('{0} 값을 알 수 없어요. x와 y만 쓸 수 있어요.', x.v));
       default: return fail();
     }
   }
@@ -147,13 +148,13 @@ function write(e, tex) {
 
 // 식 한 줄 → { kind, f, tex, text, trig }. kind: 'y' 는 y=f(x), 'x' 는 x=f(y), 'xy' 는 f(x,y)=0
 export function formula(src) {
-  if (!String(src).trim() || src.length > MAX) fail(src.length > MAX ? '식이 너무 길어요.' : BAD);
+  if (!String(src).trim() || src.length > MAX) fail(src.length > MAX ? tr('식이 너무 길어요.') : BAD);
   let t = tokens(src), name = 'y', eq = t.findIndex((x) => x.k === '=');
   const header = (a) => a.length === 4 && a[0].k === 'id' && !/^[xyeπ]$/.test(a[0].v) && a[1].k === '(' && a[2].v === 'x' && a[3].k === ')';
   if (eq === 1 && t[0].v === 'y' && header(t.slice(2, 6)) && t[6] && t[6].k === '=') { t = t.slice(2); eq = 4; }   // y = f(x) = …
   if (eq === 4 && header(t.slice(0, 4))) { name = t[0].v + '(x)'; t = [{ k: 'id', v: 'y' }, ...t.slice(4)]; eq = 1; }
   let l = eq < 0 ? { t: 'var', n: 'y' } : parse(t.slice(0, eq)), r = parse(t.slice(eq + 1));   // = 이 둘 이상이면 여기서 읽지 못한다
-  if (eq < 0 && has(r, 'y')) fail('= 이 있어야 그릴 수 있어요.');
+  if (eq < 0 && has(r, 'y')) fail(tr('= 이 있어야 그릴 수 있어요.'));
   const alone = (e, n) => e.t === 'var' && e.n === n, out = { tex: '', text: '' };
   for (const tex of [true, false]) out[tex ? 'tex' : 'text'] = (alone(l, 'y') ? name : write(l, tex)) + (tex ? '=' : ' = ') + write(r, tex);
   if (name !== 'y' && has(r, 'y')) fail();
@@ -161,14 +162,14 @@ export function formula(src) {
   const trig = uses(r, (k) => k.t === 'fn' && TRIG.test(k.n) && has(k.a, 'x')) && !uses(r, (k) => k.t === 'const' && k.n === 'π');
   if (alone(l, 'y') && !has(r, 'y')) return { ...out, kind: 'y', f: compile(r), trig };
   if (alone(l, 'x') && !has(r, 'x')) { const f = compile(r); return { ...out, kind: 'x', f: (y) => f(0, y) }; }
-  if (![l, r].some((e) => has(e, 'x') || has(e, 'y'))) fail('x나 y가 있어야 그릴 수 있어요.');
+  if (![l, r].some((e) => has(e, 'x') || has(e, 'y'))) fail(tr('x나 y가 있어야 그릴 수 있어요.'));
   return { ...out, kind: 'xy', f: compile({ t: '-', a: l, b: r }) };
 }
 export const MANY = 5;
 // 그래프 하나의 글 → 식들. 못 읽는 줄이 있으면 던진다
 export function formulas(src) {
   const all = lines(src); if (!all.length) fail();
-  if (all.length > MANY) fail('그래프 하나에 식은 ' + MANY + '개까지 그릴 수 있어요.');
+  if (all.length > MANY) fail(tr('그래프 하나에 식은 {0}개까지 그릴 수 있어요.', MANY));
   return all.map((s) => { try { return formula(s); } catch (e) { if (e.code !== 'formula') throw e; return fail((all.length > 1 ? s.slice(0, 40) + ': ' : '') + e.message); } });
 }
 export const texOf = (cs) => (cs.length > 1 ? '\\begin{gathered}' + cs.map((c) => c.tex).join('\\\\') + '\\end{gathered}' : cs[0].tex);

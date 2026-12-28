@@ -3,6 +3,7 @@
 // 잠근 메모(목록의 locked)는 본문도 사진도 기기에 두지 않는다. 못 올린 편집만 잠금 열쇠로 감춰서 두고, 다음에 열 때 올린다.
 //   list 서버에서 받은 목록 / shelf 폴더와 즐겨찾기 / name 내 이름 / doc/<메모> 본문과 정보 / up/<메모>/<시각-…> 아직 못 올린 편집
 //   title/<메모> 못 올린 제목 / new/<메모> 기기에서 만든 메모(번호는 임시) / moved/<임시 번호> 서버가 준 번호 / photo/<경로> 본 사진 / text/<경로> 사진과 파일 속 글자
+import { tr } from './i18n.js';
 import * as Y from 'yjs';
 import { Device } from './device.js';
 import { toB64, fromB64 } from './sync.js';
@@ -109,7 +110,7 @@ export class Offline {
     const key = 'title/' + id, { vals: [r, local] } = await this.box.read([key, 'new/' + id]); if (!r || local) return null;
     let t = r.t;
     try {
-      if (late) { const { title } = await this.rpc('info', { p_note: id }); if (title && ![t, r.base, r.tried].includes(title)) t = (title + ' (' + (t || '제목 없음') + ')').slice(0, 200); }
+      if (late) { const { title } = await this.rpc('info', { p_note: id }); if (title && ![t, r.base, r.tried].includes(title)) t = (title + ' (' + (t || tr('제목 없음')) + ')').slice(0, 200); }
       await this.box.write({ fix: [[key, (x) => x && { ...x, tried: t }]] });
       await this.rpc('rename', { p_note: id, p_title: t });
       await this.box.write({ fix: [[key, (x) => (x && x.t !== r.t ? { ...x, base: t } : undefined)]] }); return t;
@@ -168,7 +169,7 @@ export class Offline {
     const { vals: [d, t], rows } = await this.box.read(['doc/' + id, 'title/' + id], 'up/' + id + '/'), saved = rows.length > 0;
     if (saved) {
       const to = crypto.randomUUID(), state = merge([...(d ? [d.state] : []), ...rows.map((r) => r[1])]), info = { id: to, title: '', role: 'owner', is_public: false, default_role: 'view', local: true };
-      await this.box.write({ put: [['new/' + to, { at: new Date().toISOString() }], [this.key(to), state], ['doc/' + to, { seq: 0, snap: 0, state, info }], ['title/' + to, { base: '', t: (((t && t.t) || (d && d.info.title) || '제목 없음') + ' (사본)').slice(-200) }]],
+      await this.box.write({ put: [['new/' + to, { at: new Date().toISOString() }], [this.key(to), state], ['doc/' + to, { seq: 0, snap: 0, state, info }], ['title/' + to, { base: '', t: (((t && t.t) || (d && d.info.title) || tr('제목 없음')) + ' ' + tr('(사본)')).slice(-200) }]],
         del: ['doc/' + id, 'title/' + id, ...rows.map((r) => r[0])] });
       this.on.copied();
     } else await this.drop(id);
