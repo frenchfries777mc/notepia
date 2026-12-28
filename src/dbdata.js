@@ -198,9 +198,9 @@ export function toTable(json) {
   return [...(title ? [para(title, [{ type: 'bold' }])] : []), ...(head.length ? [{ type: 'table', content: [line('tableHeader')(head), ...body.map(line('tableCell'))] }] : [])];
 }
 // AI 가 읽고 쓰는 꼴. 표 위의 [데이터베이스: 이름] 줄로 보통 표와 구별한다
-export function toMd(json) {
+export function toMd(json, label = '데이터베이스') {
   const { title, head, body } = toGrid(json), line = (r) => '| ' + r.map((t) => t.replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ') + ' |';
-  return '[데이터베이스' + (title ? ': ' + title.replace(/[[\]\n]/g, ' ').trim() : '') + ']\n\n' + [line(head), '|' + head.map(() => ' --- |').join(''), ...body.map(line)].join('\n');
+  return '[' + label + (title ? ': ' + title.replace(/[[\]\n]/g, ' ').trim() : '') + ']\n\n' + [line(head), '|' + head.map(() => ' --- |').join(''), ...body.map(line)].join('\n');
 }
 const MD = /^[ \t]*\[데이터베이스(?::[ \t]*([^\]\n]*))?\][ \t]*\n(?:[ \t]*\n)*((?:[ \t]*\|.*(?:\n|$))+)/gm;
 // 글 속의 데이터베이스를 빼내고 자리 표시(NPDATA0X)만 남긴다. found 는 fromGrid 에 줄 [이름, 열 이름, 줄]들

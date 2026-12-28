@@ -20,7 +20,7 @@ const ALL = '# 제목\n\n본문 **굵게** *기울임* ~~지움~~ `code` [링크
   apply(b, up); assert.equal(markdown(b), '하나 더\n\n둘!\n\n셋\n\n넷'); }
 { // 사진과 모르는 블록: 한 줄로 주고, 돌려받으면 그대로, 옮기면 옮기고, 빼면 지운다
   const d = make('앞\n\n뒤'), f = d.getXmlFragment('default'), ph = new Y.XmlElement('photo'), db = new Y.XmlElement('database'); ph.setAttribute('path', 'p/1.png'); ph.setAttribute('name', '산 [1]'); ph.setAttribute('size', 'half'); db.setAttribute('rows', 'x');
-  f.insert(1, [ph, db]); const md = markdown(d); assert.match(md, /^앞\n\n\[사진: 산  1\]\(notepia:block\/\d+-\d+\)\n\n\[데이터베이스\]\(notepia:block\/\d+-\d+\)\n\n뒤$/);
+  f.insert(1, [ph, db]); const md = markdown(d); assert.match(md, /^앞\n\n\[Photo: 산  1\]\(notepia:block\/\d+-\d+\)\n\n\[Database\]\(notepia:block\/\d+-\d+\)\n\n뒤$/);
   assert.equal(replace(d, md), null); replace(d, md.replace('앞', '새 앞')); assert.equal(kids(d)[1], ph);
   const [, p, q] = markdown(d).split('\n\n'); replace(d, ['뒤', q, '사이', p].join('\n\n'));
   assert.deepEqual(kids(d).map((e) => e.nodeName), ['paragraph', 'database', 'paragraph', 'photo']); assert.equal(kids(d)[3].getAttribute('path'), 'p/1.png'); assert.equal(kids(d)[3].getAttribute('size'), 'half');
