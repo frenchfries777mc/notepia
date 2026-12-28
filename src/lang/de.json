@@ -536,5 +536,15 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Die Seite konnte nicht geladen werden. Prüfe die Verbindung.",
  "출처": "Quelle",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Die Schrift konnte nicht geladen werden. Prüfe die Verbindung.",
- "사진을 볼 수 없어요": "Foto kann nicht angezeigt werden"
+ "사진을 볼 수 없어요": "Foto kann nicht angezeigt werden",
+ "빠른 메모": "Schnellnotiz",
+ "Notepia 열기": "Notepia öffnen",
+ "끝내기": "Beenden",
+ "큰 창에서 열기": "Im Hauptfenster öffnen",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "Eine andere App verwendet dieses Tastenkürzel. Wähle ein anderes.",
+ "새 단축키 누르기": "Neues Kürzel drücken",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Drücke zwei dieser Tasten ({0}) zusammen mit einer weiteren Taste.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Nach dem Schließen weiterlaufen und per Tastenkürzel öffnen",
+ "단축키": "Tastenkürzel",
+ "컴퓨터를 켤 때 같이 켜기": "Beim Start des Computers öffnen"
 }

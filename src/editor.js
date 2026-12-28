@@ -104,7 +104,7 @@ const Slash = Extension.create({
     return [Suggestion({
       editor: this.editor, char: '/', pluginKey: slashKey,
       allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === 'paragraph',
-      items: ({ editor, query }) => BLOCKS.filter((b) => (b.id !== 'table' && !b.inTable) || editor.isActive('table') === !!b.inTable)
+      items: ({ editor, query }) => BLOCKS.filter((b) => (this.options.act || !b.act) && ((b.id !== 'table' && !b.inTable) || editor.isActive('table') === !!b.inTable))
         .map((b) => [rank(b.label.replace(/\s/g, '') + ' ' + b.label + ' ' + b.key, query), b]).filter(([r]) => r >= 0).sort((x, y) => x[0] - y[0]).map(([, b]) => b),
       command: ({ editor, range, props }) => { const c = editor.chain().focus().deleteRange(range); if (props.act) { c.run(); this.options.act(props.act); } else props.run(c).run(); },
       render: () => popup({ label: tr('넣기'), row: (b) => [icon(b.icon), b.label] })
@@ -128,7 +128,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
-      ...DatabaseKit, Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
+      ...DatabaseKit, Slash.configure({ act: onAct || null }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],

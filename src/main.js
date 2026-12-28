@@ -23,6 +23,7 @@ import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
 import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from './i18n.js';
 import { langPick, beforeLang } from './langpick.js';
+import { quickNote } from './quickset.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
@@ -58,6 +59,7 @@ const trash = new Trash({ main, state, rpc, say, when, titleOf, menuBtn: () => m
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': tr('메모 목록 열기'), onclick: () => root.classList.add('open') }, icon('back'));
 
+quickNote({ before: account, refresh: () => refresh() });
 beforeLang(() => closeNote());
 
 // ---------- 목록 ----------

@@ -8,7 +8,7 @@ const ver = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').sl
 // 내보내기: 처음 쓸 때만 불러온다. PDF 에 넣을 수식 글꼴은 TTF 로 따로 둔다
 await build({ entryPoints: { export: 'src/export/index.js' }, bundle: true, minify: true, format: 'esm', target, outdir: 'dist', legalComments: 'eof', loader: { '.css': 'text' } });
 for (const f of readdirSync('node_modules/katex/dist/fonts')) if (f.endsWith('.ttf')) cpSync('node_modules/katex/dist/fonts/' + f, 'dist/export/' + f);
-await build({ entryPoints: { app: 'src/main.js' }, bundle: true, minify: true, format: 'iife', target, define: { EXPORT_VERSION: JSON.stringify(ver('dist/export.js')) }, outdir: 'dist', legalComments: 'eof', assetNames: '[name]',
+await build({ entryPoints: { app: 'src/start.js' }, bundle: true, minify: true, format: 'iife', target, define: { EXPORT_VERSION: JSON.stringify(ver('dist/export.js')) }, outdir: 'dist', legalComments: 'eof', assetNames: '[name]',
   loader: { '.woff2': 'file' }, plugins: [{ name: 'woff2-only', setup(b) { b.onResolve({ filter: /\.(woff|ttf)$/ }, () => ({ path: 'x', external: true })); } }] });
 const pdf = 'node_modules/pdfjs-dist/';
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(pdf + 'legacy/build/' + f, 'dist/pdf/' + f);

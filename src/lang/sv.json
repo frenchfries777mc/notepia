@@ -536,5 +536,15 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Sidan kunde inte hämtas. Kontrollera anslutningen.",
  "출처": "Källa",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Typsnittet kunde inte laddas. Kontrollera anslutningen.",
- "사진을 볼 수 없어요": "Fotot kan inte visas"
+ "사진을 볼 수 없어요": "Fotot kan inte visas",
+ "빠른 메모": "Snabbanteckning",
+ "Notepia 열기": "Öppna Notepia",
+ "끝내기": "Avsluta",
+ "큰 창에서 열기": "Öppna i huvudfönstret",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "En annan app använder det här kortkommandot. Välj ett annat.",
+ "새 단축키 누르기": "Tryck nytt kommando",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Tryck på två av tangenterna ({0}) tillsammans med en annan tangent.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Fortsätt köra när fönstret stängs och öppna med kortkommando",
+ "단축키": "Kortkommando",
+ "컴퓨터를 켤 때 같이 켜기": "Starta när datorn startar"
 }
