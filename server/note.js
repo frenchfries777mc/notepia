@@ -13,7 +13,7 @@ import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import { MarkdownManager } from '@tiptap/markdown';
 import { yXmlFragmentToProsemirrorJSON, prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 
-const APP = 'https://notepia.frenchfries777.com/', BLOCK = 'notepia:block/', LABEL = { photo: 'Photo', attachment: 'File', database: 'Database' };
+const APP = 'https://notepia.frenchfries777.com/', BLOCK = 'notepia:block/', LABEL = { photo: 'Photo', attachment: 'File', database: 'Database', drawing: 'Drawing' };
 const NoteLink = Node.create({
   name: 'noteLink', group: 'inline', inline: true, atom: true,
   addAttributes: () => ({ note: { default: null } }), renderHTML: () => ['a'],

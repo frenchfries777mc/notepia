@@ -14,7 +14,7 @@ const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); 
 export async function toHtml({ box, title, pics, katex }) {
   const math = box.querySelectorAll('[data-latex]');
   for (const m of math) { const block = m.nodeName === 'DIV'; katex.render(m.dataset.latex, m, { throwOnError: false, displayMode: block, maxSize: 20, maxExpand: 200 }); m.removeAttribute('data-latex'); m.removeAttribute('data-type'); if (block) m.className = 'math'; }
-  for (const i of box.querySelectorAll('img')) { i.setAttribute('src', await dataUrl(pics.get(i.dataset.path).blob)); if (i.dataset.path.startsWith('graph:')) i.setAttribute('width', i.dataset.w); for (const a of ['data-path', 'data-w', 'data-h']) i.removeAttribute(a); }
+  for (const i of box.querySelectorAll('img')) { i.setAttribute('src', await dataUrl(pics.get(i.dataset.path).blob)); if (/^(graph|drawing):/.test(i.dataset.path)) i.setAttribute('width', i.dataset.w); for (const a of ['data-path', 'data-w', 'data-h']) i.removeAttribute(a); }
   for (const p of box.querySelectorAll('[data-keep]')) p.removeAttribute('data-keep');
   for (const li of box.querySelectorAll('li[data-done]')) { const c = document.createElement('input'); c.type = 'checkbox'; c.setAttribute('disabled', ''); if (li.dataset.done === '1') c.setAttribute('checked', ''); li.prepend(c); }
   let css = CSS;

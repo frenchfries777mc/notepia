@@ -18,6 +18,7 @@ import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
 import { NoteLink, linkNotes } from './notelink.js';
 import { DatabaseKit } from './database.js';
+import { drawingKit } from './draw.js';
 import { takeMd, fromGrid } from './dbdata.js';
 import { popup } from './popup.js';
 import { rank } from './hangul.js';
@@ -80,6 +81,7 @@ export const BLOCKS = [
   { id: 'avg', label: tr('평균'), icon: 'avg', key: tr('평균값 average avg mean'), inTable: true, run: (c) => c.command(putCalc('평균')) },
   { id: 'math', label: tr('수식'), icon: 'math', key: tr('공식 수학 math latex'), act: 'math' },
   { id: 'graph', label: tr('그래프'), icon: 'graph', key: tr('함수 graph plot function'), act: 'graph' },
+  { id: 'draw', label: tr('손글씨'), icon: 'pen', key: tr('그림 그리기 필기 펜 스케치 draw drawing handwriting pen sketch'), act: 'draw' },
   { id: 'file', label: tr('사진·파일'), icon: 'image', key: tr('파일 이미지 그림 첨부 image photo file'), act: 'file' },
   { id: 'clip', label: tr('웹페이지'), icon: 'globe', key: tr('링크 주소 담기 스크랩 web link url clip'), act: 'clip' },
   { id: 'note', label: tr('메모 링크'), icon: 'file', key: tr('메모 연결 note link'), run: (c) => c.insertContent('[[') },
@@ -128,7 +130,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
-      ...DatabaseKit, Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
+      ...DatabaseKit, ...drawingKit({ onScan }), Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
@@ -157,7 +159,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
 // ---- AI 가 쓰는 도우미 ----
 export function selectionOf(editor, from, to) {
   const told = withResults(editor.state.doc, true), cut = told.doc.cut(told.mapping.map(from, -1), told.mapping.map(to));
-  let media = false; cut.descendants((n) => { if (n.type.name === 'photo' || n.type.name === 'attachment') media = true; });
+  let media = false; cut.descendants((n) => { if (n.type.name === 'photo' || n.type.name === 'attachment' || n.type.name === 'drawing') media = true; });
   return { md: editor.markdown.serialize(cut.toJSON()).trim(), media };
 }
 // 고른 자리를 기억한다. 답을 기다리는 동안 다른 사람이 글을 고쳐도 같은 글을 가리킨다

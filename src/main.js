@@ -21,6 +21,7 @@ import { Trash } from './trash.js';
 import { clipBox } from './clip.js';
 import { makeNote } from './newnote.js';
 import { graphBox, canDraw } from './graph.js';
+import { startDrawing } from './draw.js';
 import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from './i18n.js';
 import { langPick, beforeLang } from './langpick.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
@@ -333,7 +334,7 @@ function show(c) {
 
   const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': tr('편집 도구') });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
-  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'clip' ? clipBox(clip) : picker.click());
+  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'draw' ? startDrawing(c.editor) : what === 'clip' ? clipBox(clip) : picker.click());
   async function addFiles(files, pos) {
     if (c.info.local || !navigator.onLine) { toast(tr('사진과 파일은 인터넷에 연결된 뒤에 올릴 수 있어요.')); return; }
     const fresh = [];
@@ -418,7 +419,7 @@ function drawTools(ed, box, act) {
     btn(tr('밑줄'), h('u', {}, 'U'), run((c) => c.toggleUnderline()), () => ed.isActive('underline')), btn(tr('취소선'), h('s', {}, 'S'), run((c) => c.toggleStrike()), () => ed.isActive('strike')),
     btn(tr('글머리 목록'), icon('list'), run(byId('ul')), () => ed.isActive('bulletList')), btn(tr('번호 목록'), icon('num'), run(byId('ol')), () => ed.isActive('orderedList')), btn(tr('할 일 목록'), icon('todo'), run(byId('todo')), () => ed.isActive('taskList')),
     btn(tr('인용'), icon('quote'), run(byId('quote')), () => ed.isActive('blockquote')), btn(tr('코드'), icon('code'), run(byId('code')), () => ed.isActive('codeBlock')),
-    btn(tr('표'), icon('table'), run(byId('table')), () => ed.isActive('table')), btn(tr('데이터베이스'), icon('database'), run(byId('database')), () => ed.isActive('database')), btn(tr('수식'), icon('math'), () => act('math')), btn(tr('그래프'), icon('graph'), () => act('graph')), btn(tr('사진·파일 올리기'), icon('image'), () => act('file')),
+    btn(tr('표'), icon('table'), run(byId('table')), () => ed.isActive('table')), btn(tr('데이터베이스'), icon('database'), run(byId('database')), () => ed.isActive('database')), btn(tr('수식'), icon('math'), () => act('math')), btn(tr('그래프'), icon('graph'), () => act('graph')), btn(tr('손글씨'), icon('pen'), () => act('draw')), btn(tr('사진·파일 올리기'), icon('image'), () => act('file')),
     btn(tr('되돌리기'), icon('undo'), run((c) => c.undo())), btn(tr('다시 하기'), icon('redo'), run((c) => c.redo())),
     btn(tr('이전 버전'), icon('history'), () => act('history'))];
   const cell = (t, f) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: run(f) }, t);

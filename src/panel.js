@@ -6,7 +6,9 @@ import katex from 'katex';
 import { tr, isTold, labels } from './i18n.js';
 import { h, icon, toast, confirmBox } from './dom.js';
 import { ask, scan, usage, withoutAsks, mayApply } from './ai.js';
-import { Library, filesIn } from './library.js';
+import { Library, mediaIn } from './library.js';
+import { fileBlob } from './api.js';
+import { drawPicture } from './drawdata.js';
 import { makeNote } from './newnote.js';
 import { webBase } from './shell.js';
 import { selectionOf, anchor, insertBelow } from './editor.js';
@@ -177,13 +179,14 @@ export class AiPanel {
       return undo;
     };
     this.input.value = '';
-    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, filesIn(this.editor.getJSON())), who: this.who }, on, step, signal),
+    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, mediaIn(this.editor.getJSON())), who: this.who }, on, step, signal),
       { apply, show: (ops) => preview(ops, snap, sel), below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
+  // photo: 사진의 { path, name } 또는 손글씨 노드
   scan(photo, after) {
     if (!this.show()) return;
     const at = anchor(this.editor, after() - 1, after());
-    this.run({ r: 'me', t: tr('글자 읽기'), q: tr('사진') + ': ' + (photo.name || tr('이름 없음')) }, tr('사진 읽는 중…'), (on, signal) => scan(photo.path, on, signal), { below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
+    this.run({ r: 'me', t: tr('글자 읽기'), q: photo.type ? tr('손글씨') : tr('사진') + ': ' + (photo.name || tr('이름 없음')) }, photo.type ? tr('손글씨 읽는 중…') : tr('사진 읽는 중…'), async (on, signal) => scan(photo.type ? (await drawPicture(photo)).blob : await fileBlob(photo.path), on, signal), { below: () => { const r = at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   async run(mine, label, job, act) {
     this.halt();
