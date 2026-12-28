@@ -536,5 +536,18 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Sidan kunde inte hämtas. Kontrollera anslutningen.",
  "출처": "Källa",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Typsnittet kunde inte laddas. Kontrollera anslutningen.",
- "사진을 볼 수 없어요": "Fotot kan inte visas"
+ "사진을 볼 수 없어요": "Fotot kan inte visas",
+ "그 댓글이 지워졌어요.": "Den kommentaren har tagits bort.",
+ "한 메모에는 댓글을 1,000개까지 남길 수 있어요.": "En anteckning kan ha upp till 1 000 kommentarer.",
+ "댓글": "Kommentar",
+ "답글": "Svara",
+ "고침": "redigerad",
+ "고치기": "Redigera",
+ "댓글 지우기": "Ta bort kommentar",
+ "답글도 함께 지워지고 되돌릴 수 없어요.": "Svaren tas också bort, och det går inte att ångra.",
+ "다시 열기|댓글": "Öppna igen",
+ "해결": "Lös",
+ "해결했어요.": "Löst.",
+ "답글 {0}개": "{0} svar",
+ "해결한 댓글 {0}개": "{0} {0|löst kommentar|lösta kommentarer}"
 }

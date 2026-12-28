@@ -49,7 +49,7 @@ try {
   const pick = async (pg) => { await pg.locator('.tiptap > p').first().click({ clickCount: 3 }); await pg.locator('.bubble').waitFor({ state: 'visible' }); };
   const chat = p.locator('.ai'), say = async (t) => { await chat.locator('textarea').fill(t); await p.keyboard.press('Enter'); }, last = () => chat.locator('.bot').last();
   await step('고른 글을 대화창에 붙여 말하면 단추 없이 바뀜', async () => {
-    aiText = (r) => (r.prompt.startsWith('<said>') ? 'CHANGE' : '<edit at="selection">\n고친 글이에요.\n</edit>\n맞춤법을 고쳤어요.'); await pick(p); assert.equal(await p.locator('.bubble button').count(), 1); await p.locator('.bubble').getByText('물어보기').click(); await chat.locator('.ai-card').waitFor(); await p.locator('.bubble').waitFor({ state: 'hidden' });
+    aiText = (r) => (r.prompt.startsWith('<said>') ? 'CHANGE' : '<edit at="selection">\n고친 글이에요.\n</edit>\n맞춤법을 고쳤어요.'); await pick(p); assert.deepEqual(await p.locator('.bubble button').allInnerTexts(), ['물어보기', '댓글']); await p.locator('.bubble').getByText('물어보기').click(); await chat.locator('.ai-card').waitFor(); await p.locator('.bubble').waitFor({ state: 'hidden' });
     await say('맞춤법 고쳐 줘'); await last().getByText('되돌리기').waitFor(); assert.equal(await last().locator('.ai-bubble').innerText(), '맞춤법을 고쳤어요.'); const c = f.aiCalls.at(-2); assert.equal(c.task, 'free.ask'); assert.ok(c.prompt.includes('<selection at="1">'), c.prompt);
     await wait(async () => (await first(p)) === '고친 글이에요.', '바뀜'); assert.equal(await chat.locator('.ai-card').isVisible(), false);
   });

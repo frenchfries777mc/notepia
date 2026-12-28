@@ -17,6 +17,8 @@ const MESSAGES = {
   notepia_note_limit: tr('메모는 휴지통까지 합쳐 500개까지 만들 수 있어요.'),
   notepia_folder_limit: tr('폴더는 100개까지 만들 수 있어요.'),
   notepia_no_folder: tr('그 폴더가 없어졌어요.'),
+  notepia_no_comment: tr('그 댓글이 지워졌어요.'),
+  notepia_comment_limit: tr('한 메모에는 댓글을 1,000개까지 남길 수 있어요.'),
   notepia_member_limit: tr('한 메모에는 50명까지 초대할 수 있어요.'),
   notepia_no_user: tr('그 아이디를 찾지 못했어요.'),
   notepia_self: tr('나는 이미 이 메모의 주인이에요.'),

@@ -21,6 +21,7 @@ export function tap(fn) {
   };
 }
 const P = {
+  comment: 'M4 5h16v11.500h-8.500L7 20.500v-4H4z',
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', finger: 'M6 17c1-2 1-3.500 1-5a5 5 0 0 1 10 0c0 3-.4 5-1.200 7M12 12c0 3.500-.6 6-2 8M4 12a8 8 0 0 1 13-6.200M20 12c0 1.500 0 3-.3 4.500',
   plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', padlock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   database: 'M4 5h16v5H4zM4 14h7v5H4zM15 14h5v5h-5z', grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',

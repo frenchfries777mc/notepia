@@ -18,7 +18,7 @@ export const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 // store: { key(), put(열쇠, 변경, 지울 열쇠들), save(상태, 올린 열쇠들) } 없으면 기기에 두지 않는다
 // ups: 잠근 메모를 열 때, 지난번에 못 올리고 기기에 감춰 둔 편집
 // local: 아직 서버에 없는 메모. move 로 진짜 번호를 받을 때까지 기기에만 쌓는다
-// on: { status(글자), meta(), denied(오류), locked() 잠겨서 더 못 읽음, error(오류) }
+// on: { status(글자), meta(), comments() 댓글이 바뀌었을 수 있음, denied(오류), locked() 잠겨서 더 못 읽음, error(오류) }
 export class NoteSync {
   constructor({ id, canEdit, rpc, channel, on, store, kept, ups, local }) {
     Object.assign(this, { id, canEdit, rpc, on, store, kept, ups, local: !!local });
@@ -56,13 +56,14 @@ export class NoteSync {
     if (this.ch) {
       this.ch.on('broadcast', { event: 'u' }, ({ payload }) => { if (!(payload && payload.seq <= this.applied)) this.pull().catch(() => {}); });
       this.ch.on('broadcast', { event: 'meta' }, () => this.on.meta());
+      this.ch.on('broadcast', { event: 'comment' }, () => this.on.comments());
       this.ch.on('broadcast', { event: 'cursor' }, ({ payload }) => {
         try { applyAwarenessUpdate(this.awareness, fromB64(payload.a), this); } catch (e) { return; }
         if (payload.hello) this.sendCursor();
       });
       this.ch.subscribe((s) => {
         const was = this.live; this.live = s === 'SUBSCRIBED';
-        if (this.live && !was) { this.pull().catch(() => {}); this.sendCursor(true); }
+        if (this.live && !was) { this.pull().catch(() => {}); this.sendCursor(true); this.on.comments(); }
         this.poll();
       });
     }

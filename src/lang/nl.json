@@ -536,5 +536,18 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "De pagina kon niet worden opgehaald. Controleer je verbinding.",
  "출처": "Bron",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Het lettertype kon niet worden geladen. Controleer je verbinding.",
- "사진을 볼 수 없어요": "Foto kan niet worden getoond"
+ "사진을 볼 수 없어요": "Foto kan niet worden getoond",
+ "그 댓글이 지워졌어요.": "Die opmerking is verwijderd.",
+ "한 메모에는 댓글을 1,000개까지 남길 수 있어요.": "Een notitie kan maximaal 1.000 opmerkingen hebben.",
+ "댓글": "Opmerking",
+ "답글": "Beantwoorden",
+ "고침": "bewerkt",
+ "고치기": "Bewerken",
+ "댓글 지우기": "Opmerking verwijderen",
+ "답글도 함께 지워지고 되돌릴 수 없어요.": "De antwoorden worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.",
+ "다시 열기|댓글": "Heropenen",
+ "해결": "Oplossen",
+ "해결했어요.": "Opgelost.",
+ "답글 {0}개": "{0} {0|antwoord|antwoorden}",
+ "해결한 댓글 {0}개": "{0} {0|opgeloste opmerking|opgeloste opmerkingen}"
 }

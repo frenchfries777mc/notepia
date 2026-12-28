@@ -52,6 +52,9 @@ async function walk(code) {
   const pop = p.locator('.db button[aria-label="' + t('보기 설정') + '"]'); if (await pop.count()) { await pop.first().click(); await look(p, 'database-menu'); await p.keyboard.press('Escape'); }
   await p.locator('.status', { hasText: t('저장됨') }).waitFor();
   await btn('공유').first().click(); await p.getByLabel(t('초대할 사람')).fill(V.name); await btn('초대').click(); await p.getByText('Robin').first().waitFor(); await look(p, 'share'); await p.keyboard.press('Escape');
+  await p.locator('.tiptap > p').last().click(); await p.waitForTimeout(100); await p.keyboard.type('Seven days'); await p.keyboard.press('Shift+Home'); await p.locator('.bubble').getByRole('button', { name: t('댓글') }).click(); await p.locator('.cm-pop textarea').fill('Why seven?'); await p.keyboard.press('Enter');
+  await p.locator('.cm-pop article').waitFor(); await p.locator('.cm-pop textarea').fill('Because.'); await p.keyboard.press('Enter'); await p.locator('.cm-pop article').nth(1).waitFor(); await look(p, 'comment');
+  await p.locator('.cm-done').click(); await p.locator('.cm-btn').click(); await p.locator('.cm-list button').nth(1).waitFor(); await look(p, 'comments'); await p.keyboard.press('Escape');
   await p.getByRole('button', { name: t('메모 잠금'), exact: true }).first().click(); await p.locator('dialog[open]').waitFor(); await look(p, 'lock'); await p.keyboard.press('Escape');
   await p.getByRole('button', { name: t('내보내기'), exact: true }).first().click(); await p.locator('dialog[open]').waitFor(); await look(p, 'export'); await p.keyboard.press('Escape');
   await p.evaluate(() => { location.hash = '#/apps'; }); await p.locator('.cx-tabs').waitFor(); await look(p, 'connectors');
