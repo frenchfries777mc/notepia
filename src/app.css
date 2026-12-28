@@ -112,6 +112,31 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .login p { font-size: 13px; margin: 0; }
 .or { text-align: center; color: var(--dim); font-size: 13px; }
 a { color: var(--second); }
+/* 메모 지도 */
+.map-btn[aria-pressed=true] { background: var(--bg); color: var(--second); }
+.map { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.map svg:not(.icon) { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.map.held svg:not(.icon) { cursor: grabbing; }
+.map-lines line { stroke: var(--dim); stroke-opacity: .5; stroke-width: 1.2; }
+.map-dot { cursor: pointer; outline: none; -webkit-touch-callout: none; }
+.map-hit { fill: transparent; }
+.map-ball { fill: var(--second); stroke: var(--bg); stroke-width: 2; }
+.map-dot.here .map-ball { fill: var(--gold); }
+.map-lock { fill: none; stroke: var(--bg); stroke-width: 1.4; stroke-linejoin: round; }
+.map-dot.here .map-lock { stroke: var(--gold-text); }
+.map-dot text { font-size: 13px; fill: var(--text); stroke: var(--bg); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.map-dot.here text { font-weight: 600; }
+.map-dot.mute:not(.on) text { visibility: hidden; }
+.map-dot:focus-visible .map-ball { stroke: var(--text); }
+.map.lit .map-dot:not(.on) { opacity: .25; }
+.map.lit .map-lines line { stroke-opacity: .12; }
+.map.lit .map-lines line.on { stroke: var(--second); stroke-opacity: 1; stroke-width: 1.8; }
+.map-tools { position: absolute; inset-inline-end: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 2px; background: var(--bg); border-radius: 4px; }
+.map-tools button { width: 38px; padding: 0; }
+.map-note { position: absolute; inset-inline-start: 16px; top: 10px; margin: 0; }
+.map-note:empty { display: none; }
+.map-note.mid { inset: 0; display: grid; place-content: center; pointer-events: none; }
+.map-note.mid button { pointer-events: auto; }
 /* 메모 잠금 */
 .blank > .icon { width: 28px; height: 28px; color: var(--gold-line); }
 .blank h1 { overflow-wrap: anywhere; }
