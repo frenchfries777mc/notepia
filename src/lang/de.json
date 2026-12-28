@@ -502,6 +502,7 @@
  "대화 지우기": "Chat löschen",
  "되돌렸어요.": "Rückgängig gemacht.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Danach wurde noch etwas bearbeitet. Nimm Rückgängig in den Bearbeitungswerkzeugen.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "„{0}“ wurde danach noch bearbeitet. Stell sie über die früheren Versionen dieser Notiz wieder her.",
  "새 메모 열기": "Neue Notiz öffnen",
  "새 메모 만들기": "Neue Notiz erstellen",
  "생각하는 중…": "Denkt nach…",

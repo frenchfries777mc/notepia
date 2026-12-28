@@ -502,6 +502,7 @@
  "대화 지우기": "Chat wissen",
  "되돌렸어요.": "Ongedaan gemaakt.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Er is daarna nog bewerkt. Gebruik Ongedaan maken in de bewerkingstools.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "‘{0}’ is daarna nog bewerkt. Zet de notitie terug via de eerdere versies ervan.",
  "새 메모 열기": "Nieuwe notitie openen",
  "새 메모 만들기": "Nieuwe notitie maken",
  "생각하는 중…": "Aan het denken…",

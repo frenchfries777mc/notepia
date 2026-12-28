@@ -502,6 +502,7 @@
  "대화 지우기": "Clear chat",
  "되돌렸어요.": "Undone.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Something was edited after that. Use Undo in the editing tools.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "“{0}” was edited after that. Restore it from that note's version history.",
  "새 메모 열기": "Open new note",
  "새 메모 만들기": "Create a new note",
  "생각하는 중…": "Thinking…",

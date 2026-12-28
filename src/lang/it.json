@@ -502,6 +502,7 @@
  "대화 지우기": "Cancella chat",
  "되돌렸어요.": "Annullato.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Ci sono modifiche successive. Usa Annulla modifica negli strumenti di modifica.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "«{0}» è stata modificata dopo. Ripristinala dalle versioni precedenti di quella nota.",
  "새 메모 열기": "Apri la nuova nota",
  "새 메모 만들기": "Crea una nuova nota",
  "생각하는 중…": "Sto pensando…",

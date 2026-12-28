@@ -502,6 +502,7 @@
  "대화 지우기": "Effacer la discussion",
  "되돌렸어요.": "Action annulée.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Le texte a été modifié depuis. Utilisez Annuler l'action dans les outils d'édition.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "« {0} » a été modifiée depuis. Rétablissez-la depuis les versions précédentes de cette note.",
  "새 메모 열기": "Ouvrir la nouvelle note",
  "새 메모 만들기": "Créer une nouvelle note",
  "생각하는 중…": "Réflexion…",

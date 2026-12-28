@@ -502,6 +502,7 @@
  "대화 지우기": "Wyczyść czat",
  "되돌렸어요.": "Cofnięto.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Później wprowadzono kolejne zmiany. Użyj opcji Cofnij w narzędziach edycji.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "Notatkę „{0}” później jeszcze zmieniono. Przywróć ją z wcześniejszych wersji tej notatki.",
  "새 메모 열기": "Otwórz nową notatkę",
  "새 메모 만들기": "Utwórz nową notatkę",
  "생각하는 중…": "Myślę…",

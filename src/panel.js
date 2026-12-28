@@ -8,6 +8,7 @@ import { h, icon, toast, confirmBox } from './dom.js';
 import { ask, scan, usage, withoutAsks, mayApply } from './ai.js';
 import { Library, filesIn } from './library.js';
 import { makeNote } from './newnote.js';
+import { Other } from './other.js';
 import { webBase } from './shell.js';
 import { selectionOf, anchor, insertBelow } from './editor.js';
 import { snapshot, blocksOf, applyOps, doneText, doText, preview } from './apply.js';
@@ -54,7 +55,8 @@ export class AiPanel {
   constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
     Object.assign(this, { editor, host, uid, note, local, rpc, login, title, setTitle, items: new Map(), gen: 0, key: keyOf(uid, note), secret, chat: uid && !secret ? loadChat(keyOf(uid, note)) : [], sel: null });   // secret: 잠근 메모. 대화를 계정에만 두고 이 기기에는 남기지 않는다
     this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
-    this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); } });
+    this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); }, edit: (n, k) => new Other({ rpc, editor, n, k }) });
+    this.changed = new Set(); editor.on('destroy', () => Promise.resolve(this.applying).finally(() => this.changed.forEach((o) => o.close())));   // 되돌리려고 들고 있던, 고친 다른 메모들
     if (this.chat.length) this.keep();   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite', onclick: outside, onauxclick: outside });
     this.empty = h('div', { class: 'ai-empty' }, h('img', { src: 'img/taloric.svg', alt: '' }));
@@ -150,17 +152,21 @@ export class AiPanel {
   // 새 메모를 만들고 주소를 돌려준다
   async make({ title, md }) { const id = await makeNote({ editor: this.editor, rpc: this.rpc, title, md: this.lib.links(md, webBase) }); this.onNote(); return webBase + '#/n/' + id; }
   undoBtn(undo) {
-    const b = h('button', { type: 'button', onclick: () => { if (undo()) { b.remove(); toast(tr('되돌렸어요.')); } else toast(tr('그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.')); } }, tr('되돌리기'));
+    const b = h('button', { type: 'button', onclick: async () => {
+      b.disabled = true;
+      try { const stuck = await undo(); if (!stuck) { b.remove(); toast(tr('되돌렸어요.')); } else toast(stuck === true ? tr('그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.') : tr('"{0}" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.', stuck)); } catch (e) { toast(isTold(e) ? e.message : tr('되돌리지 못했어요.')); if (!isTold(e)) console.error(e); }
+      b.disabled = false;
+    } }, tr('되돌리기'));
     return b;
   }
-  // todo { label, run }: 아직 하지 않은 고치기, undo: 이미 고친 것을 되돌리는 함수
+  // todo { label, run, can }: 아직 하지 않은 고치기, undo: 이미 고친 것을 되돌리는 함수(되돌리지 못하면 그 메모의 제목이나 true)
   acts(item, text, { below, note, todo, undo }) {
     const can = this.editor.isEditable;
     const make = note && h('button', { type: 'button', class: 'on', onclick: async () => {   // 부탁한 것인지 확실하지 않거나 만들지 못했을 때만 보인다
       make.disabled = true;
       try { const url = await this.make(note), go = h('button', { type: 'button', class: 'on', onclick: () => { location.href = url; } }, tr('새 메모 열기')); make.replaceWith(go); } catch (e) { toast(e.message); make.disabled = false; }
     } }, tr('새 메모 만들기'));
-    const go = can && todo && h('button', { type: 'button', class: 'on', onclick: () => { try { go.replaceWith(this.undoBtn(todo.run())); } catch (e) { toast(e.message); } } }, todo.label);
+    const go = todo && todo.can && h('button', { type: 'button', class: 'on', onclick: async () => { go.disabled = true; try { go.replaceWith(this.undoBtn(await todo.run())); } catch (e) { if (!isTold(e)) console.error(e); toast(isTold(e) ? e.message : tr('메모에 넣지 못했어요.')); go.disabled = false; } } }, todo.label);
     if (undo) { item.append(h('div', { class: 'ai-acts' }, make, this.undoBtn(undo))); return; }
     item.append(h('div', { class: 'ai-acts' }, make, go,
       can && !todo && h('button', { type: 'button', onclick: () => { insertBelow(this.editor, below(), text); toast(tr('메모에 넣었어요.')); } }, tr('메모에 넣기')),
@@ -171,14 +177,30 @@ export class AiPanel {
     const request = this.input.value.trim(); if (!request) return;
     const sel = this.sel, can = this.editor.isEditable, snap = snapshot(this.editor), history = this.chat.slice(-12), range = sel && sel.at.range();
     this.lib.here.md = () => snap.text;   // 이 질문 동안은 번호가 바뀌지 않게, 보낸 때의 글을 보여 준다
-    const apply = (ops) => {
-      const undo = applyOps({ editor: this.editor, snap, sel, ops: ops.map((o) => (o.text && o.k !== 'rename' ? { ...o, text: this.lib.links(o.text, webBase) } : o)), title: this.title, setTitle: this.setTitle });
-      if (sel && this.sel === sel && ops.some((o) => o.at === 'sel')) this.pick(null);
-      return undo;
+    const lib = this.lib, link = (o) => '[' + ((o.title || '').replace(/[[\]\\]/g, ' ').trim() || tr('제목 없음')) + '](' + webBase + '#/n/' + o.id + ')';
+    // 여러 메모를 고칠 때는 다 되거나 하나도 안 된다. 다른 메모를 먼저 만들어 보고, 연 메모를 고친 뒤, 만들어 둔 것을 올린다. 올리다 막히면 한 것을 되돌린다
+    const apply = async (all, signal) => {
+      all = all.map((o) => (o.text && o.k !== 'rename' ? { ...o, text: lib.links(o.text, webBase) } : o));
+      const mine = all.filter((o) => !o.to), others = [...new Set(all.map((o) => o.to).filter(Boolean))], named = (o, e) => (isTold(e) ? Object.assign(new Error((o.title || tr('제목 없음')) + ': ' + e.message), { told: true }) : e);
+      for (const o of others) try { this.changed.add(o); await o.prepare(all.filter((x) => x.to === o)); } catch (e) { throw named(o, e); }
+      if (signal && signal.aborted) throw new DOMException('', 'AbortError');
+      const undo = mine.length ? applyOps({ editor: this.editor, snap, sel, ops: mine, title: this.title, setTitle: this.setTitle }) : null, sent = [];
+      try { for (const o of others) { sent.push(o); try { await o.send(); } catch (e) { throw named(o, e); } } } catch (e) {
+        if (undo) undo(); for (const o of sent) await o.undo().catch(console.warn);
+        throw e;
+      } finally { if (others.length) this.onNote(); }
+      if (sel && this.sel === sel && mine.some((o) => o.at === 'sel')) this.pick(null);
+      const left = new Set(others); let here = !!undo;
+      return async () => {   // 하나씩 되돌리고, 안 되는 것만 남긴다
+        let stuck = null; if (here) { if (undo()) here = false; else stuck = true; }
+        try { for (const o of left) if (await o.undo()) { left.delete(o); this.changed.delete(o); o.close(); } else stuck = stuck || o.title || tr('제목 없음'); } finally { if (others.length) this.onNote(); }
+        return stuck;
+      };
     };
+    const show = (ops) => [preview(ops.filter((o) => !o.to), snap, sel), ...[...new Set(ops.map((o) => o.to).filter(Boolean))].map((o) => link(o) + '\n\n' + preview(ops.filter((x) => x.to === o), o))].filter(Boolean).join('\n\n');
     this.input.value = '';
     this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, filesIn(this.editor.getJSON())), who: this.who }, on, step, signal),
-      { apply, show: (ops) => preview(ops, snap, sel), below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
+      { apply, show, link, below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   scan(photo, after) {
     if (!this.show()) return;
@@ -203,19 +225,21 @@ export class AiPanel {
     try {
       const r = await job((t) => { text = t; if (!raf) raf = requestAnimationFrame(draw); }, abort.signal, (list) => { cancelAnimationFrame(raf); raf = 0; text = ''; waiting(STEP[list[0].kind]); });
       cancelAnimationFrame(raf); this.setLeft(r.left);
-      const ops = r.ops || []; let failed = r.failed || (r.blind ? tr('메모에서 읽지 못한 부분은 고치지 않았어요.') : ''), note = r.note, undo = null, lead = r.out; text = r.text;
+      const ops = r.ops || []; let failed = r.failed || (r.denied ? (r.denied.title || tr('제목 없음')) + ': ' + tr('이 메모는 읽기만 할 수 있어요.') : r.blind ? tr('메모에서 읽지 못한 부분은 고치지 않았어요.') : ''), note = r.note, undo = null, lead = r.out; text = r.text;
+      const able = this.editor.isEditable || ops.every((o) => o.to);
       if (ops.length) {
-        if (!r.failed && this.editor.isEditable && mayApply(ops, r.may)) try { undo = act.apply(ops); } catch (e) { if (!isTold(e)) console.error(e); failed = isTold(e) ? e.message : tr('메모에 넣지 못했어요.'); }
-        lead = undo ? r.out || doneText(ops) : act.show(ops);   // 하지 않은 일을 했다고 말하지 않는다
+        if (!r.failed && able && mayApply(ops, r.may)) try { undo = await (this.applying = act.apply(ops, abort.signal)); } catch (e) { if (e.name === 'AbortError') throw e; if (!isTold(e)) console.error(e); failed = isTold(e) ? e.message : tr('메모에 넣지 못했어요.'); }
+        lead = undo ? this.lib.links(r.out, webBase) || doneText(ops) : act.show(ops);   // 하지 않은 일을 했다고 말하지 않는다
+        if (undo) lead = [lead, ...[...new Set(ops.map((o) => o.to).filter(Boolean))].filter((o) => !lead.includes('#/n/' + o.id)).map(act.link)].join('\n\n');   // 어느 메모를 고쳤는지 늘 보이고 누르면 열리게
         text = [lead, note && r.text.slice(r.out.length).trim()].filter(Boolean).join('\n\n');
-      } else if (r.blind) text = lead = '';
+      } else if (r.blind || r.denied) text = lead = '';
       if (note && r.sure) try { const url = await this.make(note); text = [lead, '[' + (note.title.replace(/[[\]\\]/g, ' ').trim() || tr('제목 없음')) + '](' + url + ')'].filter(Boolean).join('\n\n'); note = null; } catch (e) { failed = e.message; }
       if (!shown()) { bad(failed); return; }
       draw(); const said = shown(); add({ r: 'ai', t: said }, item);
       const hint = [r.partial && tr('메모가 길어서 앞부분만 읽었어요.'), r.cut && !undo && tr('답이 길어서 중간에 끊겼어요.')].filter(Boolean).join(' ');
       if (hint) item.append(h('p', { class: 'dim' }, hint));
       if (failed) item.append(h('p', { class: 'error' }, failed));
-      this.acts(item, said, { ...act, note, undo, todo: ops.length > 0 && !undo && { label: doText(ops), run: () => act.apply(ops) } });
+      this.acts(item, said, { ...act, note, undo, todo: ops.length > 0 && !undo && { label: doText(ops), can: able, run: () => act.apply(ops) } });
     } catch (e) {
       cancelAnimationFrame(raf);
       if (e.name === 'AbortError') { if (shown()) { const t = shown(); draw(); add({ r: 'ai', t }, item); this.acts(item, t, { below: act.below }); } else item.remove(); } else bad(e.message);
