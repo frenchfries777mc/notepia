@@ -1,4 +1,5 @@
 // 웹 페이지 한 장. 사진과 수식 글꼴까지 담아서 인터넷 없이도 열린다.
+import { tr, told, lang, rtl } from '../i18n.js';
 import mathCss from 'katex/dist/katex.min.css';
 
 const CSS = `body{max-width:760px;margin:0 auto;padding:40px 24px;color:#1a1a1a;background:#fff;font:16px/1.75 system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -19,8 +20,8 @@ export async function toHtml({ box, title, pics, katex }) {
   let css = CSS;
   if (math.length) {
     const fonts = {}, names = new Set([...mathCss.matchAll(/fonts\/(KaTeX_[\w-]+)\.woff2/g)].map((x) => x[1]));
-    await Promise.all([...names].map(async (n) => { const r = await fetch(new URL('dist/' + n + '.woff2', document.baseURI)); if (!r.ok) throw new Error('내보내기를 불러오지 못했어요. 연결을 확인해 주세요.'); fonts[n] = await dataUrl(new Blob([await r.arrayBuffer()], { type: 'font/woff2' })); }));
+    await Promise.all([...names].map(async (n) => { const r = await fetch(new URL('dist/' + n + '.woff2', document.baseURI)); if (!r.ok) throw told(tr('내보내기를 불러오지 못했어요. 연결을 확인해 주세요.')); fonts[n] = await dataUrl(new Blob([await r.arrayBuffer()], { type: 'font/woff2' })); }));
     css += mathCss.replace(/src:[^;}]*?url\(fonts\/(KaTeX_[\w-]+)\.woff2\)[^;}]*/g, (_, n) => 'src:url(' + fonts[n] + ') format("woff2")');
   }
-  return '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(title || '제목 없음') + '</title>\n<style>' + css + '</style>\n</head>\n<body>\n' + (title ? '<h1 class="title">' + esc(title) + '</h1>\n' : '') + box.innerHTML + '\n</body>\n</html>\n';
+  return '<!doctype html>\n<html lang="' + lang + '"' + (rtl ? ' dir="rtl"' : '') + '>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + esc(title || tr('제목 없음')) + '</title>\n<style>' + css + '</style>\n</head>\n<body>\n' + (title ? '<h1 class="title">' + esc(title) + '</h1>\n' : '') + box.innerHTML + '\n</body>\n</html>\n';
 }

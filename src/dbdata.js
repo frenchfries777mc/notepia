@@ -1,8 +1,9 @@
 // 데이터베이스의 자료와 계산. 화면과 상관없는 일만 한다(읽기, 정렬, 거르기, 표와 주고받기).
 // 문서에는 database 안에 열(dbField), 보기(dbView), 줄(dbRow)이 섞여 있고 줄 안에 칸(dbCell)이 있다. 칸마다 따로 저장되어서 둘이 같은 줄의 다른 칸을 고쳐도 둘 다 남는다.
 // 값은 모두 글자다. 날짜 2026-12-27 또는 2026-12-27/2026-12-29, 체크 1, 여러 개 선택은 줄바꿈으로 나눈 이름들. 읽을 수 없는 값도 버리지 않고 그대로 보여 준다.
-export const TYPES = [['text', '글'], ['number', '숫자'], ['select', '선택'], ['multi', '여러 개 선택'], ['date', '날짜'], ['check', '체크박스'], ['url', '링크']];
-export const KINDS = [['table', '표'], ['board', '보드'], ['calendar', '달력']];
+import { tr } from './i18n.js';
+export const TYPES = [['text', tr('글')], ['number', tr('숫자')], ['select', tr('선택')], ['multi', tr('여러 개 선택')], ['date', tr('날짜')], ['check', tr('체크박스')], ['url', tr('링크')]];
+export const KINDS = [['table', tr('표')], ['board', tr('보드')], ['calendar', tr('달력')]];
 export const COLORS = 8;
 const TYPE = new Set(TYPES.map(([t]) => t)), KIND = new Set(KINDS.map(([k]) => k));
 
@@ -76,12 +77,12 @@ export function optionsOf(f, rows) {
 
 // ---------- 정렬과 거르기 ----------
 export const OPS = {
-  text: [['has', '포함'], ['no', '포함하지 않음'], ['is', '같음'], ['not', '같지 않음'], ['empty', '비어 있음'], ['full', '비어 있지 않음']],
-  number: [['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<'], ['ge', '≥'], ['le', '≤'], ['empty', '비어 있음'], ['full', '비어 있지 않음']],
-  select: [['is', '같음'], ['not', '같지 않음'], ['empty', '비어 있음'], ['full', '비어 있지 않음']],
-  multi: [['has', '포함'], ['no', '포함하지 않음'], ['empty', '비어 있음'], ['full', '비어 있지 않음']],
-  date: [['on', '그날'], ['before', '전'], ['after', '후'], ['today', '오늘'], ['week', '이번 주'], ['month', '이번 달'], ['past', '지난 날짜'], ['empty', '비어 있음'], ['full', '비어 있지 않음']],
-  check: [['yes', '체크함'], ['nope', '체크 안 함']]
+  text: [['has', tr('포함')], ['no', tr('포함하지 않음')], ['is', tr('같음')], ['not', tr('같지 않음')], ['empty', tr('비어 있음')], ['full', tr('비어 있지 않음')]],
+  number: [['eq', '='], ['ne', '≠'], ['gt', '>'], ['lt', '<'], ['ge', '≥'], ['le', '≤'], ['empty', tr('비어 있음')], ['full', tr('비어 있지 않음')]],
+  select: [['is', tr('같음')], ['not', tr('같지 않음')], ['empty', tr('비어 있음')], ['full', tr('비어 있지 않음')]],
+  multi: [['has', tr('포함')], ['no', tr('포함하지 않음')], ['empty', tr('비어 있음')], ['full', tr('비어 있지 않음')]],
+  date: [['on', tr('그날')], ['before', tr('전')], ['after', tr('후')], ['today', tr('오늘')], ['week', tr('이번 주')], ['month', tr('이번 달')], ['past', tr('지난 날짜')], ['empty', tr('비어 있음')], ['full', tr('비어 있지 않음')]],
+  check: [['yes', tr('체크함')], ['nope', tr('체크 안 함')]]
 };
 OPS.url = OPS.text;
 export const needsValue = (op) => /^(has|no|is|not|eq|ne|gt|lt|ge|le|on|before|after)$/.test(op);
@@ -145,10 +146,10 @@ export function build({ id = uid(), title = '', fields, views, rows }) {
 }
 // 붙여 넣은 자료를 믿지 않고 아는 것만 골라 다시 만든다. 번호는 새로 받아 원래 것과 섞이지 않는다
 export function renew(json) { return build({ ...read(json), id: uid() }); }
-const viewsFor = (fields) => { const s = fields.find((f) => f.type === 'select'), d = fields.find((f) => f.type === 'date'); return [{ id: uid(), name: '표', kind: 'table' }, ...(s ? [{ id: uid(), name: '보드', kind: 'board', group: s.id }] : []), ...(d ? [{ id: uid(), name: '달력', kind: 'calendar', date: d.id }] : [])]; };
-export const STATUS = () => [{ n: '할 일', c: 0 }, { n: '하는 중', c: 1 }, { n: '끝', c: 2 }];
+const viewsFor = (fields) => { const s = fields.find((f) => f.type === 'select'), d = fields.find((f) => f.type === 'date'); return [{ id: uid(), name: tr('표'), kind: 'table' }, ...(s ? [{ id: uid(), name: tr('보드'), kind: 'board', group: s.id }] : []), ...(d ? [{ id: uid(), name: tr('달력'), kind: 'calendar', date: d.id }] : [])]; };
+export const STATUS = () => [{ n: tr('할 일'), c: 0 }, { n: tr('하는 중'), c: 1 }, { n: tr('끝'), c: 2 }];
 export function starter() {
-  const fields = [{ id: uid(), name: '이름', type: 'text' }, { id: uid(), name: '상태', type: 'select', options: STATUS() }, { id: uid(), name: '날짜', type: 'date' }];
+  const fields = [{ id: uid(), name: tr('이름'), type: 'text' }, { id: uid(), name: tr('상태'), type: 'select', options: STATUS() }, { id: uid(), name: tr('날짜'), type: 'date' }];
   return build({ fields, views: viewsFor(fields), rows: [{ cells: {} }, { cells: {} }, { cells: {} }] });
 }
 
@@ -157,9 +158,9 @@ function guess(name, vals, first) {
   const got = vals.map((v) => v.trim()).filter(Boolean); if (!got.length || first) return 'text';
   if (got.every((v) => toDates(v))) return 'date'; if (got.every((v) => toNum(v) !== null)) return 'number';
   if (got.every((v) => /^(✓|✔|☑|☐|\[[ x]?\])$/i.test(v))) return 'check'; if (got.every((v) => /^https?:\/\/\S+$/.test(v))) return 'url';
-  if (/태그|tag/i.test(name)) return 'multi';
+  if (/태그|タグ|tag/i.test(name)) return 'multi';
   if (got.some((v) => v.length > 20 || v.includes('\n'))) return 'text';
-  const kinds = new Set(got).size; return /상태|분류|종류|우선|과목|status|category|priority/i.test(name) || (kinds < got.length && kinds <= 8) ? 'select' : 'text';
+  const kinds = new Set(got).size; return name === tr('상태') || /상태|분류|종류|우선|과목|状態|分類|種類|優先|status|category|priority/i.test(name) || (kinds < got.length && kinds <= 8) ? 'select' : 'text';
 }
 const gridRows = (fields, rows) => rows.map((r) => ({ cells: Object.fromEntries(fields.map((f, i) => [f.id, parse(f.type, r[i] || '')])) }));
 const withOptions = (fields, rows) => fields.map((f) => (f.type === 'select' || f.type === 'multi' ? { ...f, options: optionsOf({ ...f, options: f.options || [] }, rows) } : f));
@@ -167,7 +168,7 @@ const withOptions = (fields, rows) => fields.map((f) => (f.type === 'select' || 
 export function fromGrid(title, head, body, was) {
   const old = was && read(was), free = old ? [...old.fields] : [], width = Math.max(1, head.length, ...body.map((r) => r.length));
   let fields = Array.from({ length: width }, (_, i) => {
-    const name = (head[i] || '').replace(/\s+/g, ' ').trim() || '열 ' + (i + 1), k = free.findIndex((f) => f.name.replace(/\s+/g, ' ').trim() === name || (!f.name.trim() && name === '열 ' + (i + 1)));
+    const name = (head[i] || '').replace(/\s+/g, ' ').trim() || tr('열 {0}', i + 1), k = free.findIndex((f) => f.name.replace(/\s+/g, ' ').trim() === name || (!f.name.trim() && name === tr('열 {0}', i + 1)));
     if (k >= 0) return { ...free.splice(k, 1)[0], at: i + 1 };
     return { id: uid(), at: i + 1, name, type: guess(name, body.map((r) => r[i] || ''), !i) };
   });
@@ -202,7 +203,7 @@ export function toMd(json, label = '데이터베이스') {
   const { title, head, body } = toGrid(json), line = (r) => '| ' + r.map((t) => t.replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, '<br>')).join(' | ') + ' |';
   return '[' + label + (title ? ': ' + title.replace(/[[\]\n]/g, ' ').trim() : '') + ']\n\n' + [line(head), '|' + head.map(() => ' --- |').join(''), ...body.map(line)].join('\n');
 }
-const MD = /^[ \t]*\[데이터베이스(?::[ \t]*([^\]\n]*))?\][ \t]*\n(?:[ \t]*\n)*((?:[ \t]*\|.*(?:\n|$))+)/gm;
+const MD = /^[ \t]*\[(?:데이터베이스|Database)(?::[ \t]*([^\]\n]*))?\][ \t]*\n(?:[ \t]*\n)*((?:[ \t]*\|.*(?:\n|$))+)/gm;
 // 글 속의 데이터베이스를 빼내고 자리 표시(NPDATA0X)만 남긴다. found 는 fromGrid 에 줄 [이름, 열 이름, 줄]들
 export function takeMd(md) {
   const found = [], cells = (l) => l.trim().replace(/\\\|/g, '\u0000').replace(/^\||\|$/g, '').split('|').map((c) => c.replace(/\u0000/g, '|').replace(/<br\s*\/?>/gi, '\n').trim());

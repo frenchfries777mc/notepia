@@ -1,5 +1,6 @@
 // 메모 링크: "[[" 로 내 메모를 골라 넣는다. 문서에는 메모 번호만 두고, 제목은 보는 사람이 직접 받는다.
 // 그래서 이름을 바꿔도 이어지고, 그 메모를 볼 수 없는 사람에게는 제목도 새지 않는다(권한은 DB 가 정한다).
+import { tr } from './i18n.js';
 import { Node } from '@tiptap/core';
 import Suggestion, { exitSuggestion } from '@tiptap/suggestion';
 import { PluginKey } from '@tiptap/pm/state';
@@ -15,9 +16,9 @@ let notes = [], turn = 0;
 export function setNotes(list) { notes = list; listed.clear(); list.forEach((n) => listed.set(n.id, n)); views.forEach((draw) => draw()); }
 export function forgetNames() { turn++; others.clear(); asking.clear(); setNotes([]); }
 
-const titled = (n) => n.title || '제목 없음';
+const titled = (n) => n.title || tr('제목 없음');
 const stateOf = (id) => (listed.has(id) ? { note: listed.get(id) } : others.get(id));
-function nameOf(id) { const s = stateOf(id); return !s ? '메모' : s.note ? titled(s.note) : '볼 수 없는 메모'; }
+function nameOf(id) { const s = stateOf(id); return !s ? tr('메모') : s.note ? titled(s.note) : tr('볼 수 없는 메모'); }
 async function look(id) {
   const s = others.get(id), t = turn;
   if (listed.has(id) || asking.has(id) || (s && Date.now() - s.at < KEEP_MS)) return;
@@ -73,7 +74,7 @@ export const NoteLink = Node.create({
         return notes.filter((n) => n.id !== this.options.here && !n.trashed && !n.local && hit(titled(n))).slice(0, 50);
       },
       command: ({ editor, range, props }) => editor.chain().focus().insertContentAt(range, { type: 'noteLink', attrs: { note: props.id } }).run(),
-      render: () => popup({ label: '메모 링크', row: (n) => [h('span', { class: 'name' }, titled(n)), ...(n.owner ? [h('span', { class: 'dim' }, n.owner)] : [])] })
+      render: () => popup({ label: tr('메모 링크'), row: (n) => [h('span', { class: 'name' }, titled(n)), ...(n.owner ? [h('span', { class: 'dim' }, n.owner)] : [])] })
     })];
   }
 });

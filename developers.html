@@ -1,18 +1,164 @@
 <!doctype html>
-<html lang="ko">
+<!-- 만들어진 파일. pages/ 를 고치고 node build.mjs 로 다시 만든다 -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notepia 개발 설명서</title>
-<meta name="description" content="내 앱에서 Notepia 메모를 읽고 고치는 방법">
+<title>Notepia developer guide</title>
+<meta name="description" content="How to read and edit Notepia notes from your own app">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="developers.css">
-<script src="theme.js"></script>
+<link rel="stylesheet" href="developers.css?v=5d1b28d678">
+<script src="theme.js?v=db6ea00ffd"></script>
+<script src="lang.js?v=ccd30c59e4"></script>
 </head>
 <body>
 <main>
+<nav aria-label="Language"><a href="?lang=ko" lang="ko">한국어</a>
+<a href="?lang=en" lang="en">English</a>
+<a href="?lang=ja" lang="ja">日本語</a>
+<a href="?lang=es" lang="es">Español</a>
+<a href="?lang=fr" lang="fr">Français</a>
+<a href="?lang=de" lang="de">Deutsch</a>
+<a href="?lang=pt" lang="pt">Português</a>
+<a href="?lang=it" lang="it">Italiano</a>
+<a href="?lang=ru" lang="ru">Русский</a>
+<a href="?lang=ar" lang="ar">العربية</a>
+<a href="?lang=nl" lang="nl">Nederlands</a>
+<a href="?lang=pl" lang="pl">Polski</a>
+<a href="?lang=sv" lang="sv">Svenska</a></nav>
+<article lang="en" data-title="Notepia developer guide">
+<h1>Notepia developer guide</h1>
+<p>Your app can read, create and edit the notes of Notepia users. It connects with the OAuth 2.0 authorization code flow, and notes are exchanged as Markdown.</p>
+<ol>
+<li>Create an app in Notepia's <a href="./#/apps/mine">Connectors</a> to get a client ID. You can use it right away, with no review.</li>
+<li>Send the user to the consent screen and exchange the code that comes back for a token.</li>
+<li>Call the notes API with the token.</li>
+</ol>
+
+<h2>Ask for access</h2>
+<p>Send the user's browser to this address. It does not open inside another page (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=a random value nobody knows
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Name</th><th>Description</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>Your app's client ID</td></tr><tr><td><code>redirect_uri</code></td><td>A return address registered for the app. It must match exactly. For <code>http://localhost</code> and <code>http://127.0.0.1</code>, only the port may differ.</td></tr><tr><td><code>scope</code></td><td><code>read</code> or <code>read write</code>. If left out, the user is asked for everything the app is set to request.</td></tr><tr><td><code>state</code></td><td>Returned unchanged. Always check that it equals the value you sent.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: the SHA-256 of <code>code_verifier</code>, in base64url. Required for apps without a secret and recommended for apps with one.</td></tr></tbody></table></div>
+<p>If the user allows access, they return to <code>redirect_uri?code=...&amp;state=...</code>; if they deny it, to <code>?error=access_denied</code>. A code works once, for 5 minutes.</p>
+
+<h2>Get a token</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Apps without a secret leave out <code>client_secret</code>. If you did not use PKCE, leave out <code>code_verifier</code>. Keep the secret on your server only, never in app or web page code.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Refresh the token</h3>
+<p>An access token lasts 1 hour and a refresh token 180 days. Each refresh also returns a new refresh token, so store the new one. Reusing an old refresh token more than 1 minute later ends every token from that sign-in.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Disconnect</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>Notes API</h2>
+<p>The address is <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Send <code>Authorization: Bearer nta_...</code> with every request. You can call it directly from a web page.</p>
+<div class="wide"><table><thead><tr><th>Request</th><th>What it does</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>The connected person's name and permission. <code>id</code> is a different number for each app.</td></tr><tr><td><code>GET /notes</code></td><td>The list of notes: the user's own and those shared with them, newest first.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>The text of one note</td></tr><tr><td><code>POST /notes</code></td><td>A new note. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Edit. <code>title</code>, <code>append</code>, or <code>markdown</code> with <code>version</code></td></tr></tbody></table></div>
+<p>Deleting notes, changing sharing and downloading files are not possible. Locked notes are not listed.</p>
+<h3>Read</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "English words",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lesson 1\n\n- [ ] Memorize"
+}</code></pre>
+<h3>Add to the end</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] A new task" }</code></pre>
+<h3>Edit the text</h3>
+<p>Change only what you need in the <code>markdown</code> you read, send all of it back, and include the <code>version</code> you got. Only the changed lines are replaced, so people in the note see the change at once.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lesson 1\n\n- [x] Memorize" }</code></pre>
+<p>If someone changed the note in the meantime, you get <code>409 changed</code>. Read it again, edit and resend.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Headings, lists, tasks (<code>- [ ]</code>), tables, quotes, code, dividers, bold, italic, strikethrough and links all work.</li>
+<li>Write formulas as <code>$a+b$</code>, or <code>$$x^2$$</code> for a large one on its own line.</li>
+<li>A link to another note is <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Things that cannot be written as text, such as photos, files and databases, come as one line: <code>[Photo: Mountain.jpg](notepia:block/123-45)</code>. Send the line back unchanged to keep the item; leave it out to delete it. You can also move it.</li>
+<li>HTML tags are kept as plain text.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>AI apps that support MCP, such as Claude, ChatGPT and Cursor, connect with just this address. You do not need to create an app. Sign-in and permission happen on the page the AI app opens. See <a href="mcp.html?lang=en">how to connect</a> and the <a href="privacy.html?lang=en">privacy page</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>In Claude Code, add it like this and sign in with <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Find notes by title or text. Lists recent notes when there is nothing to look for</td></tr><tr><td><code>read_note</code></td><td>Read a note</td></tr><tr><td><code>create_note</code></td><td>Create a note</td></tr><tr><td><code>append_to_note</code></td><td>Add text at the end of a note</td></tr><tr><td><code>edit_note</code></td><td>Change part of a note or its title</td></tr><tr><td><code>rewrite_note</code></td><td>Replace the whole text of a note. The old text stays in the version history.</td></tr><tr><td><code>delete_note</code></td><td>Move a note to the trash. Only the owner can do this, and only the user can restore it or delete it for good, in Notepia. The current title must be sent as <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Errors</h2>
+<p>Errors come as <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Status</th><th>error</th><th>Meaning</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>What you sent is not valid.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>The code or refresh token is wrong, already used or expired. Ask for access again.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>The client ID or secret is wrong.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>The access token expired, or the user disconnected the app.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Only reading was allowed.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>The user can only view this note.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>The note does not exist or cannot be seen.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>The note changed in the meantime, or the user already has 500 notes, including the trash.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>The note or the text you sent is too large.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>One person's notes were requested more than 120 times in a minute. Wait for the time in <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Try again in a moment.</td></tr></tbody></table></div>
+
+<h2>Example: a web app without a server</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verification ✓</h2>
+<p>Verification is optional, and apps work the same without it. Open your app in “Connectors” and choose “Request verification”. An administrator tests the app in person, and if it passes, ✓ appears next to its name. Changing the app's name, description, address or permissions removes the ✓, and you need to request it again.</p>
+</article>
+<article lang="ko" data-title="Notepia 개발 설명서">
 <h1>Notepia 개발 설명서</h1>
 <p>내 앱이 Notepia 사용자의 메모를 읽고, 만들고, 고치게 할 수 있어요. 연결은 OAuth 2.0 인증 코드 방식이고, 메모는 마크다운으로 주고받아요.</p>
 <ol>
@@ -96,7 +242,7 @@
 </ul>
 
 <h2>MCP</h2>
-<p>Claude, ChatGPT, Cursor처럼 MCP를 쓰는 AI 앱은 앱을 만들지 않고 이 주소만 넣으면 연결돼요. 로그인과 허용은 AI 앱이 열어 주는 화면에서 해요. <a href="mcp.html">연결하는 방법</a>과 <a href="privacy.html">개인정보 안내</a>가 따로 있어요.</p>
+<p>Claude, ChatGPT, Cursor처럼 MCP를 쓰는 AI 앱은 앱을 만들지 않고 이 주소만 넣으면 연결돼요. 로그인과 허용은 AI 앱이 열어 주는 화면에서 해요. <a href="mcp.html?lang=ko">연결하는 방법</a>과 <a href="privacy.html?lang=ko">개인정보 안내</a>가 따로 있어요.</p>
 <pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
 <p>Claude Code에서는 이렇게 추가하고 <code>/mcp</code>에서 로그인해요.</p>
 <pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
@@ -140,7 +286,1438 @@ async function notes(token) {
 }</code></pre>
 
 <h2>인증 ✓</h2>
-<p>인증은 원하면 신청해요. 받지 않아도 앱은 똑같이 동작해요. 커넥터에서 앱을 열고 「인증 신청」을 누르면 관리자가 직접 시험하고, 통과하면 앱 이름 옆에 ✓가 붙어요. 앱의 이름, 소개, 주소, 권한을 바꾸면 ✓가 풀려서 다시 신청해야 해요.</p>
+<p>인증은 원하면 신청해요. 받지 않아도 앱은 똑같이 동작해요. 「커넥터」에서 앱을 열고 「인증 신청」을 누르면 관리자가 직접 시험하고, 통과하면 앱 이름 옆에 ✓가 붙어요. 앱의 이름, 소개, 주소, 권한을 바꾸면 ✓가 풀려서 다시 신청해야 해요.</p>
+</article>
+<article lang="ja" data-title="Notepia 開発ガイド">
+<h1>Notepia 開発ガイド</h1>
+<p>自分のアプリで、Notepiaユーザーのノートを読み、作り、編集できます。接続はOAuth 2.0の認可コード方式で、ノートはMarkdownでやり取りします。</p>
+<ol>
+<li>Notepiaの<a href="./#/apps/mine">コネクタ</a>でアプリを作成し、クライアントIDを受け取ります。審査なしですぐに使えます。</li>
+<li>ユーザーを許可画面に送り、戻ってきたコードをトークンに交換します。</li>
+<li>トークンでノートAPIを呼び出します。</li>
+</ol>
+
+<h2>許可を得る</h2>
+<p>ユーザーのブラウザをこのアドレスに送ります。他のページの中(iframe)では開きません。</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=誰も知らないランダムな値
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>名前</th><th>説明</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>アプリのクライアントID</td></tr><tr><td><code>redirect_uri</code></td><td>アプリに登録した戻り先アドレス。完全に一致する必要があります。<code>http://localhost</code>と<code>http://127.0.0.1</code>はポート番号だけ違ってもかまいません。</td></tr><tr><td><code>scope</code></td><td><code>read</code>または<code>read write</code>。省略すると、アプリに設定した権限をすべて尋ねます。</td></tr><tr><td><code>state</code></td><td>戻るときにそのまま返します。送った値と同じか必ず確認してください。</td></tr><tr><td><code>code_challenge</code></td><td>PKCE。<code>code_verifier</code>のSHA-256をbase64urlで表したもの。シークレットのないアプリでは必須で、あるアプリでも使うことをおすすめします。</td></tr></tbody></table></div>
+<p>許可すると<code>redirect_uri?code=...&amp;state=...</code>に、拒否すると<code>?error=access_denied</code>に戻ります。コードは5分間、1回だけ使えます。</p>
+
+<h2>トークンの取得</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>シークレットのないアプリは<code>client_secret</code>を省きます。PKCEを使わなかった場合は<code>code_verifier</code>を省きます。シークレットはサーバーだけに置き、アプリやウェブページのコードに入れないでください。</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>新しいトークンに交換する</h3>
+<p>アクセストークンは1時間、リフレッシュトークンは180日間使えます。交換するたびにリフレッシュトークンも新しくなるので、新しいものを保存してください。交換済みのリフレッシュトークンを1分以上たってから再び使うと、そのログインのトークンがすべて無効になります。</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>接続を解除</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>ノートAPI</h2>
+<p>アドレスは<code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>で、すべてのリクエストに<code>Authorization: Bearer nta_...</code>を付けます。ウェブページから直接呼び出すこともできます。</p>
+<div class="wide"><table><thead><tr><th>リクエスト</th><th>機能</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>接続した人の名前と権限。<code>id</code>はアプリごとに異なる番号です。</td></tr><tr><td><code>GET /notes</code></td><td>ノートの一覧。自分のノートと共有されたノートが新しい順に出ます。</td></tr><tr><td><code>GET /notes/{id}</code></td><td>1つのノートの文章</td></tr><tr><td><code>POST /notes</code></td><td>新しいノート。<code>title</code>、<code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>編集。<code>title</code>、<code>append</code>、または<code>markdown</code>と<code>version</code></td></tr></tbody></table></div>
+<p>ノートの削除、共有の設定、ファイルのダウンロードはできません。ロックしたノートは一覧に出ません。</p>
+<h3>読む</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "英単語",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# 第1課\n\n- [ ] 覚える"
+}</code></pre>
+<h3>最後に書き足す</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] 新しいタスク" }</code></pre>
+<h3>文章を編集する</h3>
+<p>読み取った<code>markdown</code>の必要な部分だけを変えて全体を送り、読んだときに受け取った<code>version</code>を一緒に送ります。変わった行だけが置き換わるので、一緒に使っている人の画面にもすぐ表示されます。</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# 第1課\n\n- [x] 覚える" }</code></pre>
+<p>その間に誰かがノートを編集していると<code>409 changed</code>が返ります。もう一度読み、編集して送ってください。</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>見出し、リスト、タスク(<code>- [ ]</code>)、表、引用、コード、区切り線、太字、斜体、取り消し線、リンクが使えます。</li>
+<li>数式は<code>$a+b$</code>、1行に大きく書くときは<code>$$x^2$$</code>です。</li>
+<li>他のノートへのリンクは<code>https://notepia.frenchfries777.com/#/n/{id}</code>です。</li>
+<li>写真、ファイル、データベースのように文字で書けないものは、<code>[Photo: 山.jpg](notepia:block/123-45)</code>という1行で届きます。その行をそのまま送り返すと残り、省くと削除されます。移動もできます。</li>
+<li>HTMLタグは文字としてだけ入ります。</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Claude、ChatGPT、CursorなどMCPに対応したAIアプリは、アプリを作らなくてもこのアドレスだけで接続できます。ログインと許可は、AIアプリが開く画面で行います。<a href="mcp.html?lang=ja">接続方法</a>と<a href="privacy.html?lang=ja">プライバシーのご案内</a>もご覧ください。</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>Claude Codeではこのように追加し、<code>/mcp</code>でログインします。</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>ツール</th><th>機能</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>タイトルと本文から探す。探す言葉がなければ最近のノートの一覧</td></tr><tr><td><code>read_note</code></td><td>ノートを読む</td></tr><tr><td><code>create_note</code></td><td>新しいノートを作る</td></tr><tr><td><code>append_to_note</code></td><td>最後に書き足す</td></tr><tr><td><code>edit_note</code></td><td>文章の一部やタイトルを変える</td></tr><tr><td><code>rewrite_note</code></td><td>文章全体を置き換える。前の文章は以前のバージョンに残ります。</td></tr><tr><td><code>delete_note</code></td><td>ノートをゴミ箱に移す。所有者だけができ、元に戻すことと完全な削除はNotepiaでユーザー自身が行います。現在のタイトルを<code>title</code>として一緒に送る必要があります。</td></tr></tbody></table></div>
+
+<h2>エラー</h2>
+<p>エラーは<code>{ "error": "...", "message": "..." }</code>の形で返ります。</p>
+<div class="wide"><table><thead><tr><th>状態</th><th>error</th><th>意味</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>送った内容が正しくありません。</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>コードまたはリフレッシュトークンが間違っているか、使用済みか、期限切れです。許可からやり直してください。</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>クライアントIDまたはシークレットが間違っています。</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>アクセストークンの期限が切れたか、ユーザーが接続を解除しました。</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>閲覧だけが許可されています。</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>ユーザーが閲覧しかできないノートです。</td></tr><tr><td>404</td><td><code>not_found</code></td><td>ノートがないか、見られません。</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>その間にノートが変わったか、ユーザーのノートがゴミ箱を含めて500件に達しています。</td></tr><tr><td>413</td><td><code>too_big</code></td><td>ノートまたは送った文章が大きすぎます。</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>1人のノートを1分間に120回を超えて呼び出しました。<code>Retry-After</code>の時間だけお待ちください。</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>少し待ってからもう一度お試しください。</td></tr></tbody></table></div>
+
+<h2>例: サーバーのないウェブアプリ</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>認証 ✓</h2>
+<p>認証は希望する場合に申請します。なくてもアプリは同じように動作します。「コネクタ」でアプリを開いて「認証の申請」を押すと、管理者が実際にテストし、合格するとアプリ名の横に✓が付きます。アプリの名前、紹介、アドレス、権限を変えると✓が外れ、もう一度申請が必要になります。</p>
+</article>
+<article lang="es" data-title="Guía para desarrolladores de Notepia">
+<h1>Guía para desarrolladores de Notepia</h1>
+<p>Tu app puede leer, crear y editar las notas de los usuarios de Notepia. Se conecta con el flujo de código de autorización de OAuth 2.0 y las notas se intercambian en Markdown.</p>
+<ol>
+<li>Crea una app en <a href="./#/apps/mine">Conectores</a> de Notepia para obtener un ID de cliente. Puedes usarla enseguida, sin revisión.</li>
+<li>Envía al usuario a la pantalla de permiso y cambia el código que vuelve por un token.</li>
+<li>Llama a la API de notas con el token.</li>
+</ol>
+
+<h2>Pedir permiso</h2>
+<p>Envía el navegador del usuario a esta dirección. No se abre dentro de otra página (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=un valor aleatorio que nadie conoce
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Nombre</th><th>Descripción</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>El ID de cliente de tu app</td></tr><tr><td><code>redirect_uri</code></td><td>Una dirección de retorno registrada para la app. Debe coincidir exactamente. En <code>http://localhost</code> y <code>http://127.0.0.1</code> solo puede cambiar el puerto.</td></tr><tr><td><code>scope</code></td><td><code>read</code> o <code>read write</code>. Si se omite, se pide todo lo que la app tiene configurado.</td></tr><tr><td><code>state</code></td><td>Se devuelve sin cambios. Comprueba siempre que es igual al valor que enviaste.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: el SHA-256 de <code>code_verifier</code> en base64url. Obligatorio para apps sin secreto y recomendable para las que lo tienen.</td></tr></tbody></table></div>
+<p>Si el usuario lo permite, vuelve a <code>redirect_uri?code=...&amp;state=...</code>; si lo rechaza, a <code>?error=access_denied</code>. El código sirve una vez y dura 5 minutos.</p>
+
+<h2>Obtener un token</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Las apps sin secreto omiten <code>client_secret</code>. Si no usaste PKCE, omite <code>code_verifier</code>. Guarda el secreto solo en tu servidor, nunca en el código de la app o de la página web.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Renovar el token</h3>
+<p>El token de acceso dura 1 hora y el de renovación, 180 días. Cada renovación devuelve también un token de renovación nuevo: guarda el nuevo. Si usas uno antiguo pasado más de 1 minuto, terminan todos los tokens de ese inicio de sesión.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Desconectar</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API de notas</h2>
+<p>La dirección es <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Envía <code>Authorization: Bearer nta_...</code> en cada solicitud. Puedes llamarla directamente desde una página web.</p>
+<div class="wide"><table><thead><tr><th>Solicitud</th><th>Qué hace</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>El nombre y el permiso de la persona conectada. <code>id</code> es un número distinto en cada app.</td></tr><tr><td><code>GET /notes</code></td><td>La lista de notas: las propias y las compartidas, de la más reciente a la más antigua.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>El texto de una nota</td></tr><tr><td><code>POST /notes</code></td><td>Una nota nueva. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Editar. <code>title</code>, <code>append</code>, o <code>markdown</code> con <code>version</code></td></tr></tbody></table></div>
+<p>No se pueden eliminar notas, cambiar con quién se comparten ni descargar archivos. Las notas bloqueadas no aparecen en la lista.</p>
+<h3>Leer</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Palabras en inglés",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lección 1\n\n- [ ] Memorizar"
+}</code></pre>
+<h3>Añadir al final</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Tarea nueva" }</code></pre>
+<h3>Editar el texto</h3>
+<p>Cambia solo lo necesario en el <code>markdown</code> que leíste, envíalo completo e incluye el <code>version</code> que recibiste. Solo se sustituyen las líneas cambiadas, así que quienes están en la nota ven el cambio al momento.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lección 1\n\n- [x] Memorizar" }</code></pre>
+<p>Si alguien cambió la nota entretanto, recibes <code>409 changed</code>. Vuelve a leerla, edítala y envíala.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Puedes usar títulos, listas, tareas (<code>- [ ]</code>), tablas, citas, código, separadores, negrita, cursiva, tachado y enlaces.</li>
+<li>Las fórmulas se escriben <code>$a+b$</code>, o <code>$$x^2$$</code> para mostrarlas grandes en su propia línea.</li>
+<li>El enlace a otra nota es <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Lo que no se puede escribir como texto, como fotos, archivos y bases de datos, llega en una línea: <code>[Photo: Montaña.jpg](notepia:block/123-45)</code>. Devuélvela sin cambios para conservarlo; si la omites, se elimina. También puedes moverla.</li>
+<li>Las etiquetas HTML quedan como texto.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Las apps de IA compatibles con MCP, como Claude, ChatGPT y Cursor, se conectan solo con esta dirección, sin crear una app. El inicio de sesión y el permiso se dan en la página que abre la app de IA. Consulta <a href="mcp.html?lang=es">cómo conectar</a> y la <a href="privacy.html?lang=es">página de privacidad</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>En Claude Code, añádelo así e inicia sesión con <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Herramienta</th><th>Qué hace</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Buscar notas por título o texto. Sin nada que buscar, muestra las recientes</td></tr><tr><td><code>read_note</code></td><td>Leer una nota</td></tr><tr><td><code>create_note</code></td><td>Crear una nota</td></tr><tr><td><code>append_to_note</code></td><td>Añadir texto al final de una nota</td></tr><tr><td><code>edit_note</code></td><td>Cambiar parte de una nota o su título</td></tr><tr><td><code>rewrite_note</code></td><td>Sustituir todo el texto de una nota. El texto anterior queda en las versiones anteriores.</td></tr><tr><td><code>delete_note</code></td><td>Mover una nota a la papelera. Solo puede hacerlo el propietario, y solo el usuario puede recuperarla o eliminarla para siempre en Notepia. Hay que enviar el título actual como <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Errores</h2>
+<p>Los errores llegan como <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Estado</th><th>error</th><th>Significado</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Lo que enviaste no es válido.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>El código o el token de renovación es incorrecto, ya se usó o caducó. Vuelve a pedir permiso.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>El ID de cliente o el secreto es incorrecto.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>El token de acceso caducó o el usuario desconectó la app.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Solo se permitió leer.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>El usuario solo puede ver esta nota.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>La nota no existe o no se puede ver.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>La nota cambió entretanto, o el usuario ya tiene 500 notas, contando la papelera.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>La nota o el texto enviado es demasiado grande.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>Se pidieron las notas de una persona más de 120 veces en un minuto. Espera el tiempo de <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Inténtalo de nuevo en un momento.</td></tr></tbody></table></div>
+
+<h2>Ejemplo: app web sin servidor</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verificación ✓</h2>
+<p>La verificación es opcional y las apps funcionan igual sin ella. Abre tu app en «Conectores» y pulsa «Solicitar verificación». Un administrador la prueba personalmente y, si la supera, aparece ✓ junto a su nombre. Si cambias el nombre, la descripción, la dirección o los permisos, se pierde el ✓ y hay que solicitarla de nuevo.</p>
+</article>
+<article lang="fr" data-title="Guide développeur Notepia">
+<h1>Guide développeur Notepia</h1>
+<p>Votre application peut lire, créer et modifier les notes des utilisateurs de Notepia. Elle se connecte avec le flux par code d'autorisation OAuth 2.0, et les notes sont échangées en Markdown.</p>
+<ol>
+<li>Créez une application dans <a href="./#/apps/mine">Connecteurs</a> de Notepia pour obtenir un ID client. Elle est utilisable tout de suite, sans validation.</li>
+<li>Envoyez l'utilisateur vers l'écran d'autorisation et échangez le code reçu contre un jeton.</li>
+<li>Appelez l'API des notes avec le jeton.</li>
+</ol>
+
+<h2>Demander l'autorisation</h2>
+<p>Envoyez le navigateur de l'utilisateur à cette adresse. Elle ne s'ouvre pas dans une autre page (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=une valeur aléatoire connue de personne
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Nom</th><th>Description</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>L'ID client de votre application</td></tr><tr><td><code>redirect_uri</code></td><td>Une adresse de retour enregistrée pour l'application. Elle doit être identique. Pour <code>http://localhost</code> et <code>http://127.0.0.1</code>, seul le port peut différer.</td></tr><tr><td><code>scope</code></td><td><code>read</code> ou <code>read write</code>. Sans ce paramètre, tout ce que l'application est configurée à demander est demandé.</td></tr><tr><td><code>state</code></td><td>Renvoyé tel quel. Vérifiez toujours qu'il est égal à la valeur envoyée.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE : le SHA-256 de <code>code_verifier</code> en base64url. Obligatoire pour les applications sans secret, recommandé pour les autres.</td></tr></tbody></table></div>
+<p>Si l'utilisateur accepte, il revient à <code>redirect_uri?code=...&amp;state=...</code> ; s'il refuse, à <code>?error=access_denied</code>. Le code sert une seule fois, pendant 5 minutes.</p>
+
+<h2>Obtenir un jeton</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Les applications sans secret omettent <code>client_secret</code>. Sans PKCE, omettez <code>code_verifier</code>. Gardez le secret uniquement sur votre serveur, jamais dans le code de l'application ou d'une page web.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Renouveler le jeton</h3>
+<p>Un jeton d'accès dure 1 heure et un jeton de renouvellement 180 jours. Chaque renouvellement fournit aussi un nouveau jeton de renouvellement : enregistrez le nouveau. Réutiliser un ancien jeton plus d'une minute après met fin à tous les jetons de cette connexion.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Déconnecter</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API des notes</h2>
+<p>L'adresse est <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Envoyez <code>Authorization: Bearer nta_...</code> avec chaque requête. Vous pouvez l'appeler directement depuis une page web.</p>
+<div class="wide"><table><thead><tr><th>Requête</th><th>Ce qu'il fait</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Le nom et l'autorisation de la personne connectée. <code>id</code> est un numéro différent pour chaque application.</td></tr><tr><td><code>GET /notes</code></td><td>La liste des notes : celles de l'utilisateur et celles partagées avec lui, des plus récentes aux plus anciennes.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Le texte d'une note</td></tr><tr><td><code>POST /notes</code></td><td>Une nouvelle note. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Modifier. <code>title</code>, <code>append</code>, ou <code>markdown</code> avec <code>version</code></td></tr></tbody></table></div>
+<p>Il n'est pas possible de supprimer des notes, de modifier le partage ni de télécharger des fichiers. Les notes verrouillées ne figurent pas dans la liste.</p>
+<h3>Lire</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Mots anglais",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Leçon 1\n\n- [ ] Mémoriser"
+}</code></pre>
+<h3>Ajouter à la fin</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Nouvelle tâche" }</code></pre>
+<h3>Modifier le texte</h3>
+<p>Changez seulement le nécessaire dans le <code>markdown</code> lu, renvoyez-le en entier avec le <code>version</code> reçu. Seules les lignes modifiées sont remplacées, et les personnes présentes dans la note voient aussitôt le changement.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Leçon 1\n\n- [x] Mémoriser" }</code></pre>
+<p>Si quelqu'un a modifié la note entre-temps, vous recevez <code>409 changed</code>. Relisez-la, modifiez et renvoyez.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Titres, listes, tâches (<code>- [ ]</code>), tableaux, citations, code, séparateurs, gras, italique, barré et liens sont pris en charge.</li>
+<li>Une formule s'écrit <code>$a+b$</code>, ou <code>$$x^2$$</code> en grand sur sa propre ligne.</li>
+<li>Un lien vers une autre note est <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Ce qui ne s'écrit pas en texte, comme les photos, fichiers et bases de données, arrive sur une ligne : <code>[Photo: Montagne.jpg](notepia:block/123-45)</code>. Renvoyez la ligne telle quelle pour garder l'élément ; sans elle, il est supprimé. Vous pouvez aussi la déplacer.</li>
+<li>Les balises HTML restent du simple texte.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Les applications IA compatibles MCP, comme Claude, ChatGPT et Cursor, se connectent avec cette seule adresse, sans créer d'application. La connexion et l'autorisation se font sur la page ouverte par l'application IA. Voir <a href="mcp.html?lang=fr">comment connecter</a> et la <a href="privacy.html?lang=fr">page de confidentialité</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>Dans Claude Code, ajoutez-le ainsi et connectez-vous avec <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Outil</th><th>Ce qu'il fait</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Chercher des notes par titre ou texte. Sans recherche, liste les notes récentes</td></tr><tr><td><code>read_note</code></td><td>Lire une note</td></tr><tr><td><code>create_note</code></td><td>Créer une note</td></tr><tr><td><code>append_to_note</code></td><td>Ajouter du texte à la fin d'une note</td></tr><tr><td><code>edit_note</code></td><td>Modifier une partie d'une note ou son titre</td></tr><tr><td><code>rewrite_note</code></td><td>Remplacer tout le texte d'une note. L'ancien texte reste dans les versions précédentes.</td></tr><tr><td><code>delete_note</code></td><td>Mettre une note à la corbeille. Réservé au propriétaire ; seul l'utilisateur peut la récupérer ou la supprimer définitivement, dans Notepia. Le titre actuel doit être envoyé dans <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Erreurs</h2>
+<p>Les erreurs arrivent sous la forme <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Statut</th><th>error</th><th>Signification</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Les données envoyées ne sont pas valides.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Le code ou le jeton de renouvellement est faux, déjà utilisé ou expiré. Redemandez l'autorisation.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>L'ID client ou le secret est faux.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Le jeton d'accès a expiré ou l'utilisateur a déconnecté l'application.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Seule la lecture a été autorisée.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>L'utilisateur ne peut que lire cette note.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>La note n'existe pas ou n'est pas visible.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>La note a changé entre-temps, ou l'utilisateur a déjà 500 notes, corbeille comprise.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>La note ou le texte envoyé est trop volumineux.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>Les notes d'une personne ont été demandées plus de 120 fois en une minute. Attendez la durée indiquée par <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Réessayez dans un instant.</td></tr></tbody></table></div>
+
+<h2>Exemple : application web sans serveur</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Vérification ✓</h2>
+<p>La vérification est facultative et les applications fonctionnent de la même façon sans elle. Ouvrez votre application dans « Connecteurs » et choisissez « Demander la vérification ». Un administrateur la teste lui-même et, si elle réussit, ✓ apparaît à côté de son nom. Changer le nom, la description, l'adresse ou les autorisations retire le ✓, et il faut refaire la demande.</p>
+</article>
+<article lang="de" data-title="Notepia-Entwicklerleitfaden">
+<h1>Notepia-Entwicklerleitfaden</h1>
+<p>Deine App kann die Notizen von Notepia-Nutzern lesen, erstellen und bearbeiten. Die Verbindung läuft über den Autorisierungscode von OAuth 2.0, Notizen werden als Markdown ausgetauscht.</p>
+<ol>
+<li>Erstelle in Notepia unter <a href="./#/apps/mine">Konnektoren</a> eine App und hol dir eine Client-ID. Du kannst sie sofort nutzen, ohne Prüfung.</li>
+<li>Schicke den Nutzer zur Zustimmungsseite und tausche den zurückgegebenen Code gegen ein Token.</li>
+<li>Rufe mit dem Token die Notizen-API auf.</li>
+</ol>
+
+<h2>Zugriff erbitten</h2>
+<p>Schicke den Browser des Nutzers an diese Adresse. Innerhalb einer anderen Seite (iframe) öffnet sie sich nicht.</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=ein Zufallswert, den niemand kennt
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Name</th><th>Beschreibung</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>Die Client-ID deiner App</td></tr><tr><td><code>redirect_uri</code></td><td>Eine für die App hinterlegte Rücksprungadresse. Sie muss genau übereinstimmen. Bei <code>http://localhost</code> und <code>http://127.0.0.1</code> darf nur der Port abweichen.</td></tr><tr><td><code>scope</code></td><td><code>read</code> oder <code>read write</code>. Fehlt die Angabe, wird alles erfragt, was für die App eingestellt ist.</td></tr><tr><td><code>state</code></td><td>Kommt unverändert zurück. Prüfe immer, ob der Wert dem gesendeten entspricht.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: der SHA-256 von <code>code_verifier</code> in base64url. Pflicht für Apps ohne Secret, empfohlen für Apps mit Secret.</td></tr></tbody></table></div>
+<p>Bei Zustimmung geht es zurück zu <code>redirect_uri?code=...&amp;state=...</code>, bei Ablehnung zu <code>?error=access_denied</code>. Ein Code gilt einmal und 5 Minuten lang.</p>
+
+<h2>Token holen</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Apps ohne Secret lassen <code>client_secret</code> weg. Ohne PKCE lässt du <code>code_verifier</code> weg. Bewahre das Secret nur auf deinem Server auf, nie im Code der App oder Webseite.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Token erneuern</h3>
+<p>Ein Zugriffstoken gilt 1 Stunde, ein Aktualisierungstoken 180 Tage. Bei jeder Erneuerung gibt es auch ein neues Aktualisierungstoken; speichere das neue. Wird ein altes mehr als 1 Minute später erneut benutzt, enden alle Token dieser Anmeldung.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Trennen</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>Notizen-API</h2>
+<p>Die Adresse ist <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Sende bei jeder Anfrage <code>Authorization: Bearer nta_...</code> mit. Du kannst sie direkt aus einer Webseite aufrufen.</p>
+<div class="wide"><table><thead><tr><th>Anfrage</th><th>Was es macht</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Name und Berechtigung der verbundenen Person. <code>id</code> ist für jede App eine andere Nummer.</td></tr><tr><td><code>GET /notes</code></td><td>Die Notizliste: eigene und geteilte Notizen, die neuesten zuerst.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Der Text einer Notiz</td></tr><tr><td><code>POST /notes</code></td><td>Neue Notiz. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Bearbeiten. <code>title</code>, <code>append</code> oder <code>markdown</code> mit <code>version</code></td></tr></tbody></table></div>
+<p>Notizen löschen, die Freigabe ändern und Dateien herunterladen geht nicht. Gesperrte Notizen stehen nicht in der Liste.</p>
+<h3>Lesen</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Englische Wörter",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lektion 1\n\n- [ ] Auswendig lernen"
+}</code></pre>
+<h3>Am Ende hinzufügen</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Neue Aufgabe" }</code></pre>
+<h3>Text bearbeiten</h3>
+<p>Ändere im gelesenen <code>markdown</code> nur das Nötige, sende alles zurück und gib die erhaltene <code>version</code> an. Nur geänderte Zeilen werden ersetzt, daher sehen andere in der Notiz die Änderung sofort.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lektion 1\n\n- [x] Auswendig lernen" }</code></pre>
+<p>Hat inzwischen jemand die Notiz geändert, kommt <code>409 changed</code>. Lies sie erneut, ändere sie und sende sie noch einmal.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Überschriften, Listen, Aufgaben (<code>- [ ]</code>), Tabellen, Zitate, Code, Trennlinien, fett, kursiv, durchgestrichen und Links sind möglich.</li>
+<li>Formeln schreibst du als <code>$a+b$</code>, groß in eigener Zeile als <code>$$x^2$$</code>.</li>
+<li>Ein Link zu einer anderen Notiz lautet <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Was sich nicht als Text schreiben lässt, etwa Fotos, Dateien und Datenbanken, kommt als eine Zeile: <code>[Photo: Berg.jpg](notepia:block/123-45)</code>. Sende die Zeile unverändert zurück, um den Inhalt zu behalten; fehlt sie, wird er gelöscht. Verschieben geht auch.</li>
+<li>HTML-Tags bleiben reiner Text.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>KI-Apps mit MCP wie Claude, ChatGPT und Cursor verbinden sich allein mit dieser Adresse, ohne dass du eine App erstellst. Anmeldung und Zustimmung erfolgen auf der Seite, die die KI-App öffnet. Siehe <a href="mcp.html?lang=de">Verbinden</a> und die <a href="privacy.html?lang=de">Datenschutzseite</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>In Claude Code fügst du es so hinzu und meldest dich mit <code>/mcp</code> an.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Werkzeug</th><th>Was es macht</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Notizen nach Titel oder Text suchen. Ohne Suchwort werden die neuesten aufgelistet</td></tr><tr><td><code>read_note</code></td><td>Eine Notiz lesen</td></tr><tr><td><code>create_note</code></td><td>Eine Notiz erstellen</td></tr><tr><td><code>append_to_note</code></td><td>Text am Ende einer Notiz hinzufügen</td></tr><tr><td><code>edit_note</code></td><td>Einen Teil einer Notiz oder ihren Titel ändern</td></tr><tr><td><code>rewrite_note</code></td><td>Den ganzen Text einer Notiz ersetzen. Der alte Text bleibt in den früheren Versionen.</td></tr><tr><td><code>delete_note</code></td><td>Eine Notiz in den Papierkorb verschieben. Das kann nur der Eigentümer; zurückholen oder endgültig löschen kann sie nur der Nutzer in Notepia. Der aktuelle Titel muss als <code>title</code> mitgeschickt werden.</td></tr></tbody></table></div>
+
+<h2>Fehler</h2>
+<p>Fehler kommen als <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Status</th><th>error</th><th>Bedeutung</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Die gesendeten Daten sind ungültig.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Der Code oder das Aktualisierungstoken ist falsch, schon benutzt oder abgelaufen. Bitte erneut um Zugriff.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>Client-ID oder Secret ist falsch.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Das Zugriffstoken ist abgelaufen oder der Nutzer hat die App getrennt.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Es wurde nur Lesen erlaubt.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>Der Nutzer kann diese Notiz nur lesen.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>Die Notiz gibt es nicht oder sie ist nicht sichtbar.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>Die Notiz hat sich inzwischen geändert, oder der Nutzer hat schon 500 Notizen, den Papierkorb eingerechnet.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>Die Notiz oder der gesendete Text ist zu groß.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>Die Notizen einer Person wurden mehr als 120-mal in einer Minute abgerufen. Warte so lange, wie <code>Retry-After</code> angibt.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Versuche es gleich noch einmal.</td></tr></tbody></table></div>
+
+<h2>Beispiel: Web-App ohne Server</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verifizierung ✓</h2>
+<p>Die Verifizierung ist freiwillig, Apps funktionieren ohne sie genauso. Öffne deine App unter „Konnektoren“ und wähle „Verifizierung beantragen“. Ein Administrator testet sie selbst; besteht sie, erscheint ✓ neben ihrem Namen. Änderst du Name, Beschreibung, Adresse oder Berechtigungen, entfällt das ✓ und du musst es neu beantragen.</p>
+</article>
+<article lang="pt" data-title="Guia do desenvolvedor do Notepia">
+<h1>Guia do desenvolvedor do Notepia</h1>
+<p>Seu app pode ler, criar e editar as notas dos usuários do Notepia. A conexão usa o fluxo de código de autorização do OAuth 2.0, e as notas são trocadas em Markdown.</p>
+<ol>
+<li>Crie um app em <a href="./#/apps/mine">Conectores</a> no Notepia para receber um ID do cliente. Dá para usar na hora, sem análise.</li>
+<li>Envie o usuário à tela de permissão e troque o código recebido por um token.</li>
+<li>Chame a API de notas com o token.</li>
+</ol>
+
+<h2>Pedir permissão</h2>
+<p>Envie o navegador do usuário para este endereço. Ele não abre dentro de outra página (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=um valor aleatório que ninguém conhece
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Nome</th><th>Descrição</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>O ID do cliente do seu app</td></tr><tr><td><code>redirect_uri</code></td><td>Um endereço de retorno registrado para o app. Precisa ser idêntico. Em <code>http://localhost</code> e <code>http://127.0.0.1</code>, só a porta pode mudar.</td></tr><tr><td><code>scope</code></td><td><code>read</code> ou <code>read write</code>. Se omitido, é pedido tudo o que o app está configurado para pedir.</td></tr><tr><td><code>state</code></td><td>Volta sem alteração. Sempre confira se é igual ao valor enviado.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: o SHA-256 de <code>code_verifier</code> em base64url. Obrigatório para apps sem segredo e recomendado para os que têm.</td></tr></tbody></table></div>
+<p>Se o usuário permitir, volta para <code>redirect_uri?code=...&amp;state=...</code>; se recusar, para <code>?error=access_denied</code>. O código vale uma vez, por 5 minutos.</p>
+
+<h2>Obter um token</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Apps sem segredo omitem <code>client_secret</code>. Se não usou PKCE, omita <code>code_verifier</code>. Guarde o segredo só no servidor, nunca no código do app ou da página web.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Renovar o token</h3>
+<p>O token de acesso dura 1 hora e o de renovação, 180 dias. Cada renovação também devolve um novo token de renovação: guarde o novo. Reutilizar um antigo depois de mais de 1 minuto encerra todos os tokens daquele login.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Desconectar</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API de notas</h2>
+<p>O endereço é <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Envie <code>Authorization: Bearer nta_...</code> em toda requisição. Pode ser chamada direto de uma página web.</p>
+<div class="wide"><table><thead><tr><th>Requisição</th><th>O que faz</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>O nome e a permissão da pessoa conectada. <code>id</code> é um número diferente para cada app.</td></tr><tr><td><code>GET /notes</code></td><td>A lista de notas: as próprias e as compartilhadas, das mais recentes para as mais antigas.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>O texto de uma nota</td></tr><tr><td><code>POST /notes</code></td><td>Nova nota. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Editar. <code>title</code>, <code>append</code>, ou <code>markdown</code> com <code>version</code></td></tr></tbody></table></div>
+<p>Não é possível excluir notas, mudar o compartilhamento nem baixar arquivos. Notas bloqueadas não aparecem na lista.</p>
+<h3>Ler</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Palavras em inglês",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lição 1\n\n- [ ] Memorizar"
+}</code></pre>
+<h3>Adicionar ao final</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Nova tarefa" }</code></pre>
+<h3>Editar o texto</h3>
+<p>Mude só o necessário no <code>markdown</code> lido, envie tudo de volta e inclua o <code>version</code> recebido. Só as linhas alteradas são substituídas, então quem está na nota vê a mudança na hora.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lição 1\n\n- [x] Memorizar" }</code></pre>
+<p>Se alguém mudou a nota nesse meio-tempo, você recebe <code>409 changed</code>. Leia de novo, edite e reenvie.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Títulos, listas, tarefas (<code>- [ ]</code>), tabelas, citações, código, divisores, negrito, itálico, tachado e links funcionam.</li>
+<li>Fórmulas são escritas como <code>$a+b$</code>, ou <code>$$x^2$$</code> para aparecer grande em uma linha própria.</li>
+<li>O link para outra nota é <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>O que não pode ser escrito como texto, como fotos, arquivos e bancos de dados, chega em uma linha: <code>[Photo: Montanha.jpg](notepia:block/123-45)</code>. Devolva a linha sem mudanças para manter o item; sem ela, ele é excluído. Também dá para movê-la.</li>
+<li>Tags HTML ficam como texto simples.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Apps de IA compatíveis com MCP, como Claude, ChatGPT e Cursor, conectam-se só com este endereço, sem criar um app. O login e a permissão acontecem na página que o app de IA abre. Veja <a href="mcp.html?lang=pt">como conectar</a> e a <a href="privacy.html?lang=pt">página de privacidade</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>No Claude Code, adicione assim e entre com <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Ferramenta</th><th>O que faz</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Buscar notas por título ou texto. Sem nada para buscar, lista as recentes</td></tr><tr><td><code>read_note</code></td><td>Ler uma nota</td></tr><tr><td><code>create_note</code></td><td>Criar uma nota</td></tr><tr><td><code>append_to_note</code></td><td>Adicionar texto ao final de uma nota</td></tr><tr><td><code>edit_note</code></td><td>Mudar parte de uma nota ou o título</td></tr><tr><td><code>rewrite_note</code></td><td>Substituir todo o texto de uma nota. O texto antigo fica nas versões anteriores.</td></tr><tr><td><code>delete_note</code></td><td>Mover uma nota para a lixeira. Só o dono pode fazer isso, e só o usuário pode recuperá-la ou excluí-la para sempre no Notepia. O título atual precisa ser enviado como <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Erros</h2>
+<p>Os erros chegam como <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Status</th><th>error</th><th>Significado</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>O que você enviou não é válido.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>O código ou token de renovação está errado, já foi usado ou expirou. Peça permissão de novo.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>O ID do cliente ou o segredo está errado.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>O token de acesso expirou ou o usuário desconectou o app.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Só a leitura foi permitida.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>O usuário só pode ver esta nota.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>A nota não existe ou não pode ser vista.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>A nota mudou nesse meio-tempo, ou o usuário já tem 500 notas, contando a lixeira.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>A nota ou o texto enviado é grande demais.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>As notas de uma pessoa foram pedidas mais de 120 vezes em um minuto. Espere o tempo de <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Tente de novo em instantes.</td></tr></tbody></table></div>
+
+<h2>Exemplo: app web sem servidor</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verificação ✓</h2>
+<p>A verificação é opcional, e os apps funcionam igual sem ela. Abra seu app em “Conectores” e escolha “Pedir verificação”. Um administrador testa o app pessoalmente e, se ele passar, ✓ aparece ao lado do nome. Mudar o nome, a descrição, o endereço ou as permissões remove o ✓, e é preciso pedir de novo.</p>
+</article>
+<article lang="it" data-title="Guida per sviluppatori di Notepia">
+<h1>Guida per sviluppatori di Notepia</h1>
+<p>La tua app può leggere, creare e modificare le note degli utenti di Notepia. Si connette con il flusso a codice di autorizzazione di OAuth 2.0 e le note si scambiano in Markdown.</p>
+<ol>
+<li>Crea un'app in <a href="./#/apps/mine">Connettori</a> di Notepia per ottenere un ID client. Puoi usarla subito, senza revisione.</li>
+<li>Manda l'utente alla schermata di consenso e scambia il codice ricevuto con un token.</li>
+<li>Chiama l'API delle note con il token.</li>
+</ol>
+
+<h2>Chiedere il consenso</h2>
+<p>Manda il browser dell'utente a questo indirizzo. Non si apre dentro un'altra pagina (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=un valore casuale che nessuno conosce
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Nome</th><th>Descrizione</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>L'ID client della tua app</td></tr><tr><td><code>redirect_uri</code></td><td>Un indirizzo di ritorno registrato per l'app. Deve coincidere esattamente. Per <code>http://localhost</code> e <code>http://127.0.0.1</code> può cambiare solo la porta.</td></tr><tr><td><code>scope</code></td><td><code>read</code> o <code>read write</code>. Se manca, viene chiesto tutto ciò che l'app è impostata per chiedere.</td></tr><tr><td><code>state</code></td><td>Torna invariato. Controlla sempre che sia uguale al valore inviato.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: lo SHA-256 di <code>code_verifier</code> in base64url. Obbligatorio per le app senza segreto, consigliato per le altre.</td></tr></tbody></table></div>
+<p>Se l'utente consente, torna a <code>redirect_uri?code=...&amp;state=...</code>; se rifiuta, a <code>?error=access_denied</code>. Il codice vale una sola volta, per 5 minuti.</p>
+
+<h2>Ottenere un token</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Le app senza segreto omettono <code>client_secret</code>. Se non hai usato PKCE, ometti <code>code_verifier</code>. Tieni il segreto solo sul server, mai nel codice dell'app o della pagina web.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Rinnovare il token</h3>
+<p>Un token di accesso dura 1 ora e uno di rinnovo 180 giorni. Ogni rinnovo restituisce anche un nuovo token di rinnovo: salva quello nuovo. Riutilizzarne uno vecchio dopo più di 1 minuto chiude tutti i token di quell'accesso.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Disconnetti</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API delle note</h2>
+<p>L'indirizzo è <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Invia <code>Authorization: Bearer nta_...</code> con ogni richiesta. Puoi chiamarla direttamente da una pagina web.</p>
+<div class="wide"><table><thead><tr><th>Richiesta</th><th>Cosa fa</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Il nome e il permesso della persona connessa. <code>id</code> è un numero diverso per ogni app.</td></tr><tr><td><code>GET /notes</code></td><td>L'elenco delle note: le proprie e quelle condivise, dalla più recente.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Il testo di una nota</td></tr><tr><td><code>POST /notes</code></td><td>Una nuova nota. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Modifica. <code>title</code>, <code>append</code>, oppure <code>markdown</code> con <code>version</code></td></tr></tbody></table></div>
+<p>Non si possono eliminare note, cambiare la condivisione o scaricare file. Le note bloccate non compaiono nell'elenco.</p>
+<h3>Leggere</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Parole inglesi",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lezione 1\n\n- [ ] Memorizzare"
+}</code></pre>
+<h3>Aggiungere alla fine</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Nuova attività" }</code></pre>
+<h3>Modificare il testo</h3>
+<p>Cambia solo il necessario nel <code>markdown</code> letto, invialo tutto e includi il <code>version</code> ricevuto. Vengono sostituite solo le righe cambiate, quindi chi è nella nota vede subito la modifica.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lezione 1\n\n- [x] Memorizzare" }</code></pre>
+<p>Se nel frattempo qualcuno ha cambiato la nota, ricevi <code>409 changed</code>. Rileggila, modificala e inviala di nuovo.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Si possono usare titoli, elenchi, attività (<code>- [ ]</code>), tabelle, citazioni, codice, separatori, grassetto, corsivo, barrato e link.</li>
+<li>Le formule si scrivono <code>$a+b$</code>, oppure <code>$$x^2$$</code> in grande su una riga propria.</li>
+<li>Il link a un'altra nota è <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Ciò che non si può scrivere come testo, come foto, file e database, arriva in una riga: <code>[Photo: Montagna.jpg](notepia:block/123-45)</code>. Rimanda la riga invariata per mantenere l'elemento; se manca, viene eliminato. Puoi anche spostarla.</li>
+<li>I tag HTML restano semplice testo.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Le app IA compatibili con MCP, come Claude, ChatGPT e Cursor, si connettono solo con questo indirizzo, senza creare un'app. L'accesso e il consenso avvengono nella pagina aperta dall'app IA. Vedi <a href="mcp.html?lang=it">come connettersi</a> e la <a href="privacy.html?lang=it">pagina sulla privacy</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>In Claude Code aggiungilo così e accedi con <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Strumento</th><th>Cosa fa</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Cercare note per titolo o testo. Senza parole da cercare, elenca le più recenti</td></tr><tr><td><code>read_note</code></td><td>Leggere una nota</td></tr><tr><td><code>create_note</code></td><td>Creare una nota</td></tr><tr><td><code>append_to_note</code></td><td>Aggiungere testo alla fine di una nota</td></tr><tr><td><code>edit_note</code></td><td>Cambiare una parte di una nota o il titolo</td></tr><tr><td><code>rewrite_note</code></td><td>Sostituire tutto il testo di una nota. Il testo precedente resta nelle versioni precedenti.</td></tr><tr><td><code>delete_note</code></td><td>Spostare una nota nel cestino. Può farlo solo il proprietario, e solo l'utente può recuperarla o eliminarla per sempre in Notepia. Il titolo attuale va inviato come <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Errori</h2>
+<p>Gli errori arrivano come <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Stato</th><th>error</th><th>Significato</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>I dati inviati non sono validi.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Il codice o il token di rinnovo è errato, già usato o scaduto. Chiedi di nuovo il consenso.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>L'ID client o il segreto è errato.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Il token di accesso è scaduto o l'utente ha disconnesso l'app.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>È stata consentita solo la lettura.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>L'utente può solo leggere questa nota.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>La nota non esiste o non è visibile.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>Nel frattempo la nota è cambiata, oppure l'utente ha già 500 note, cestino compreso.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>La nota o il testo inviato è troppo grande.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>Le note di una persona sono state richieste più di 120 volte in un minuto. Attendi il tempo indicato da <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Riprova tra un attimo.</td></tr></tbody></table></div>
+
+<h2>Esempio: app web senza server</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verifica ✓</h2>
+<p>La verifica è facoltativa e le app funzionano allo stesso modo senza. Apri la tua app in «Connettori» e scegli «Richiedi verifica». Un amministratore la prova di persona e, se la supera, accanto al nome compare ✓. Cambiando nome, descrizione, indirizzo o permessi il ✓ viene tolto e va richiesto di nuovo.</p>
+</article>
+<article lang="ru" data-title="Руководство разработчика Notepia">
+<h1>Руководство разработчика Notepia</h1>
+<p>Ваше приложение может читать, создавать и изменять заметки пользователей Notepia. Подключение идёт по коду авторизации OAuth 2.0, заметки передаются в Markdown.</p>
+<ol>
+<li>Создайте приложение в разделе <a href="./#/apps/mine">Коннекторы</a> в Notepia и получите ID клиента. Пользоваться можно сразу, без проверки.</li>
+<li>Отправьте пользователя на экран разрешения и обменяйте полученный код на токен.</li>
+<li>Обращайтесь к API заметок с этим токеном.</li>
+</ol>
+
+<h2>Запрос разрешения</h2>
+<p>Отправьте браузер пользователя по этому адресу. Внутри другой страницы (iframe) он не откроется.</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=случайное значение, которого никто не знает
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Параметр</th><th>Описание</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>ID клиента вашего приложения</td></tr><tr><td><code>redirect_uri</code></td><td>Адрес возврата, указанный для приложения. Должен совпадать полностью. Для <code>http://localhost</code> и <code>http://127.0.0.1</code> может отличаться только порт.</td></tr><tr><td><code>scope</code></td><td><code>read</code> или <code>read write</code>. Если не указать, запрашиваются все права, заданные для приложения.</td></tr><tr><td><code>state</code></td><td>Возвращается без изменений. Всегда проверяйте, что он равен отправленному.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: SHA-256 от <code>code_verifier</code> в base64url. Обязателен для приложений без секрета и желателен для остальных.</td></tr></tbody></table></div>
+<p>При согласии пользователь вернётся на <code>redirect_uri?code=...&amp;state=...</code>, при отказе — на <code>?error=access_denied</code>. Код действует один раз в течение 5 минут.</p>
+
+<h2>Получение токена</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Приложения без секрета не передают <code>client_secret</code>. Если PKCE не использовался, не передавайте <code>code_verifier</code>. Храните секрет только на сервере, а не в коде приложения или страницы.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Обновление токена</h3>
+<p>Токен доступа действует 1 час, токен обновления — 180 дней. При каждом обновлении выдаётся и новый токен обновления: сохраните его. Если повторно использовать старый позже чем через минуту, все токены этого входа перестанут действовать.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Отключить</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API заметок</h2>
+<p>Адрес: <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. К каждому запросу добавляйте <code>Authorization: Bearer nta_...</code>. Обращаться можно прямо с веб-страницы.</p>
+<div class="wide"><table><thead><tr><th>Запрос</th><th>Что делает</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Имя и права подключившегося человека. <code>id</code> — свой номер для каждого приложения.</td></tr><tr><td><code>GET /notes</code></td><td>Список заметок: свои и доступные, сначала новые.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Текст одной заметки</td></tr><tr><td><code>POST /notes</code></td><td>Новая заметка. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Изменение. <code>title</code>, <code>append</code> или <code>markdown</code> вместе с <code>version</code></td></tr></tbody></table></div>
+<p>Удалять заметки, менять доступ и скачивать файлы нельзя. Заблокированных заметок в списке нет.</p>
+<h3>Чтение</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Английские слова",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Урок 1\n\n- [ ] Выучить"
+}</code></pre>
+<h3>Добавление в конец</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Новая задача" }</code></pre>
+<h3>Изменение текста</h3>
+<p>Измените в прочитанном <code>markdown</code> только нужное, отправьте его целиком и приложите полученный <code>version</code>. Заменяются только изменённые строки, поэтому другие люди в заметке сразу видят правку.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Урок 1\n\n- [x] Выучить" }</code></pre>
+<p>Если за это время заметку изменили, придёт <code>409 changed</code>. Прочитайте её снова, внесите правку и отправьте.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Работают заголовки, списки, задачи (<code>- [ ]</code>), таблицы, цитаты, код, разделители, жирный, курсив, зачёркивание и ссылки.</li>
+<li>Формулы записываются как <code>$a+b$</code>, а крупно на отдельной строке — <code>$$x^2$$</code>.</li>
+<li>Ссылка на другую заметку: <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>То, что нельзя записать текстом (фото, файлы, базы данных), приходит одной строкой: <code>[Photo: Гора.jpg](notepia:block/123-45)</code>. Верните строку без изменений, чтобы сохранить элемент; без неё он удалится. Строку можно и переместить.</li>
+<li>Теги HTML остаются обычным текстом.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>ИИ-приложения с поддержкой MCP, такие как Claude, ChatGPT и Cursor, подключаются по одному этому адресу, создавать приложение не нужно. Вход и разрешение — на странице, которую откроет ИИ-приложение. Смотрите <a href="mcp.html?lang=ru">как подключить</a> и <a href="privacy.html?lang=ru">страницу о конфиденциальности</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>В Claude Code добавьте так и войдите через <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Инструмент</th><th>Что делает</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Поиск заметок по названию и тексту. Без слов для поиска — список последних</td></tr><tr><td><code>read_note</code></td><td>Прочитать заметку</td></tr><tr><td><code>create_note</code></td><td>Создать заметку</td></tr><tr><td><code>append_to_note</code></td><td>Добавить текст в конец заметки</td></tr><tr><td><code>edit_note</code></td><td>Изменить часть заметки или её название</td></tr><tr><td><code>rewrite_note</code></td><td>Заменить весь текст заметки. Старый текст остаётся в прежних версиях.</td></tr><tr><td><code>delete_note</code></td><td>Переместить заметку в корзину. Это может только владелец, а вернуть или удалить навсегда — только сам пользователь в Notepia. Текущее название нужно передать в <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Ошибки</h2>
+<p>Ошибки приходят в виде <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Код</th><th>error</th><th>Значение</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Отправленные данные неверны.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Код или токен обновления неверен, уже использован или истёк. Запросите разрешение заново.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>Неверный ID клиента или секрет.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Токен доступа истёк или пользователь отключил приложение.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Разрешено только чтение.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>Эту заметку пользователь может только читать.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>Заметки нет или она недоступна.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>Заметка за это время изменилась, или у пользователя уже 500 заметок вместе с корзиной.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>Заметка или отправленный текст слишком большие.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>К заметкам одного человека обратились больше 120 раз за минуту. Подождите столько, сколько указано в <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Попробуйте чуть позже.</td></tr></tbody></table></div>
+
+<h2>Пример: веб-приложение без сервера</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Проверка ✓</h2>
+<p>Проверка необязательна, без неё приложения работают так же. Откройте своё приложение в разделе «Коннекторы» и выберите «Запрос проверки». Администратор проверит его лично, и при успехе рядом с названием появится ✓. Если изменить название, описание, адрес или права, ✓ пропадёт и запрос придётся отправить снова.</p>
+</article>
+<article lang="ar" dir="rtl" data-title="دليل مطوّري Notepia">
+<h1>دليل مطوّري Notepia</h1>
+<p>يمكن لتطبيقك قراءة ملاحظات مستخدمي Notepia وإنشاؤها وتعديلها. يتم الاتصال بطريقة رمز التفويض في OAuth 2.0، وتُتبادل الملاحظات بصيغة Markdown.</p>
+<ol>
+<li>أنشئ تطبيقًا في <a href="./#/apps/mine">الموصلات</a> داخل Notepia واحصل على معرّف العميل. يمكنك استخدامه فورًا بلا مراجعة.</li>
+<li>أرسل المستخدم إلى شاشة السماح واستبدل الرمز العائد برمز وصول.</li>
+<li>استدعِ واجهة API للملاحظات برمز الوصول.</li>
+</ol>
+
+<h2>طلب السماح</h2>
+<p>أرسل متصفح المستخدم إلى هذا العنوان. لا يُفتح داخل صفحة أخرى (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=قيمة عشوائية لا يعرفها أحد
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>الاسم</th><th>الوصف</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>معرّف العميل لتطبيقك</td></tr><tr><td><code>redirect_uri</code></td><td>عنوان عودة مسجّل للتطبيق. يجب أن يتطابق تمامًا. في <code>http://localhost</code> و<code>http://127.0.0.1</code> يمكن أن يختلف رقم المنفذ فقط.</td></tr><tr><td><code>scope</code></td><td><code>read</code> أو <code>read write</code>. إذا تُرك، تُطلب كل الصلاحيات المحددة للتطبيق.</td></tr><tr><td><code>state</code></td><td>يعود كما هو. تحقق دائمًا من أنه يساوي القيمة التي أرسلتها.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: قيمة SHA-256 لـ <code>code_verifier</code> بصيغة base64url. إلزامي للتطبيقات بلا رمز سري، ومستحسن لغيرها.</td></tr></tbody></table></div>
+<p>إذا سمح المستخدم يعود إلى <code>redirect_uri?code=...&amp;state=...</code>، وإذا رفض يعود إلى <code>?error=access_denied</code>. يُستخدم الرمز مرة واحدة خلال 5 دقائق.</p>
+
+<h2>الحصول على رمز الوصول</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>التطبيقات بلا رمز سري لا ترسل <code>client_secret</code>. وإذا لم تستخدم PKCE فلا ترسل <code>code_verifier</code>. احتفظ بالرمز السري على خادمك فقط، ولا تضعه في كود التطبيق أو صفحة الويب.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>تجديد رمز الوصول</h3>
+<p>يدوم رمز الوصول ساعة واحدة ورمز التجديد 180 يومًا. يعيد كل تجديد رمز تجديد جديدًا أيضًا، فاحفظ الجديد. إعادة استخدام رمز تجديد قديم بعد أكثر من دقيقة تنهي كل رموز ذلك الدخول.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>قطع الاتصال</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>واجهة API للملاحظات</h2>
+<p>العنوان هو <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. أرسل <code>Authorization: Bearer nta_...</code> مع كل طلب. يمكن استدعاؤها مباشرة من صفحة ويب.</p>
+<div class="wide"><table><thead><tr><th>الطلب</th><th>وظيفتها</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>اسم الشخص المتصل وصلاحيته. <code>id</code> رقم مختلف لكل تطبيق.</td></tr><tr><td><code>GET /notes</code></td><td>قائمة الملاحظات: ملاحظات المستخدم والمشتركة معه، الأحدث أولًا.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>نص ملاحظة واحدة</td></tr><tr><td><code>POST /notes</code></td><td>ملاحظة جديدة. <code>title</code>، <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>تعديل. <code>title</code> أو <code>append</code> أو <code>markdown</code> مع <code>version</code></td></tr></tbody></table></div>
+<p>لا يمكن حذف الملاحظات أو تغيير المشاركة أو تنزيل الملفات. لا تظهر الملاحظات المقفلة في القائمة.</p>
+<h3>القراءة</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "كلمات إنجليزية",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# الدرس 1\n\n- [ ] حفظ"
+}</code></pre>
+<h3>الإضافة إلى النهاية</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] مهمة جديدة" }</code></pre>
+<h3>تعديل النص</h3>
+<p>غيّر ما يلزم فقط في <code>markdown</code> الذي قرأته، وأرسله كاملًا مع <code>version</code> الذي تلقيته. تُستبدل الأسطر المتغيرة فقط، فيرى الموجودون في الملاحظة التغيير فورًا.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# الدرس 1\n\n- [x] حفظ" }</code></pre>
+<p>إذا غيّر أحد الملاحظة في هذه الأثناء يعود <code>409 changed</code>. اقرأها من جديد وعدّلها ثم أرسلها.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>يمكن استخدام العناوين والقوائم والمهام (<code>- [ ]</code>) والجداول والاقتباسات والكود والفواصل والغامق والمائل والمشطوب والروابط.</li>
+<li>تُكتب المعادلات هكذا <code>$a+b$</code>، وللعرض الكبير في سطر مستقل <code>$$x^2$$</code>.</li>
+<li>رابط ملاحظة أخرى هو <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>ما لا يمكن كتابته نصًا، مثل الصور والملفات وقواعد البيانات، يأتي في سطر واحد: <code>[Photo: جبل.jpg](notepia:block/123-45)</code>. أعد السطر كما هو للاحتفاظ بالعنصر، وإذا حذفته يُحذف العنصر. ويمكنك نقله أيضًا.</li>
+<li>تبقى وسوم HTML نصًا عاديًا.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>تتصل تطبيقات الذكاء الاصطناعي التي تدعم MCP، مثل Claude وChatGPT وCursor، بهذا العنوان وحده دون إنشاء تطبيق. يتم الدخول والسماح في الصفحة التي يفتحها تطبيق الذكاء الاصطناعي. راجع <a href="mcp.html?lang=ar">طريقة التوصيل</a> و<a href="privacy.html?lang=ar">صفحة الخصوصية</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>في Claude Code أضفه هكذا وسجّل الدخول عبر <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>الأداة</th><th>وظيفتها</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>البحث عن الملاحظات بالعنوان أو النص. وبدون كلمات بحث تُعرض الأحدث</td></tr><tr><td><code>read_note</code></td><td>قراءة ملاحظة</td></tr><tr><td><code>create_note</code></td><td>إنشاء ملاحظة</td></tr><tr><td><code>append_to_note</code></td><td>إضافة نص إلى نهاية ملاحظة</td></tr><tr><td><code>edit_note</code></td><td>تغيير جزء من ملاحظة أو عنوانها</td></tr><tr><td><code>rewrite_note</code></td><td>استبدال نص الملاحظة كله. يبقى النص القديم في الإصدارات السابقة.</td></tr><tr><td><code>delete_note</code></td><td>نقل ملاحظة إلى سلة المهملات. للمالك فقط، ولا يسترجعها أو يحذفها نهائيًا إلا المستخدم في Notepia. يجب إرسال العنوان الحالي في <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>الأخطاء</h2>
+<p>تأتي الأخطاء بالشكل <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>الحالة</th><th>error</th><th>المعنى</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>البيانات المرسلة غير صالحة.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>الرمز أو رمز التجديد خاطئ أو مستخدم أو منتهٍ. اطلب السماح من جديد.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>معرّف العميل أو الرمز السري خاطئ.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>انتهى رمز الوصول أو قطع المستخدم الاتصال.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>سُمح بالقراءة فقط.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>يستطيع المستخدم قراءة هذه الملاحظة فقط.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>الملاحظة غير موجودة أو لا يمكن رؤيتها.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>تغيّرت الملاحظة في هذه الأثناء، أو لدى المستخدم 500 ملاحظة بالفعل بما فيها سلة المهملات.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>الملاحظة أو النص المرسل كبير جدًا.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>طُلبت ملاحظات شخص واحد أكثر من 120 مرة في الدقيقة. انتظر المدة المذكورة في <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>أعد المحاولة بعد لحظات.</td></tr></tbody></table></div>
+
+<h2>مثال: تطبيق ويب بلا خادم</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>التوثيق ✓</h2>
+<p>التوثيق اختياري، وتعمل التطبيقات بدونه بالطريقة نفسها. افتح تطبيقك في «الموصلات» واختر «طلب التوثيق». يختبره أحد المشرفين بنفسه، وإذا نجح تظهر ✓ بجانب اسمه. تغيير الاسم أو الوصف أو العنوان أو الصلاحيات يزيل ✓ ويلزم طلبه من جديد.</p>
+</article>
+<article lang="nl" data-title="Notepia-handleiding voor ontwikkelaars">
+<h1>Notepia-handleiding voor ontwikkelaars</h1>
+<p>Je app kan notities van Notepia-gebruikers lezen, maken en bewerken. Verbinden gaat met de autorisatiecode van OAuth 2.0 en notities worden uitgewisseld als Markdown.</p>
+<ol>
+<li>Maak in Notepia bij <a href="./#/apps/mine">Connectoren</a> een app en ontvang een client-ID. Je kunt die meteen gebruiken, zonder beoordeling.</li>
+<li>Stuur de gebruiker naar het toestemmingsscherm en wissel de ontvangen code in voor een token.</li>
+<li>Roep de notities-API aan met het token.</li>
+</ol>
+
+<h2>Toestemming vragen</h2>
+<p>Stuur de browser van de gebruiker naar dit adres. Het opent niet binnen een andere pagina (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=een willekeurige waarde die niemand kent
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Naam</th><th>Beschrijving</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>De client-ID van je app</td></tr><tr><td><code>redirect_uri</code></td><td>Een retouradres dat bij de app is ingesteld. Het moet exact overeenkomen. Bij <code>http://localhost</code> en <code>http://127.0.0.1</code> mag alleen de poort verschillen.</td></tr><tr><td><code>scope</code></td><td><code>read</code> of <code>read write</code>. Laat je dit weg, dan wordt alles gevraagd wat voor de app is ingesteld.</td></tr><tr><td><code>state</code></td><td>Komt ongewijzigd terug. Controleer altijd of het gelijk is aan wat je stuurde.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: de SHA-256 van <code>code_verifier</code> in base64url. Verplicht voor apps zonder secret en aanbevolen voor apps met een secret.</td></tr></tbody></table></div>
+<p>Bij toestemming komt de gebruiker terug op <code>redirect_uri?code=...&amp;state=...</code>, bij weigering op <code>?error=access_denied</code>. Een code werkt één keer, 5 minuten lang.</p>
+
+<h2>Een token ophalen</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Apps zonder secret laten <code>client_secret</code> weg. Zonder PKCE laat je <code>code_verifier</code> weg. Bewaar het secret alleen op je server, nooit in de code van een app of webpagina.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Het token vernieuwen</h3>
+<p>Een toegangstoken werkt 1 uur en een vernieuwingstoken 180 dagen. Bij elke vernieuwing krijg je ook een nieuw vernieuwingstoken; bewaar het nieuwe. Gebruik je een oud token na meer dan 1 minuut opnieuw, dan vervallen alle tokens van die login.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Loskoppelen</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>Notities-API</h2>
+<p>Het adres is <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Stuur bij elk verzoek <code>Authorization: Bearer nta_...</code> mee. Je kunt de API rechtstreeks vanuit een webpagina aanroepen.</p>
+<div class="wide"><table><thead><tr><th>Verzoek</th><th>Wat het doet</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>De naam en rechten van de verbonden persoon. <code>id</code> is voor elke app een ander nummer.</td></tr><tr><td><code>GET /notes</code></td><td>De lijst met notities: eigen en gedeelde, de nieuwste eerst.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>De tekst van één notitie</td></tr><tr><td><code>POST /notes</code></td><td>Nieuwe notitie. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Bewerken. <code>title</code>, <code>append</code>, of <code>markdown</code> met <code>version</code></td></tr></tbody></table></div>
+<p>Notities verwijderen, het delen wijzigen en bestanden downloaden kan niet. Vergrendelde notities staan niet in de lijst.</p>
+<h3>Lezen</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Engelse woorden",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Les 1\n\n- [ ] Uit het hoofd leren"
+}</code></pre>
+<h3>Onderaan toevoegen</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Nieuwe taak" }</code></pre>
+<h3>De tekst bewerken</h3>
+<p>Wijzig in de gelezen <code>markdown</code> alleen wat nodig is, stuur alles terug en geef de ontvangen <code>version</code> mee. Alleen gewijzigde regels worden vervangen, dus anderen in de notitie zien het meteen.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Les 1\n\n- [x] Uit het hoofd leren" }</code></pre>
+<p>Heeft iemand de notitie intussen gewijzigd, dan krijg je <code>409 changed</code>. Lees haar opnieuw, bewerk en stuur opnieuw.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Koppen, lijsten, taken (<code>- [ ]</code>), tabellen, citaten, code, scheidingslijnen, vet, cursief, doorhalen en links werken allemaal.</li>
+<li>Schrijf formules als <code>$a+b$</code>, of <code>$$x^2$$</code> voor een grote op een eigen regel.</li>
+<li>Een link naar een andere notitie is <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Wat niet als tekst te schrijven is, zoals foto's, bestanden en databases, komt als één regel: <code>[Photo: Berg.jpg](notepia:block/123-45)</code>. Stuur de regel ongewijzigd terug om het te behouden; laat je hem weg, dan wordt het verwijderd. Verplaatsen mag ook.</li>
+<li>HTML-tags blijven gewone tekst.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>AI-apps die MCP ondersteunen, zoals Claude, ChatGPT en Cursor, verbinden met alleen dit adres; je hoeft geen app te maken. Inloggen en toestaan doe je op de pagina die de AI-app opent. Zie <a href="mcp.html?lang=nl">hoe je verbindt</a> en de <a href="privacy.html?lang=nl">privacypagina</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>In Claude Code voeg je het zo toe en log je in met <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Tool</th><th>Wat het doet</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Notities zoeken op titel of tekst. Zonder zoekwoord worden de recentste getoond</td></tr><tr><td><code>read_note</code></td><td>Een notitie lezen</td></tr><tr><td><code>create_note</code></td><td>Een notitie maken</td></tr><tr><td><code>append_to_note</code></td><td>Tekst onder aan een notitie toevoegen</td></tr><tr><td><code>edit_note</code></td><td>Een deel van een notitie of de titel wijzigen</td></tr><tr><td><code>rewrite_note</code></td><td>De hele tekst van een notitie vervangen. De oude tekst blijft bij de eerdere versies.</td></tr><tr><td><code>delete_note</code></td><td>Een notitie naar de prullenbak verplaatsen. Alleen de eigenaar kan dit, en alleen de gebruiker kan haar in Notepia terugzetten of definitief verwijderen. De huidige titel moet als <code>title</code> worden meegestuurd.</td></tr></tbody></table></div>
+
+<h2>Fouten</h2>
+<p>Fouten komen als <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Status</th><th>error</th><th>Betekenis</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Wat je stuurde is niet geldig.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>De code of het vernieuwingstoken is onjuist, al gebruikt of verlopen. Vraag opnieuw toestemming.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>De client-ID of het secret is onjuist.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Het toegangstoken is verlopen of de gebruiker heeft de app losgekoppeld.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Alleen lezen is toegestaan.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>De gebruiker kan deze notitie alleen lezen.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>De notitie bestaat niet of is niet zichtbaar.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>De notitie is intussen gewijzigd, of de gebruiker heeft al 500 notities, inclusief de prullenbak.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>De notitie of de verstuurde tekst is te groot.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>De notities van één persoon zijn meer dan 120 keer per minuut opgevraagd. Wacht de tijd in <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Probeer het zo opnieuw.</td></tr></tbody></table></div>
+
+<h2>Voorbeeld: webapp zonder server</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verificatie ✓</h2>
+<p>Verificatie is niet verplicht en apps werken zonder precies hetzelfde. Open je app bij ‘Connectoren’ en kies ‘Verificatie aanvragen’. Een beheerder test de app zelf en als die slaagt, verschijnt ✓ naast de naam. Wijzig je de naam, beschrijving, het adres of de rechten, dan vervalt de ✓ en moet je die opnieuw aanvragen.</p>
+</article>
+<article lang="pl" data-title="Przewodnik dla programistów Notepia">
+<h1>Przewodnik dla programistów Notepia</h1>
+<p>Twoja aplikacja może czytać, tworzyć i edytować notatki użytkowników Notepia. Łączy się kodem autoryzacji OAuth 2.0, a notatki są przesyłane w Markdown.</p>
+<ol>
+<li>Utwórz aplikację w sekcji <a href="./#/apps/mine">Konektory</a> w Notepia i odbierz ID klienta. Możesz używać jej od razu, bez oceny.</li>
+<li>Wyślij użytkownika na ekran zgody i wymień zwrócony kod na token.</li>
+<li>Wywołuj API notatek z tokenem.</li>
+</ol>
+
+<h2>Prośba o zgodę</h2>
+<p>Wyślij przeglądarkę użytkownika pod ten adres. Nie otworzy się wewnątrz innej strony (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=losowa wartość, której nikt nie zna
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Nazwa</th><th>Opis</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>ID klienta Twojej aplikacji</td></tr><tr><td><code>redirect_uri</code></td><td>Adres powrotu zapisany dla aplikacji. Musi być identyczny. W <code>http://localhost</code> i <code>http://127.0.0.1</code> może się różnić tylko port.</td></tr><tr><td><code>scope</code></td><td><code>read</code> lub <code>read write</code>. Jeśli go pominiesz, pytamy o wszystko, co ustawiono dla aplikacji.</td></tr><tr><td><code>state</code></td><td>Wraca bez zmian. Zawsze sprawdzaj, czy jest równy wysłanej wartości.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: SHA-256 z <code>code_verifier</code> w base64url. Wymagane dla aplikacji bez sekretu, zalecane dla pozostałych.</td></tr></tbody></table></div>
+<p>Po zgodzie użytkownik wraca na <code>redirect_uri?code=...&amp;state=...</code>, po odmowie na <code>?error=access_denied</code>. Kod działa raz, przez 5 minut.</p>
+
+<h2>Pobranie tokenu</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Aplikacje bez sekretu pomijają <code>client_secret</code>. Bez PKCE pomiń <code>code_verifier</code>. Trzymaj sekret tylko na serwerze, nigdy w kodzie aplikacji ani strony.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Odnowienie tokenu</h3>
+<p>Token dostępu działa 1 godzinę, a token odświeżania 180 dni. Każde odnowienie zwraca też nowy token odświeżania; zapisz nowy. Ponowne użycie starego po ponad minucie kończy wszystkie tokeny z tego logowania.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Odłącz</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API notatek</h2>
+<p>Adres to <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Do każdego żądania dodaj <code>Authorization: Bearer nta_...</code>. Możesz wywoływać je bezpośrednio ze strony internetowej.</p>
+<div class="wide"><table><thead><tr><th>Żądanie</th><th>Co robi</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Nazwa i uprawnienia połączonej osoby. <code>id</code> to inny numer dla każdej aplikacji.</td></tr><tr><td><code>GET /notes</code></td><td>Lista notatek: własne i udostępnione, od najnowszych.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Tekst jednej notatki</td></tr><tr><td><code>POST /notes</code></td><td>Nowa notatka. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Edycja. <code>title</code>, <code>append</code> albo <code>markdown</code> z <code>version</code></td></tr></tbody></table></div>
+<p>Nie można usuwać notatek, zmieniać udostępniania ani pobierać plików. Zablokowanych notatek nie ma na liście.</p>
+<h3>Odczyt</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Angielskie słówka",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lekcja 1\n\n- [ ] Zapamiętać"
+}</code></pre>
+<h3>Dodanie na końcu</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Nowe zadanie" }</code></pre>
+<h3>Edycja tekstu</h3>
+<p>W odczytanym <code>markdown</code> zmień tylko to, co trzeba, odeślij całość i dołącz otrzymany <code>version</code>. Zastępowane są tylko zmienione wiersze, więc inne osoby w notatce od razu widzą zmianę.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lekcja 1\n\n- [x] Zapamiętać" }</code></pre>
+<p>Jeśli ktoś w tym czasie zmienił notatkę, otrzymasz <code>409 changed</code>. Odczytaj ją ponownie, zmień i wyślij.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Działają nagłówki, listy, zadania (<code>- [ ]</code>), tabele, cytaty, kod, linie, pogrubienie, kursywa, przekreślenie i linki.</li>
+<li>Wzory zapisuj jako <code>$a+b$</code>, a duże w osobnym wierszu jako <code>$$x^2$$</code>.</li>
+<li>Link do innej notatki to <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>To, czego nie da się zapisać tekstem, jak zdjęcia, pliki i bazy danych, przychodzi jako jeden wiersz: <code>[Photo: Góra.jpg](notepia:block/123-45)</code>. Odeślij go bez zmian, aby zachować element; bez niego zostanie usunięty. Można go też przenieść.</li>
+<li>Znaczniki HTML pozostają zwykłym tekstem.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>Aplikacje AI obsługujące MCP, takie jak Claude, ChatGPT i Cursor, łączą się samym tym adresem, bez tworzenia aplikacji. Logowanie i zgoda odbywają się na stronie otwartej przez aplikację AI. Zobacz <a href="mcp.html?lang=pl">jak połączyć</a> i <a href="privacy.html?lang=pl">stronę o prywatności</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>W Claude Code dodaj go tak i zaloguj się przez <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Narzędzie</th><th>Co robi</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Szukanie notatek po tytule i tekście. Bez szukanych słów lista ostatnich</td></tr><tr><td><code>read_note</code></td><td>Odczyt notatki</td></tr><tr><td><code>create_note</code></td><td>Nowa notatka</td></tr><tr><td><code>append_to_note</code></td><td>Dodanie tekstu na końcu notatki</td></tr><tr><td><code>edit_note</code></td><td>Zmiana części notatki lub tytułu</td></tr><tr><td><code>rewrite_note</code></td><td>Zastąpienie całego tekstu notatki. Stary tekst zostaje we wcześniejszych wersjach.</td></tr><tr><td><code>delete_note</code></td><td>Przeniesienie notatki do kosza. Może to zrobić tylko właściciel, a przywrócić ją lub usunąć na zawsze tylko użytkownik w Notepia. Obecny tytuł trzeba wysłać jako <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Błędy</h2>
+<p>Błędy mają postać <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Stan</th><th>error</th><th>Znaczenie</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Wysłane dane są nieprawidłowe.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Kod lub token odświeżania jest błędny, użyty albo wygasł. Poproś o zgodę ponownie.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>ID klienta lub sekret jest błędny.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Token dostępu wygasł albo użytkownik odłączył aplikację.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Zezwolono tylko na odczyt.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>Użytkownik może tylko czytać tę notatkę.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>Notatka nie istnieje lub jest niewidoczna.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>Notatka w tym czasie się zmieniła albo użytkownik ma już 500 notatek, łącznie z koszem.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>Notatka lub wysłany tekst jest za duży.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>O notatki jednej osoby poproszono ponad 120 razy w ciągu minuty. Odczekaj czas podany w <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Spróbuj ponownie za moment.</td></tr></tbody></table></div>
+
+<h2>Przykład: aplikacja internetowa bez serwera</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Weryfikacja ✓</h2>
+<p>Weryfikacja jest dobrowolna, a aplikacje działają bez niej tak samo. Otwórz swoją aplikację w sekcji „Konektory” i wybierz „Poproś o weryfikację”. Administrator testuje ją osobiście, a po zaliczeniu obok nazwy pojawia się ✓. Zmiana nazwy, opisu, adresu lub uprawnień usuwa ✓ i trzeba poprosić ponownie.</p>
+</article>
+<article lang="sv" data-title="Notepias guide för utvecklare">
+<h1>Notepias guide för utvecklare</h1>
+<p>Din app kan läsa, skapa och redigera Notepia-användares anteckningar. Den ansluter med auktoriseringskod enligt OAuth 2.0, och anteckningar utbyts som Markdown.</p>
+<ol>
+<li>Skapa en app under <a href="./#/apps/mine">Kopplingar</a> i Notepia och få ett klient-ID. Du kan använda den direkt, utan granskning.</li>
+<li>Skicka användaren till godkännandesidan och byt koden du får tillbaka mot en token.</li>
+<li>Anropa API:et för anteckningar med din token.</li>
+</ol>
+
+<h2>Be om godkännande</h2>
+<p>Skicka användarens webbläsare till den här adressen. Den öppnas inte inuti en annan sida (iframe).</p>
+<pre><code>https://notepia.frenchfries777.com/connect.html
+  ?response_type=code
+  &amp;client_id=ntp_...
+  &amp;redirect_uri=https://myapp.example/callback
+  &amp;scope=read%20write
+  &amp;state=ett slumpvärde som ingen känner till
+  &amp;code_challenge=...
+  &amp;code_challenge_method=S256</code></pre>
+<div class="wide"><table><thead><tr><th>Namn</th><th>Beskrivning</th></tr></thead><tbody><tr><td><code>client_id</code></td><td>Appens klient-ID</td></tr><tr><td><code>redirect_uri</code></td><td>En returadress som är registrerad för appen. Den måste stämma exakt. För <code>http://localhost</code> och <code>http://127.0.0.1</code> får bara porten skilja sig.</td></tr><tr><td><code>scope</code></td><td><code>read</code> eller <code>read write</code>. Utelämnas det frågar vi om allt som är inställt för appen.</td></tr><tr><td><code>state</code></td><td>Kommer tillbaka oförändrat. Kontrollera alltid att det är lika med värdet du skickade.</td></tr><tr><td><code>code_challenge</code></td><td>PKCE: SHA-256 av <code>code_verifier</code> i base64url. Krävs för appar utan hemlighet och rekommenderas för övriga.</td></tr></tbody></table></div>
+<p>Vid godkännande återgår användaren till <code>redirect_uri?code=...&amp;state=...</code>, vid nekande till <code>?error=access_denied</code>. En kod fungerar en gång, i 5 minuter.</p>
+
+<h2>Hämta en token</h2>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=authorization_code \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d code=ntc_... \
+  -d redirect_uri=https://myapp.example/callback \
+  -d code_verifier=...</code></pre>
+<p>Appar utan hemlighet utelämnar <code>client_secret</code>. Utan PKCE utelämnar du <code>code_verifier</code>. Förvara hemligheten bara på din server, aldrig i koden för en app eller webbsida.</p>
+<pre><code>{
+  "access_token": "nta_...",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "refresh_token": "ntr_...",
+  "scope": "read write"
+}</code></pre>
+<h3>Förnya token</h3>
+<p>En åtkomsttoken gäller i 1 timme och en förnyelsetoken i 180 dagar. Varje förnyelse ger också en ny förnyelsetoken; spara den nya. Används en gammal igen efter mer än 1 minut upphör alla token från den inloggningen.</p>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/token \
+  -d grant_type=refresh_token \
+  -d client_id=ntp_... \
+  -d client_secret=nts_... \
+  -d refresh_token=ntr_...</code></pre>
+<h3>Koppla från</h3>
+<pre><code>curl https://taloric-knowledge.frenchfries777mc.workers.dev/notepia/revoke -d token=ntr_...</code></pre>
+
+<h2>API för anteckningar</h2>
+<p>Adressen är <code>https://taloric-knowledge.frenchfries777mc.workers.dev/notepia</code>. Skicka <code>Authorization: Bearer nta_...</code> med varje förfrågan. Du kan anropa det direkt från en webbsida.</p>
+<div class="wide"><table><thead><tr><th>Förfrågan</th><th>Vad det gör</th></tr></thead><tbody><tr><td><code>GET /me</code></td><td>Den anslutna personens namn och behörighet. <code>id</code> är ett eget nummer för varje app.</td></tr><tr><td><code>GET /notes</code></td><td>Listan med anteckningar: egna och delade, de senaste först.</td></tr><tr><td><code>GET /notes/{id}</code></td><td>Texten i en anteckning</td></tr><tr><td><code>POST /notes</code></td><td>Ny anteckning. <code>title</code>, <code>markdown</code></td></tr><tr><td><code>PATCH /notes/{id}</code></td><td>Redigera. <code>title</code>, <code>append</code>, eller <code>markdown</code> med <code>version</code></td></tr></tbody></table></div>
+<p>Det går inte att ta bort anteckningar, ändra delning eller ladda ner filer. Låsta anteckningar visas inte i listan.</p>
+<h3>Läsa</h3>
+<pre><code>GET /notes/6f1c...
+
+{
+  "id": "6f1c...",
+  "title": "Engelska ord",
+  "updated_at": "2026-12-27T07:30:00+00:00",
+  "can_edit": true,
+  "version": 12,
+  "markdown": "# Lektion 1\n\n- [ ] Lära sig utantill"
+}</code></pre>
+<h3>Lägga till i slutet</h3>
+<pre><code>PATCH /notes/6f1c...
+
+{ "append": "- [ ] Ny uppgift" }</code></pre>
+<h3>Redigera texten</h3>
+<p>Ändra bara det som behövs i den <code>markdown</code> du läst, skicka tillbaka allt och ta med den <code>version</code> du fick. Bara ändrade rader ersätts, så andra i anteckningen ser ändringen direkt.</p>
+<pre><code>PATCH /notes/6f1c...
+
+{ "version": 12, "markdown": "# Lektion 1\n\n- [x] Lära sig utantill" }</code></pre>
+<p>Har någon ändrat anteckningen under tiden får du <code>409 changed</code>. Läs den igen, ändra och skicka på nytt.</p>
+
+<h2>Markdown</h2>
+<ul>
+<li>Rubriker, listor, uppgifter (<code>- [ ]</code>), tabeller, citat, kod, avdelare, fet, kursiv, genomstruken och länkar fungerar.</li>
+<li>Skriv formler som <code>$a+b$</code>, eller <code>$$x^2$$</code> för en stor på egen rad.</li>
+<li>En länk till en annan anteckning är <code>https://notepia.frenchfries777.com/#/n/{id}</code>.</li>
+<li>Det som inte går att skriva som text, som foton, filer och databaser, kommer som en rad: <code>[Photo: Berg.jpg](notepia:block/123-45)</code>. Skicka tillbaka raden oförändrad för att behålla det; utelämnas den tas det bort. Du kan också flytta den.</li>
+<li>HTML-taggar blir vanlig text.</li>
+</ul>
+
+<h2>MCP</h2>
+<p>AI-appar som stöder MCP, som Claude, ChatGPT och Cursor, ansluter med bara den här adressen, utan att du skapar en app. Inloggning och godkännande sker på sidan som AI-appen öppnar. Se <a href="mcp.html?lang=sv">hur du ansluter</a> och <a href="privacy.html?lang=sv">integritetssidan</a>.</p>
+<pre><code>https://notepia.frenchfries777.com/mcp</code></pre>
+<p>I Claude Code lägger du till den så här och loggar in med <code>/mcp</code>.</p>
+<pre><code>claude mcp add --transport http notepia https://notepia.frenchfries777.com/mcp</code></pre>
+<div class="wide"><table><thead><tr><th>Verktyg</th><th>Vad det gör</th></tr></thead><tbody><tr><td><code>search_notes</code></td><td>Söka anteckningar på titel eller text. Utan sökord visas de senaste</td></tr><tr><td><code>read_note</code></td><td>Läsa en anteckning</td></tr><tr><td><code>create_note</code></td><td>Skapa en anteckning</td></tr><tr><td><code>append_to_note</code></td><td>Lägga till text i slutet av en anteckning</td></tr><tr><td><code>edit_note</code></td><td>Ändra en del av en anteckning eller titeln</td></tr><tr><td><code>rewrite_note</code></td><td>Ersätta hela texten i en anteckning. Den gamla texten finns kvar i tidigare versioner.</td></tr><tr><td><code>delete_note</code></td><td>Flytta en anteckning till papperskorgen. Bara ägaren kan göra det, och bara användaren kan ta tillbaka den eller ta bort den för alltid i Notepia. Den nuvarande titeln måste skickas som <code>title</code>.</td></tr></tbody></table></div>
+
+<h2>Fel</h2>
+<p>Fel kommer som <code>{ "error": "...", "message": "..." }</code>.</p>
+<div class="wide"><table><thead><tr><th>Status</th><th>error</th><th>Betydelse</th></tr></thead><tbody><tr><td>400</td><td><code>bad_request</code>, <code>bad_markdown</code>, <code>unknown_block</code></td><td>Det du skickade är ogiltigt.</td></tr><tr><td>400</td><td><code>invalid_grant</code></td><td>Koden eller förnyelsetoken är fel, redan använd eller har gått ut. Be om godkännande igen.</td></tr><tr><td>401</td><td><code>invalid_client</code></td><td>Klient-ID eller hemlighet är fel.</td></tr><tr><td>401</td><td><code>invalid_token</code></td><td>Åtkomsttoken har gått ut eller så har användaren kopplat från appen.</td></tr><tr><td>403</td><td><code>insufficient_scope</code></td><td>Bara läsning är tillåten.</td></tr><tr><td>403</td><td><code>read_only_note</code></td><td>Användaren kan bara läsa den här anteckningen.</td></tr><tr><td>404</td><td><code>not_found</code></td><td>Anteckningen finns inte eller syns inte.</td></tr><tr><td>409</td><td><code>changed</code>, <code>note_limit</code></td><td>Anteckningen har ändrats under tiden, eller så har användaren redan 500 anteckningar, inklusive papperskorgen.</td></tr><tr><td>413</td><td><code>too_big</code></td><td>Anteckningen eller den skickade texten är för stor.</td></tr><tr><td>429</td><td><code>rate_limited</code></td><td>En persons anteckningar har begärts mer än 120 gånger på en minut. Vänta den tid som anges i <code>Retry-After</code>.</td></tr><tr><td>503</td><td><code>unavailable</code></td><td>Försök igen om ett ögonblick.</td></tr></tbody></table></div>
+
+<h2>Exempel: webbapp utan server</h2>
+<pre><code>const CLIENT = 'ntp_...', BACK = location.origin + '/';
+const API = 'https://taloric-knowledge.frenchfries777mc.workers.dev/notepia';
+const b64 = (bytes) =&gt; btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const random = () =&gt; b64(crypto.getRandomValues(new Uint8Array(32)));
+
+async function connect() {
+  const verifier = random(), state = random();
+  sessionStorage.setItem('verifier', verifier);
+  sessionStorage.setItem('state', state);
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  location.href = 'https://notepia.frenchfries777.com/connect.html?' + new URLSearchParams({
+    response_type: 'code', client_id: CLIENT, redirect_uri: BACK, scope: 'read write',
+    state, code_challenge: b64(new Uint8Array(hash)), code_challenge_method: 'S256'
+  });
+}
+
+async function finish() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || q.get('state') !== sessionStorage.getItem('state')) return null;
+  const r = await fetch(API + '/token', { method: 'POST', body: new URLSearchParams({
+    grant_type: 'authorization_code', client_id: CLIENT, redirect_uri: BACK,
+    code: q.get('code'), code_verifier: sessionStorage.getItem('verifier')
+  }) });
+  history.replaceState(null, '', BACK);
+  return r.ok ? r.json() : null;
+}
+
+async function notes(token) {
+  const r = await fetch(API + '/notes', { headers: { Authorization: 'Bearer ' + token } });
+  return (await r.json()).notes;
+}</code></pre>
+
+<h2>Verifiering ✓</h2>
+<p>Verifiering är frivillig, och appar fungerar likadant utan den. Öppna din app under ”Kopplingar” och välj ”Begär verifiering”. En administratör testar appen själv, och om den klarar det visas ✓ bredvid namnet. Ändrar du namn, beskrivning, adress eller behörigheter försvinner ✓ och du behöver begära den igen.</p>
+</article>
 </main>
 </body>
 </html>

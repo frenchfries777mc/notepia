@@ -18,15 +18,17 @@ async function add(cache, url) {
 }
 async function store(res) {
   const html = await res.clone().text(), urls = [...html.matchAll(/(?:src|href)="([^":]+\?v=\w+)"/g)].map((m) => at(m[1]));
+  const langs = new Map([...((/data-langs="([^"]*)"/.exec(html) || [])[1] || '').matchAll(/(\w+):(\w+)/g)].map(([, code, v]) => [code, at('dist/lang/' + code + '.js?v=' + v)]));   // 번역 파일은 쓰던 언어 것만 새로 받는다. 처음 것은 화면(src/shell.js)이 넣는다
   if (!urls.some((u) => u.includes('dist/app.js'))) return;   // 우리 화면이 아니다(안내 화면 등)
   const cache = await caches.open(CACHE);
+  for (const q of await cache.keys()) { const m = /dist\/lang\/(\w+)\.js/.exec(q.url); if (m && langs.has(m[1])) await add(cache, langs.get(m[1])); }
   for (const [i, r] of (await Promise.all(urls.map((u) => add(cache, u)))).entries()) {
     if (!urls[i].includes('.css')) continue;
     const fonts = [...(await r.clone().text()).matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map((m) => new URL(m[1], urls[i]).href);
     await Promise.allSettled([...fonts, ...EXTRA.map(at)].map((u) => add(cache, u)));
   }
   await cache.put(HOME, res);
-  for (const q of await cache.keys()) if (q.url.includes('?v=') && !urls.includes(q.url) && !q.url.includes('dist/export.js')) await cache.delete(q);   // 지난 버전
+  for (const q of await cache.keys()) if (q.url.includes('?v=') && !urls.includes(q.url) && ![...langs.values()].includes(q.url) && !q.url.includes('dist/export.js')) await cache.delete(q);   // 지난 버전
 }
 let last = Promise.resolve();
 const keep = (res) => (last = last.then(() => store(res)).catch(() => {}));

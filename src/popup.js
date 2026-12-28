@@ -1,5 +1,6 @@
 // 글을 쓰다가 여는 목록(Tiptap suggestion 의 render). idle: 화살표로 고르기 전에는 아무것도 골라 두지 않아서, 엔터가 그대로 줄바꿈이 된다. 화면 자판이 올라와 있으면 남은 자리 안에만 그린다.
 import { h, tap } from './dom.js';
+import { rtl } from './i18n.js';
 
 const vv = window.visualViewport;
 export function popup({ label, row, idle }) {
@@ -12,7 +13,7 @@ export function popup({ label, row, idle }) {
     box.style.maxHeight = '300px';
     const under = bottom - r.bottom - 14, over = r.top - top - 14, down = under >= box.offsetHeight || under >= over;
     box.style.maxHeight = Math.max(90, Math.min(300, down ? under : over)) + 'px';
-    box.style.left = Math.max(left + 8, Math.min(r.left, right - box.offsetWidth - 8)) + 'px';
+    box.style.left = Math.max(left + 8, Math.min(rtl ? r.right - box.offsetWidth : r.left, right - box.offsetWidth - 8)) + 'px';
     box.style.top = (down ? r.bottom + 6 : Math.max(top + 8, r.top - box.offsetHeight - 6)) + 'px';
   };
   const draw = (p) => {

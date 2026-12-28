@@ -1,5 +1,6 @@
 // 데이터베이스의 작은 창(칸 고치기, 메뉴)과 끌어 옮기기.
 import { h } from './dom.js';
+import { rtl } from './i18n.js';
 
 const vv = window.visualViewport;
 let shut = null;
@@ -12,10 +13,10 @@ export function pop({ at, inside, label, cover, back, onClose }, ...kids) {
     if (e && e.target instanceof Node && box.contains(e.target)) return;
     const r = at(); if (!r) { close(); return; }
     const top = vv ? vv.offsetTop : 0, left = vv ? vv.offsetLeft : 0, bottom = top + (vv ? vv.height : innerHeight), right = left + (vv ? vv.width : innerWidth);
-    if (cover) { box.style.width = Math.max(cover, r.width + 1) + 'px'; box.style.minHeight = r.height + 1 + 'px'; box.style.left = Math.max(left + 4, Math.min(r.left, right - box.offsetWidth - 4)) + 'px'; box.style.top = r.top + 'px'; return; }
+    if (cover) { box.style.width = Math.max(cover, r.width + 1) + 'px'; box.style.minHeight = r.height + 1 + 'px'; box.style.left = Math.max(left + 4, Math.min(rtl ? r.right - box.offsetWidth : r.left, right - box.offsetWidth - 4)) + 'px'; box.style.top = r.top + 'px'; return; }
     box.style.maxHeight = '420px'; const under = bottom - r.bottom - 12, over = r.top - top - 12, down = under >= box.offsetHeight || under >= over;
     box.style.maxHeight = Math.max(120, Math.min(420, down ? under : over)) + 'px';
-    box.style.left = Math.max(left + 8, Math.min(r.left, right - box.offsetWidth - 8)) + 'px';
+    box.style.left = Math.max(left + 8, Math.min(rtl ? r.right - box.offsetWidth : r.left, right - box.offsetWidth - 8)) + 'px';
     box.style.top = (down ? r.bottom + 4 : Math.max(top + 8, r.top - box.offsetHeight - 4)) + 'px';
   };
   const away = (e) => { if (!box.contains(e.target)) close(); };

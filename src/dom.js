@@ -1,4 +1,5 @@
 // 화면 도우미. 글은 항상 텍스트로만 넣는다(innerHTML 을 쓰지 않는다).
+import { tr } from './i18n.js';
 export function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -35,7 +36,7 @@ const P = {
 };
 export function icon(name) {
   const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'icon'); s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', name === 'back' || name === 'chevron' ? 'icon flip' : 'icon'); s.setAttribute('aria-hidden', 'true');
   p.setAttribute('d', P[name]); s.append(p); return s;
 }
 let toastT;
@@ -48,7 +49,7 @@ export function toast(text, act) {
 }
 // 대화상자. body 는 노드들, 닫히면 Promise 가 풀린다
 export function dialog(title, ...body) {
-  const d = h('dialog', { 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', {}, title), h('button', { type: 'button', class: 'ghost', 'aria-label': '닫기', onclick: () => d.close() }, icon('close'))), ...body);
+  const d = h('dialog', { 'aria-label': title }, h('div', { class: 'dlg-head' }, h('h2', {}, title), h('button', { type: 'button', class: 'ghost', 'aria-label': tr('닫기'), onclick: () => d.close() }, icon('close'))), ...body);
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal(); return d;
@@ -56,7 +57,7 @@ export function dialog(title, ...body) {
 export function confirmBox(title, text, action) {
   return new Promise((res) => {
     let ok = false;
-    const d = dialog(title, h('p', {}, text), h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, '취소'), h('button', { type: 'button', class: 'primary', onclick: () => { ok = true; d.close(); } }, action)));
+    const d = dialog(title, h('p', {}, text), h('div', { class: 'row end' }, h('button', { type: 'button', onclick: () => d.close() }, tr('취소')), h('button', { type: 'button', class: 'primary', onclick: () => { ok = true; d.close(); } }, action)));
     d.addEventListener('close', () => res(ok));
   });
 }

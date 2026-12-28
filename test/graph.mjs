@@ -26,14 +26,14 @@ try {
     const box = await ed.locator('.plot svg').boundingBox(); await p.mouse.move(box.x + box.width * (0.5 + 1 / 16), box.y + box.height * 0.6); assert.equal(await ed.locator('.plot-tip text').textContent(), '(1, −1)'); await shot(p, 'light'); await p.mouse.move(5, 5); assert.equal(await ed.locator('.plot-tip').count(), 0);
   });
   await step('끌고 확대한 자리가 남고, 처음 위치로 돌아감', async () => {
-    await ed.locator('.plot').click(); await dlg.waitFor(); const was = await nums(dlg), box = await dlg.locator('.plot svg').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await ed.locator('.plot').click(); await dlg.locator('.plot svg text').first().waitFor(); const was = await nums(dlg), box = await dlg.locator('.plot svg').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
     await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x - box.width / 4, y, { steps: 5 }); await p.mouse.up(); await wait(async () => (await nums(dlg)).includes('10'), '끌기'); await p.mouse.wheel(0, -200); await dlg.getByLabel('크게').click(); await p.waitForTimeout(100);
     await dlg.getByRole('button', { name: '바꾸기' }).click(); const v = (await doc()).find((n) => n.type === 'blockMath').attrs.view; assert.match(v, /^-?[\d.]+(,-?[\d.]+){3}$/); await saved(); await p.reload(); await ed.locator('.plot svg').waitFor();
     await ed.locator('.plot').click(); await dlg.getByLabel('처음 위치로').click(); await p.waitForTimeout(50); assert.deepEqual(await nums(dlg), was); await dlg.getByRole('button', { name: '바꾸기' }).click(); assert.equal((await doc()).find((n) => n.type === 'blockMath').attrs.view, null);
   });
   await step('수식에서 그래프로: 큰 수식은 그 자리, 문장 속 수식은 아래에', async () => {
     await p.keyboard.press('Control+End'); await p.keyboard.type('문장 '); await p.getByRole('button', { name: '수식', exact: true }).click(); await area.fill('E=mc^2'); assert.equal(await dlg.getByText('그래프 그리기').isVisible(), false);
-    await area.fill('y=\\frac{1}{x}'); await dlg.getByText('한 줄에 크게').click(); await dlg.getByRole('button', { name: '넣기' }).click(); await ed.locator('p .katex').first().dispatchEvent('click'); await dlg.getByText('그래프 그리기').click(); assert.equal(await area.inputValue(), 'y=\\frac{1}{x}'); await dlg.getByRole('button', { name: '넣기' }).click();
+    await area.fill('y=\\frac{1}{x}'); await dlg.getByText('한 줄에 크게').click(); await dlg.getByRole('button', { name: '넣기' }).click(); await wait(async () => (await dlg.count()) === 0, '창이 닫힘'); await ed.locator('p .katex').first().dispatchEvent('click'); await dlg.getByText('그래프 그리기').click(); await wait(async () => (await dlg.count()) === 1, '수식 창이 닫힘'); assert.equal(await area.inputValue(), 'y=\\frac{1}{x}'); await dlg.getByRole('button', { name: '넣기' }).click();
     await wait(async () => (await ed.locator('.graph').count()) === 2, '둘째 그래프'); const d = await doc(), i = d.findIndex((n) => n.content && n.content.some((k) => k.type === 'inlineMath')); assert.equal(d[i + 1].attrs.graph, 'y=\\frac{1}{x}');
   });
   await step('함께 보는 사람과 읽기 전용, 이전 버전', async () => {

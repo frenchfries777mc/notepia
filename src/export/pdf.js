@@ -1,4 +1,5 @@
 // PDF. 브라우저가 종이 너비로 배치한 글자, 선, 사진의 자리를 그대로 읽어 벡터로 옮긴다. 그래서 글을 고르고 찾을 수 있고, 기기가 달라도 같은 모양이다.
+import { tr, told, lang } from '../i18n.js';
 import { PDFDocument, PDFString, pushGraphicsState, popGraphicsState, rectangle, fill, clip, endPath, moveTo, lineTo, appendBezierCurve, closePath, stroke, setLineWidth, setFillingRgbColor, setStrokingRgbColor, beginText, endText, setFontAndSize, setTextMatrix, showText } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
@@ -21,7 +22,7 @@ const CSS = `.np-paper{position:absolute;left:0;top:0;width:${(W - MX * 2) * K}p
 
 const files = new Map();
 function load(path) {
-  if (!files.has(path)) files.set(path, fetch(new URL(path, document.baseURI)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => { files.delete(path); throw new Error('글꼴을 불러오지 못했어요. 연결을 확인해 주세요.'); }));
+  if (!files.has(path)) files.set(path, fetch(new URL(path, document.baseURI)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => { files.delete(path); throw told(tr('글꼴을 불러오지 못했어요. 연결을 확인해 주세요.')); }));
   return files.get(path);
 }
 const families = (css) => css.split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter((n) => FACES[n]);
@@ -116,7 +117,7 @@ export async function toPdf(ctx) {
 
 async function draw(root, { title, pics }, used) {
   const pdf = await PDFDocument.create(), fonts = new Map(), images = new Map();
-  pdf.registerFontkit(fontkit); pdf.setTitle(title || '제목 없음'); pdf.setCreator('Notepia'); pdf.setProducer('Notepia'); pdf.setLanguage('ko');
+  pdf.registerFontkit(fontkit); pdf.setTitle(title || tr('제목 없음')); pdf.setCreator('Notepia'); pdf.setProducer('Notepia'); pdf.setLanguage(lang);
   for (const path of used.keys()) { const f = await pdf.embedFont(await load(path), { subset: true, features: { liga: false, clig: false, calt: false, kern: false, dlig: false } }); whole(f.embedder.subset); fonts.set(path, { f, kit: f.embedder.font, has: new Map(), key: path }); }
   const has = (font, cp) => { if (!font.has.has(cp)) font.has.set(cp, font.kit.hasGlyphForCodePoint(cp) ? font.kit.glyphForCodePoint(cp).advanceWidth / font.kit.unitsPerEm : -1); return font.has.get(cp); };
   // 글꼴마다 글자 상자 위에서 기준선까지의 비율을 이 브라우저에서 직접 잰다

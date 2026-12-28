@@ -1,4 +1,5 @@
 // 편집기: Tiptap. 표, 수식(KaTeX), 할 일, 사진·파일, "/" 메뉴, 공동 편집 커서.
+import { tr } from './i18n.js';
 import { inApp, openOutside } from './shell.js';
 import { Editor, Extension, Node, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -42,10 +43,10 @@ const Photo = Node.create({
       const img = h('img', { alt: node.attrs.name, draggable: 'false' });
       const set = (attrs) => editor.view.dispatch(editor.state.tr.setNodeMarkup(getPos(), undefined, { ...cur.attrs, ...attrs }));
       const bar = h('div', { class: 'photo-bar', contenteditable: 'false' },
-        h('button', { type: 'button', ...tap(() => this.options.onScan(cur.attrs, () => getPos() + cur.nodeSize)) }, icon('scan'), '글자 읽기'),
-        h('button', { type: 'button', class: 'edit-only', ...tap(() => set({ size: cur.attrs.size === 'full' ? 'half' : 'full' })) }, '크기 바꾸기'),
-        h('button', { type: 'button', class: 'edit-only', ...tap(() => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + cur.nodeSize))) }, '지우기'));
-      const dom = h('figure', { class: 'photo', 'data-size': node.attrs.size }, img, bar);
+        h('button', { type: 'button', ...tap(() => this.options.onScan(cur.attrs, () => getPos() + cur.nodeSize)) }, icon('scan'), tr('글자 읽기')),
+        h('button', { type: 'button', class: 'edit-only', ...tap(() => set({ size: cur.attrs.size === 'full' ? 'half' : 'full' })) }, tr('크기 바꾸기')),
+        h('button', { type: 'button', class: 'edit-only', ...tap(() => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + cur.nodeSize))) }, tr('지우기')));
+      const dom = h('figure', { class: 'photo', 'data-broken': tr('사진을 볼 수 없어요'), 'data-size': node.attrs.size }, img, bar);
       const free = () => { if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src); };
       const load = () => photoUrl(cur.attrs.path).then((u) => { free(); img.src = u; }, () => dom.classList.add('broken'));
       img.onerror = () => dom.classList.add('broken');
@@ -67,31 +68,31 @@ const Attachment = Node.create({
       const w = window.open('', '_blank');   // 누른 순간에 열어야 팝업으로 막히지 않는다
       try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); w.opener = null; w.location = u.href; } catch (e) { if (w) w.close(); dom.classList.add('broken'); }
     };
-    const dom = h('div', { class: 'attachment' }, h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || '파일'), h('span', { class: 'dim' }, sizeText(node.attrs.bytes))));
+    const dom = h('div', { class: 'attachment' }, h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || tr('파일')), h('span', { class: 'dim' }, sizeText(node.attrs.bytes))));
     return { dom, ignoreMutation: () => true };
   }
 });
 
 export const BLOCKS = [
-  { id: 'table', label: '표', icon: 'table', key: '테이블 table', run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
-  { id: 'database', label: '데이터베이스', icon: 'database', key: '보드 칸반 달력 캘린더 database db board kanban calendar', run: (c) => c.insertDatabase() },
-  { id: 'sum', label: '합계', icon: 'plus', key: '더하기 sum total', inTable: true, run: (c) => c.command(putCalc('합계')) },
-  { id: 'avg', label: '평균', icon: 'avg', key: '평균값 average avg mean', inTable: true, run: (c) => c.command(putCalc('평균')) },
-  { id: 'math', label: '수식', icon: 'math', key: '공식 수학 math latex', act: 'math' },
-  { id: 'graph', label: '그래프', icon: 'graph', key: '함수 graph plot function', act: 'graph' },
-  { id: 'file', label: '사진·파일', icon: 'image', key: '파일 이미지 그림 첨부 image photo file', act: 'file' },
-  { id: 'clip', label: '웹페이지', icon: 'globe', key: '링크 주소 담기 스크랩 web link url clip', act: 'clip' },
-  { id: 'note', label: '메모 링크', icon: 'file', key: '메모 연결 note link', run: (c) => c.insertContent('[[') },
-  { id: 'todo', label: '할 일 목록', icon: 'todo', key: '체크리스트 체크박스 투두 todo checklist', run: (c) => c.toggleTaskList() },
-  { id: 'ul', label: '글머리 목록', icon: 'list', key: '리스트 bullet list', run: (c) => c.toggleBulletList() },
-  { id: 'ol', label: '번호 목록', icon: 'num', key: '리스트 number list', run: (c) => c.toggleOrderedList() },
-  { id: 'h1', label: '제목 1', icon: 'h1', key: 'h1 heading', run: (c) => c.setHeading({ level: 1 }) },
-  { id: 'h2', label: '제목 2', icon: 'h2', key: 'h2 heading', run: (c) => c.setHeading({ level: 2 }) },
-  { id: 'h3', label: '제목 3', icon: 'h3', key: 'h3 heading', run: (c) => c.setHeading({ level: 3 }) },
-  { id: 'p', label: '본문', icon: 'text', key: '텍스트 text', run: (c) => c.setParagraph() },
-  { id: 'quote', label: '인용', icon: 'quote', key: 'quote', run: (c) => c.toggleBlockquote() },
-  { id: 'code', label: '코드', icon: 'code', key: 'code', run: (c) => c.toggleCodeBlock() },
-  { id: 'hr', label: '구분선', icon: 'hr', key: '가로줄 line divider hr', run: (c) => c.setHorizontalRule() }
+  { id: 'table', label: tr('표'), icon: 'table', key: tr('테이블 table'), run: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
+  { id: 'database', label: tr('데이터베이스'), icon: 'database', key: tr('보드 칸반 달력 캘린더 database db board kanban calendar'), run: (c) => c.insertDatabase() },
+  { id: 'sum', label: tr('합계'), icon: 'plus', key: tr('더하기 sum total'), inTable: true, run: (c) => c.command(putCalc('합계')) },
+  { id: 'avg', label: tr('평균'), icon: 'avg', key: tr('평균값 average avg mean'), inTable: true, run: (c) => c.command(putCalc('평균')) },
+  { id: 'math', label: tr('수식'), icon: 'math', key: tr('공식 수학 math latex'), act: 'math' },
+  { id: 'graph', label: tr('그래프'), icon: 'graph', key: tr('함수 graph plot function'), act: 'graph' },
+  { id: 'file', label: tr('사진·파일'), icon: 'image', key: tr('파일 이미지 그림 첨부 image photo file'), act: 'file' },
+  { id: 'clip', label: tr('웹페이지'), icon: 'globe', key: tr('링크 주소 담기 스크랩 web link url clip'), act: 'clip' },
+  { id: 'note', label: tr('메모 링크'), icon: 'file', key: tr('메모 연결 note link'), run: (c) => c.insertContent('[[') },
+  { id: 'todo', label: tr('할 일 목록'), icon: 'todo', key: tr('체크리스트 체크박스 투두 todo checklist'), run: (c) => c.toggleTaskList() },
+  { id: 'ul', label: tr('글머리 목록'), icon: 'list', key: tr('리스트 bullet list'), run: (c) => c.toggleBulletList() },
+  { id: 'ol', label: tr('번호 목록'), icon: 'num', key: tr('리스트 number list'), run: (c) => c.toggleOrderedList() },
+  { id: 'h1', label: tr('제목 1'), icon: 'h1', key: 'h1 heading', run: (c) => c.setHeading({ level: 1 }) },
+  { id: 'h2', label: tr('제목 2'), icon: 'h2', key: 'h2 heading', run: (c) => c.setHeading({ level: 2 }) },
+  { id: 'h3', label: tr('제목 3'), icon: 'h3', key: 'h3 heading', run: (c) => c.setHeading({ level: 3 }) },
+  { id: 'p', label: tr('본문'), icon: 'text', key: tr('텍스트 text'), run: (c) => c.setParagraph() },
+  { id: 'quote', label: tr('인용'), icon: 'quote', key: 'quote', run: (c) => c.toggleBlockquote() },
+  { id: 'code', label: tr('코드'), icon: 'code', key: 'code', run: (c) => c.toggleCodeBlock() },
+  { id: 'hr', label: tr('구분선'), icon: 'hr', key: tr('가로줄 line divider hr'), run: (c) => c.setHorizontalRule() }
 ];
 
 const slashKey = new PluginKey('slash');
@@ -106,7 +107,7 @@ const Slash = Extension.create({
       items: ({ editor, query }) => BLOCKS.filter((b) => (b.id !== 'table' && !b.inTable) || editor.isActive('table') === !!b.inTable)
         .map((b) => [rank(b.label.replace(/\s/g, '') + ' ' + b.label + ' ' + b.key, query), b]).filter(([r]) => r >= 0).sort((x, y) => x[0] - y[0]).map(([, b]) => b),
       command: ({ editor, range, props }) => { const c = editor.chain().focus().deleteRange(range); if (props.act) { c.run(); this.options.act(props.act); } else props.run(c).run(); },
-      render: () => popup({ label: '넣기', row: (b) => [icon(b.icon), b.label] })
+      render: () => popup({ label: tr('넣기'), row: (b) => [icon(b.icon), b.label] })
     })];
   }
 });
@@ -123,7 +124,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       StarterKit.configure({ undoRedo: false, link: { openOnClick: !canEdit, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
       TableKit.configure({ table: { resizable: canEdit } }),
       Calc, TaskList, TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: canEdit ? '내용' : '' }),
+      Placeholder.configure({ placeholder: canEdit ? tr('내용') : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment, Markdown,
@@ -132,7 +133,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
     editorProps: {
-      attributes: { 'aria-label': '메모 내용', spellcheck: 'false' },
+      attributes: { 'aria-label': tr('메모 내용'), spellcheck: 'false' },
       handlePaste: (_, e) => take(e, e.clipboardData),
       handleDrop: (view, e) => {
         if (!e.dataTransfer || !e.dataTransfer.files.length) return false;

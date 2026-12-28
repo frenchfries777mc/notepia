@@ -1,5 +1,6 @@
 // AI 가 보는 메모 전체. 내가 열 수 있는 메모(내 메모와 공유받은 메모)만 있고, 권한은 읽을 때마다 DB 가 다시 확인한다.
 // AI 가 답 대신 <look>find 낱말</look> 처럼 쓰면 여기서 찾아 돌려준다. 읽은 글은 이 탭의 메모리에만 두고, 메모가 바뀌었을 때만 다시 읽는다.
+import { tr } from './i18n.js';
 import * as Y from 'yjs';
 import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { fromB64 } from './sync.js';
@@ -13,7 +14,7 @@ export function forget() { texts.clear(); files.clear(); asked.clear(); }
 
 // 문서 속 사진과 파일, 나온 순서대로
 export function filesIn(json) {
-  const out = [], walk = (n) => { if ((n.type === 'photo' || n.type === 'attachment') && n.attrs && n.attrs.path) out.push({ photo: n.type === 'photo', path: n.attrs.path, name: String(n.attrs.name || '이름 없음') }); (n.content || []).forEach(walk); };
+  const out = [], walk = (n) => { if ((n.type === 'photo' || n.type === 'attachment') && n.attrs && n.attrs.path) out.push({ photo: n.type === 'photo', path: n.attrs.path, name: String(n.attrs.name || tr('이름 없음')) }); (n.content || []).forEach(walk); };
   walk(json); return out;
 }
 const day = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString('sv-SE'); };
@@ -37,7 +38,7 @@ export class Library {
     try { this.notes = (await this.rpc('list')).filter((n) => !n.trashed && n.id !== this.here.id); this.shut = this.notes.filter((n) => n.locked).length; this.notes = this.notes.filter((n) => !n.locked); } catch (e) { this.broken = true; this.notes = []; }
   }
   line(n, i) {
-    return (i + 1) + '. ' + (one(n.title).slice(0, 80) || '(제목 없음)') + ' | ' + day(n.updated_at) + (n.owner ? ' | from ' + one(n.owner) + (n.role === 'view' ? ', read-only' : '') : n.shared ? ' | shared' : '') + (n.is_public ? ' | public' : '');
+    return (i + 1) + '. ' + (one(n.title).slice(0, 80) || '(' + tr('제목 없음') + ')') + ' | ' + day(n.updated_at) + (n.owner ? ' | from ' + one(n.owner) + (n.role === 'view' ? ', read-only' : '') : n.shared ? ' | shared' : '') + (n.is_public ? ' | public' : '');
   }
   // 최근에 고친 순서로 자리가 되는 만큼. 나머지는 list 로 본다
   index(max) {
@@ -68,7 +69,7 @@ export class Library {
       if (kind === 'open') {
         const all = parts(n.md); if (p > all.length) return 'There is no such part.';
         const people = p === 1 && n.role === 'owner' ? (await this.rpc('share_info', { p_note: n.id })).members.map((m) => one(m.name) + (m.role === 'edit' ? ' (can edit)' : ' (can view)')) : [];
-        return 'Title: ' + (one(n.title) || '(제목 없음)') + (n.date ? '\nLast edited: ' + n.date : '') + (n.owner ? '\nOwner: ' + one(n.owner) : '') + (people.length ? '\nShared with: ' + people.join(', ').slice(0, 600) : '') + (n.files.length ? '\nFiles: ' + this.fileList(k, n.files).slice(0, 1200) : '') +
+        return 'Title: ' + (one(n.title) || '(' + tr('제목 없음') + ')') + (n.date ? '\nLast edited: ' + n.date : '') + (n.owner ? '\nOwner: ' + one(n.owner) : '') + (people.length ? '\nShared with: ' + people.join(', ').slice(0, 600) : '') + (n.files.length ? '\nFiles: ' + this.fileList(k, n.files).slice(0, 1200) : '') +
           (all.length > 1 ? '\nPart ' + p + ' of ' + all.length : '') + '\n\n' + (all[p - 1] || '(empty note)');
       }
       const f = n.files[Number(sub) - 1]; if (!f) return 'There is no file with that number.';
@@ -115,7 +116,7 @@ export class Library {
     found.sort((a, b) => b.score - a.score || a.k - b.k);
     const show = found.slice(0, HITS).map(({ k, n, body, at }) => {
       const cuts = []; for (const i of at) if (!cuts.length || i > cuts.at(-1) + 110) cuts.push(i);
-      return k + '. ' + (one(n.title) || '(제목 없음)') + (n.date ? ' | ' + n.date : ' | the open note') + (cuts.length ? '\n' : '') + cuts.slice(0, 2).map((i) => '   … ' + one(body.slice(Math.max(0, i - 40), i + 110)) + ' …').join('\n');
+      return k + '. ' + (one(n.title) || '(' + tr('제목 없음') + ')') + (n.date ? ' | ' + n.date : ' | the open note') + (cuts.length ? '\n' : '') + cuts.slice(0, 2).map((i) => '   … ' + one(body.slice(Math.max(0, i - 40), i + 110)) + ' …').join('\n');
     });
     return (show.length ? show.join('\n') + (found.length > HITS ? '\n(' + (found.length - HITS) + ' more notes match)' : '') : 'No note contains these words.') + (missed ? '\n(' + missed + ' notes could not be loaded, so this search is incomplete.)' : '');
   }
