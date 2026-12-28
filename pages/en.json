@@ -31,7 +31,7 @@
 "p.intro": "Notepia is run by Frenchfries777 and uses your Frenchfries777 account. The <a href=\"https://frenchfries777.com/privacy/\">Frenchfries777 privacy policy</a> covers the account; this page covers what Notepia adds.",
 "p.h1": "What we collect",
 "p.c1": "<b>Account:</b> your account number, nickname and email. If you sign in with Google, the email Google gives us.",
-"p.c2": "<b>Notes:</b> titles and text, uploaded photos and files, text read from files, folders and favorites, and earlier versions.",
+"p.c2": "<b>Notes:</b> titles and text, uploaded photos and files, recordings you make, text read from files, folders and favorites, and earlier versions.",
 "p.c3": "<b>Sharing:</b> the email or account of the people you invite, and their access.",
 "p.c4": "<b>Taloric chats:</b> the chats you have in each note. Taloric is the AI built into Notepia.",
 "p.c5": "<b>Note lock:</b> your password is stored only as a value that cannot be turned back. Fingerprint and face data never leave your device.",

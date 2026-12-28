@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 녹음할 때 맥이 보여 주는 글. 다른 언어는 infoplist/ 에 있다. 이 글이 없으면 맥이 마이크를 막는다 -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Notepia uses the microphone to record audio into your notes.</string>
+</dict>
+</plist>

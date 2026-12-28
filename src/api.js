@@ -109,7 +109,8 @@ export async function upload(noteId, file) {
   const ext = (/\.([a-z0-9]{1,8})$/i.exec(file.name) || [])[1];
   const path = noteId + '/' + crypto.randomUUID() + (ext ? '.' + ext.toLowerCase() : '');
   const { error } = await sb.storage.from('notepia').upload(path, file, { contentType: file.type || 'application/octet-stream' });
-  if (error) throw new Error(/row-level security|unauthorized/i.test(error.message) ? tr('올리지 못했어요. 편집 권한이 없거나 저장 공간(한 사람 100MB, 휴지통 포함)이 찼어요.') : tr('파일을 올리지 못했어요. 잠시 뒤에 다시 해 주세요.'));
+  if (error && /row-level security|unauthorized/i.test(error.message)) throw new ApiError('full', tr('올리지 못했어요. 편집 권한이 없거나 저장 공간(한 사람 100MB, 휴지통 포함)이 찼어요.'));
+  if (error) throw new Error(tr('파일을 올리지 못했어요. 잠시 뒤에 다시 해 주세요.'));
   return path;
 }
 export async function removeFiles(noteId) {

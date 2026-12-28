@@ -34,7 +34,23 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "entitlements": "./Entitlements.plist",
+      "files": {
+          "Resources/ar.lproj/InfoPlist.strings": "infoplist/ar.lproj/InfoPlist.strings",
+          "Resources/de.lproj/InfoPlist.strings": "infoplist/de.lproj/InfoPlist.strings",
+          "Resources/en.lproj/InfoPlist.strings": "infoplist/en.lproj/InfoPlist.strings",
+          "Resources/es.lproj/InfoPlist.strings": "infoplist/es.lproj/InfoPlist.strings",
+          "Resources/fr.lproj/InfoPlist.strings": "infoplist/fr.lproj/InfoPlist.strings",
+          "Resources/it.lproj/InfoPlist.strings": "infoplist/it.lproj/InfoPlist.strings",
+          "Resources/ja.lproj/InfoPlist.strings": "infoplist/ja.lproj/InfoPlist.strings",
+          "Resources/ko.lproj/InfoPlist.strings": "infoplist/ko.lproj/InfoPlist.strings",
+          "Resources/nl.lproj/InfoPlist.strings": "infoplist/nl.lproj/InfoPlist.strings",
+          "Resources/pl.lproj/InfoPlist.strings": "infoplist/pl.lproj/InfoPlist.strings",
+          "Resources/pt.lproj/InfoPlist.strings": "infoplist/pt.lproj/InfoPlist.strings",
+          "Resources/ru.lproj/InfoPlist.strings": "infoplist/ru.lproj/InfoPlist.strings",
+          "Resources/sv.lproj/InfoPlist.strings": "infoplist/sv.lproj/InfoPlist.strings"
+      }
     },
     "windows": {
       "nsis": {

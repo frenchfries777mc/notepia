@@ -14,6 +14,7 @@ import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
 import Suggestion, { exitSuggestion } from '@tiptap/suggestion';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey, absolutePositionToRelativePosition, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap';
+import { relativePositionToJSON, createRelativePositionFromJSON } from 'yjs';
 import { h, icon, tap } from './dom.js';
 import { fileUrl } from './api.js';
 import { NoteLink, linkNotes } from './notelink.js';
@@ -24,6 +25,7 @@ import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
 import { Clip } from './clip.js';
 import { MathBlock, GraphText } from './graph.js';
+import { canRecord, isSound, soundBar } from './sound.js';
 import { Calc, putCalc, withResults, untold } from './calc.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -58,16 +60,23 @@ const Photo = Node.create({
 });
 const Attachment = Node.create({
   name: 'attachment', group: 'block', atom: true, draggable: true,
-  addAttributes: () => ({ path: str('path'), name: str('name'), bytes: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-bytes')) || 0, renderHTML: (a) => ({ 'data-bytes': a.bytes }) } }),
+  addAttributes: () => ({ path: str('path'), name: str('name'), bytes: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-bytes')) || 0, renderHTML: (a) => ({ 'data-bytes': a.bytes }) },
+    secs: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-secs')) || 0, renderHTML: (a) => (a.secs ? { 'data-secs': a.secs } : {}) } }),   // 녹음의 길이. 새 노드로 만들면 옛 화면이 지워서 파일에 덧붙인다
   parseHTML: () => [{ tag: 'div[data-attachment]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-attachment': '' })],
   renderMarkdown: (n) => '[파일: ' + (n.attrs.name || '이름 없음') + ']',
-  addNodeView: () => ({ node }) => {
+  addNodeView: () => ({ node, editor, getPos }) => {
+    let bad = () => dom.classList.add('broken');
     const open = async () => {
-      if (inApp) { try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); await openOutside(u.href); } catch (e) { dom.classList.add('broken'); } return; }
+      if (inApp) { try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); await openOutside(u.href); } catch (e) { bad(); } return; }
       const w = window.open('', '_blank');   // 누른 순간에 열어야 팝업으로 막히지 않는다
-      try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); w.opener = null; w.location = u.href; } catch (e) { if (w) w.close(); dom.classList.add('broken'); }
+      try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); w.opener = null; w.location = u.href; } catch (e) { if (w) w.close(); bad(); }
     };
+    if (isSound(node.attrs)) {
+      const s = soundBar(node.attrs, { open, remove: () => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + node.nodeSize)) });
+      bad = () => s.dom.classList.add('broken');
+      return { dom: s.dom, destroy: s.destroy, ignoreMutation: () => true, stopEvent: (e) => !!e.target.closest && !!e.target.closest('button, input') };
+    }
     const dom = h('div', { class: 'attachment' }, h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || tr('파일')), h('span', { class: 'dim' }, sizeText(node.attrs.bytes))));
     return { dom, ignoreMutation: () => true };
   }
@@ -81,6 +90,7 @@ export const BLOCKS = [
   { id: 'math', label: tr('수식'), icon: 'math', key: tr('공식 수학 math latex'), act: 'math' },
   { id: 'graph', label: tr('그래프'), icon: 'graph', key: tr('함수 graph plot function'), act: 'graph' },
   { id: 'file', label: tr('사진·파일'), icon: 'image', key: tr('파일 이미지 그림 첨부 image photo file'), act: 'file' },
+  ...(canRecord ? [{ id: 'record', label: tr('녹음'), icon: 'mic', key: tr('마이크 음성 소리 record audio voice mic'), act: 'record' }] : []),
   { id: 'clip', label: tr('웹페이지'), icon: 'globe', key: tr('링크 주소 담기 스크랩 web link url clip'), act: 'clip' },
   { id: 'note', label: tr('메모 링크'), icon: 'file', key: tr('메모 연결 note link'), run: (c) => c.insertContent('[[') },
   { id: 'todo', label: tr('할 일 목록'), icon: 'todo', key: tr('체크리스트 체크박스 투두 todo checklist'), run: (c) => c.toggleTaskList() },
@@ -169,6 +179,16 @@ export function anchor(editor, from, to) {
     range() { const f = abs(a), t = abs(b); return f == null || t == null || f >= t ? null : { from: f, to: t }; },
     same() { const r = this.range(); return !!r && editor.state.doc.cut(r.from, r.to).textContent === before; }
   };
+}
+// 나중에 넣을 자리(녹음). 글로 남길 수 있어서 메모를 닫았다 열어도 찾는다. 빈 줄이면 그 앞, 아니면 그 덩어리 다음
+export function markSpot(editor) {
+  const s = ySyncPluginKey.getState(editor.state), $p = editor.state.selection.$from, top = $p.depth ? $p.before(1) : $p.pos;
+  try { return { at: relativePositionToJSON(absolutePositionToRelativePosition(top, s.type, s.binding.mapping)), after: !($p.depth === 1 && $p.parent.type.name === 'paragraph' && !$p.parent.content.size) }; } catch (e) { console.warn(e); return null; }
+}
+export function findSpot(editor, mark) {
+  if (!mark) return null; const s = ySyncPluginKey.getState(editor.state), doc = editor.state.doc;
+  let at = null; try { at = relativePositionToAbsolutePosition(s.doc, s.type, createRelativePositionFromJSON(mark.at), s.binding.mapping); } catch (e) { console.warn(e); }
+  if (at == null || at > doc.content.size) return null; const $p = doc.resolve(at), top = $p.depth ? $p.before(1) : at, n = doc.nodeAt(top); return mark.after && n ? top + n.nodeSize : top;
 }
 // 표 위에 [데이터베이스: 이름] 이 있으면 데이터베이스로. base(이름, 열 이름, 줄들): 원래 있던 것을 이어받게 할 때
 export function parseMd(editor, md, base = fromGrid) {
