@@ -144,10 +144,12 @@ a { color: var(--second); }
 .tiptap table, .ai-bubble table { border-collapse: collapse; }
 .tiptap table { table-layout: fixed; width: 100%; }
 /* 표 계산: 커서가 있는 칸만 식을 함께 보여 준다 */
-.tiptap .calc-src { display: none; color: var(--dim); }
+.tiptap .calc-src { display: none; color: var(--dim); unicode-bidi: isolate; direction: ltr; }
 .tiptap.ProseMirror-focused .calc-src.on { display: inline; margin-inline-end: 6px; }
 .tiptap th, .tiptap td, .ai-bubble th, .ai-bubble td { position: relative; border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; text-align: start; min-width: 60px; }
 .tiptap th, .ai-bubble th { font-weight: 600; border-bottom: 2px solid var(--text); }
+.tiptap.ProseMirror-focused [data-cell]::before { content: attr(data-cell); position: absolute; top: 1px; inset-inline-end: 3px; color: var(--dim); font: 10px/1 system-ui, sans-serif; pointer-events: none; }
+.tiptap.ProseMirror-focused .calc-used { box-shadow: inset 0 0 0 2px var(--gold-line); }
 .tiptap th p, .tiptap td p { margin: 0; }
 .tiptap .selectedCell { background: var(--on); }
 .tiptap .column-resize-handle { position: absolute; inset-inline-end: -2px; top: 0; bottom: 0; width: 4px; background: var(--second); pointer-events: none; }

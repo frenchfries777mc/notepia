@@ -24,7 +24,8 @@ import { rank } from './hangul.js';
 import { photoUrl } from './offline.js';
 import { Clip } from './clip.js';
 import { MathBlock, GraphText } from './graph.js';
-import { Calc, putCalc, withResults, untold } from './calc.js';
+import { Calc, putCalc, startFormula, inFormula, withResults, untold } from './calc.js';
+import { bare, shield } from './cells.js';
 
 const sizeText = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const str = (name) => ({ default: '', parseHTML: (el) => el.getAttribute('data-' + name) || '', renderHTML: (a) => ({ ['data-' + name]: a[name] }) });
@@ -78,6 +79,7 @@ export const BLOCKS = [
   { id: 'database', label: tr('데이터베이스'), icon: 'database', key: tr('보드 칸반 달력 캘린더 database db board kanban calendar'), run: (c) => c.insertDatabase() },
   { id: 'sum', label: tr('합계'), icon: 'plus', key: tr('더하기 sum total'), inTable: true, run: (c) => c.command(putCalc('합계')) },
   { id: 'avg', label: tr('평균'), icon: 'avg', key: tr('평균값 average avg mean'), inTable: true, run: (c) => c.command(putCalc('평균')) },
+  { id: 'calc', label: tr('계산'), icon: 'calc', key: tr('계산식 곱하기 나누기 빼기 calculate formula'), inTable: true, run: (c) => c.command(startFormula()) },
   { id: 'math', label: tr('수식'), icon: 'math', key: tr('공식 수학 math latex'), act: 'math' },
   { id: 'graph', label: tr('그래프'), icon: 'graph', key: tr('함수 graph plot function'), act: 'graph' },
   { id: 'file', label: tr('사진·파일'), icon: 'image', key: tr('파일 이미지 그림 첨부 image photo file'), act: 'file' },
@@ -103,7 +105,7 @@ const Slash = Extension.create({
   addProseMirrorPlugins() {
     return [Suggestion({
       editor: this.editor, char: '/', pluginKey: slashKey,
-      allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === 'paragraph',
+      allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === 'paragraph' && !inFormula(state),
       items: ({ editor, query }) => BLOCKS.filter((b) => (b.id !== 'table' && !b.inTable) || editor.isActive('table') === !!b.inTable)
         .map((b) => [rank(b.label.replace(/\s/g, '') + ' ' + b.label + ' ' + b.key, query), b]).filter(([r]) => r >= 0).sort((x, y) => x[0] - y[0]).map(([, b]) => b),
       command: ({ editor, range, props }) => { const c = editor.chain().focus().deleteRange(range); if (props.act) { c.run(); this.options.act(props.act); } else props.run(c).run(); },
@@ -172,8 +174,8 @@ export function anchor(editor, from, to) {
 }
 // 표 위에 [데이터베이스: 이름] 이 있으면 데이터베이스로. base(이름, 열 이름, 줄들): 원래 있던 것을 이어받게 할 때
 export function parseMd(editor, md, base = fromGrid) {
-  const { text: rest, found } = takeMd(untold(md)), text = rest.replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return linkNotes(editor.markdown.parse(text).content || []).map((n) => { const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
+  const { text: rest, found } = takeMd(untold(md)), text = shield(rest).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
+  return linkNotes(bare(editor.markdown.parse(text).content || [])).map((n) => { const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
 }
 export function insertBelow(editor, pos, md) {
   const $p = editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size));

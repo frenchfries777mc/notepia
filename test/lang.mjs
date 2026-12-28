@@ -14,7 +14,7 @@ const codes = LANGS.map(([code]) => code), others = codes.filter((code) => code 
 const KEEP = {
   'src/files.js': true, 'src/oldfiles.js': true,   // 파일 읽기 오류. 보여 줄 때 tr 로 바꾼다
   'src/hangul.js': true, 'sw.js': true,
-  'src/ai.js': ['You are Taloric', 'A line ', 'A table cell', 'In a table you', '합계', '평균', '왼쪽', 'Formulas written', 'In a note a photo', 'If, and only if', 'Decide w', 'CHANGE:', 'They have selected', '사진마다', '사진에', '사진 속', '\n이 질문에'],
+  'src/ai.js': ['You are Taloric', 'A line ', 'A table cell', 'In a table you', 'Cells also', '합계', '평균', '왼쪽', 'Formulas written', 'In a note a photo', 'If, and only if', 'Decide w', 'CHANGE:', 'They have selected', '사진마다', '사진에', '사진 속', '\n이 질문에'],
   'src/api.js': ['늦음'], 'src/device.js': ['늦음', '중단'],
   'src/apply.js': ['사진', '파일', '이름 없음', '넣', '고', '지'],
   'src/calc.js': ['위', '왼쪽', '=\\s*(', '합계', '평균', '원', '(왼쪽)'],
