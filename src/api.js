@@ -13,7 +13,7 @@ const MESSAGES = {
   notepia_login: '로그인이 필요해요.',
   notepia_not_found: '메모가 없거나 볼 수 있는 권한이 없어요.',
   notepia_forbidden: '이 메모에서는 할 수 없는 일이에요.',
-  notepia_note_limit: '메모는 500개까지 만들 수 있어요.',
+  notepia_note_limit: '메모는 휴지통까지 합쳐 500개까지 만들 수 있어요.',
   notepia_folder_limit: '폴더는 100개까지 만들 수 있어요.',
   notepia_no_folder: '그 폴더가 없어졌어요.',
   notepia_member_limit: '한 메모에는 50명까지 초대할 수 있어요.',
@@ -108,7 +108,7 @@ export async function upload(noteId, file) {
   const ext = (/\.([a-z0-9]{1,8})$/i.exec(file.name) || [])[1];
   const path = noteId + '/' + crypto.randomUUID() + (ext ? '.' + ext.toLowerCase() : '');
   const { error } = await sb.storage.from('notepia').upload(path, file, { contentType: file.type || 'application/octet-stream' });
-  if (error) throw new Error(/row-level security|unauthorized/i.test(error.message) ? '올리지 못했어요. 편집 권한이 없거나 저장 공간(한 사람 100MB)이 찼어요.' : '파일을 올리지 못했어요. 잠시 뒤에 다시 해 주세요.');
+  if (error) throw new Error(/row-level security|unauthorized/i.test(error.message) ? '올리지 못했어요. 편집 권한이 없거나 저장 공간(한 사람 100MB, 휴지통 포함)이 찼어요.' : '파일을 올리지 못했어요. 잠시 뒤에 다시 해 주세요.');
   return path;
 }
 export async function removeFiles(noteId) {

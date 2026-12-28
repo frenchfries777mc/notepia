@@ -39,10 +39,12 @@ export function icon(name) {
   p.setAttribute('d', P[name]); s.append(p); return s;
 }
 let toastT;
-export function toast(text) {
+// act: { label, run } 를 주면 단추를 붙이고 조금 더 오래 보인다
+export function toast(text, act) {
   let t = document.getElementById('toast');
   if (!t) document.body.append(t = h('div', { id: 'toast', role: 'status' }));
-  t.textContent = text; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4000);
+  const hide = () => t.classList.remove('on');
+  t.replaceChildren(text, ...(act ? [h('button', { type: 'button', onclick: () => { hide(); act.run(); } }, act.label)] : [])); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(hide, act ? 8000 : 4000);
 }
 // 대화상자. body 는 노드들, 닫히면 Promise 가 풀린다
 export function dialog(title, ...body) {
