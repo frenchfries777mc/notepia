@@ -31,6 +31,7 @@ import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from '
 import { Recorder } from './record.js';
 import { canRecord } from './sound.js';
 import { langPick, beforeLang } from './langpick.js';
+import { quickNote } from './quickset.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
 const root = document.getElementById('app');
@@ -75,6 +76,7 @@ root.addEventListener('drop', (e) => { if (landing(e)) { e.preventDefault(); con
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': tr('메모 목록 열기'), onclick: () => root.classList.add('open') }, icon('back'));
 
 const recorder = new Recorder({ box: () => off, cur: () => state.cur, upload, go: (id) => { location.hash = '#/n/' + id; } });
+quickNote({ before: account, refresh: () => refresh() });
 beforeLang(async () => { await recorder.stop(true); await closeNote(); });
 
 // ---------- 목록 ----------

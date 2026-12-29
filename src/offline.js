@@ -95,8 +95,7 @@ export class Offline {
     return this.box.write({ del: sent, fix: [['doc/' + info.id, (d) => (d && d.seq > seq ? d : { at: d && d.at, info: { ...info, linked: !info.local && !this.raw.some((x) => x.id === info.id) }, seq, snap, state })]] });
   }
   async drop(id) { for (const m of await this.recs()) if (m.note === id) await this.recDrop(m.id); await this.box.write({ del: ['doc/' + id, 'title/' + id, 'new/' + id, ...(await this.box.read([], 'up/' + id + '/', true)).rows] }); }
-  async create(folder) {
-    const id = crypto.randomUUID();
+  async create(folder, id = crypto.randomUUID()) {
     await this.box.write({ put: [['new/' + id, { at: new Date().toISOString(), folder }], ['doc/' + id, { seq: 0, snap: 0, state: Y.encodeStateAsUpdate(new Y.Doc()), info: { id, title: '', role: 'owner', is_public: false, default_role: 'view', local: true } }]] });
     return id;
   }
@@ -148,7 +147,7 @@ export class Offline {
     const cur = this.on.cur(); if (cur) { const { vals: [to] } = await this.box.read(['moved/' + cur]); if (to && this.on.cur() === cur) this.on.moved(cur, to); }   // 다른 탭이 먼저 올렸다
     try {
       for (const k of (await this.box.read([], 'new/', true)).rows) if (await this.adopt(idOf(k))) did = true;
-      for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) { const { vals: [to] } = await this.box.read(['moved/' + id]); if (to) await this.rekey(id, to); }
+      for (const id of new Set((await Promise.all(['up/', 'title/'].map((p) => this.box.read([], p, true)))).flatMap((r) => r.rows.map(idOf)))) { const { vals: [to] } = await this.box.read(['moved/' + id]); if (to) await this.rekey(id, to); }
       for (const k of (await this.box.read([], 'title/', true)).rows) try { if ((await this.sendTitle(idOf(k), true)) != null) did = true; } catch (e) { if (!/forbidden|not_found|locked/.test(e.code)) throw e; }
       for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) if (id !== this.on.cur() && !this.shut.has(id) && !(await this.box.read(['new/' + id])).vals[0] && (await this.push(id))) did = true;
       for (const id of new Set((await this.recs()).filter((m) => m.done).map((m) => m.note))) {   // 녹음을 넣을 메모가 없어졌거나 고칠 수 없게 됐으면 새 메모로

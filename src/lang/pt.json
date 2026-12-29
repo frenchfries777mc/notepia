@@ -639,5 +639,15 @@
  "{0} 시각": "Hora de {0}",
  "압축 파일이 깨졌거나 열 수 없는 형식이에요.": "O arquivo ZIP está danificado ou em um formato que não pode ser aberto.",
  "암호가 걸린 파일이에요.": "Este arquivo é protegido por senha.",
- "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "O arquivo do Word está danificado ou em um formato que não pode ser aberto."
+ "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "O arquivo do Word está danificado ou em um formato que não pode ser aberto.",
+ "빠른 메모": "Nota rápida",
+ "Notepia 열기": "Abrir o Notepia",
+ "큰 창에서 열기": "Abrir na janela principal",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "Outro aplicativo usa este atalho. Escolha outro.",
+ "새 단축키 누르기": "Pressione o novo atalho",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Pressione duas destas teclas ({0}) junto com outra tecla.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Continuar ativo ao fechar a janela e abrir com o atalho",
+ "단축키": "Atalho",
+ "컴퓨터를 켤 때 같이 켜기": "Iniciar com o computador",
+ "끝내기|앱": "Sair"
 }

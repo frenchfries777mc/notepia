@@ -697,3 +697,15 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
 .import-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .import progress { width: 100%; height: 6px; accent-color: var(--ink); }
 .import-bad { margin: 0; padding-inline-start: 20px; max-height: 40dvh; overflow-y: auto; }
+
+/* 빠른 메모: 단축키로 뜨는 작은 창. 좁지만 휴대폰이 아니라서 단추와 글을 PC 크기로 둔다 */
+.quick-row { justify-content: flex-start; border-color: transparent; text-align: start; }
+.quick-row .keys { font-size: 13px; }
+button.keys { min-width: 132px; }
+#app.quick { grid-template-columns: minmax(0, 1fr); }
+.quick .top { gap: 6px; min-height: 44px; padding-block: 5px; padding-inline: 8px 6px; }
+.quick .top .title { min-height: 34px; font-size: 16px; }
+.quick .top .status { display: inline; }
+.quick .top button { min-height: 34px; }
+.quick .page { padding-block: 6px 24px; padding-inline: 16px; }
+.quick .tiptap { min-height: calc(100dvh - 80px); font-size: 15px; }

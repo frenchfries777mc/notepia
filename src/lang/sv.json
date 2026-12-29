@@ -639,5 +639,15 @@
  "{0} 시각": "{0} (tid)",
  "압축 파일이 깨졌거나 열 수 없는 형식이에요.": "ZIP-filen är skadad eller har ett format som inte kan öppnas.",
  "암호가 걸린 파일이에요.": "Den här filen är lösenordsskyddad.",
- "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "Word-filen är skadad eller har ett format som inte kan öppnas."
+ "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "Word-filen är skadad eller har ett format som inte kan öppnas.",
+ "빠른 메모": "Snabbanteckning",
+ "Notepia 열기": "Öppna Notepia",
+ "큰 창에서 열기": "Öppna i huvudfönstret",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "En annan app använder det här kortkommandot. Välj ett annat.",
+ "새 단축키 누르기": "Tryck nytt kommando",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Tryck på två av tangenterna ({0}) tillsammans med en annan tangent.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Fortsätt köra när fönstret stängs och öppna med kortkommando",
+ "단축키": "Kortkommando",
+ "컴퓨터를 켤 때 같이 켜기": "Starta när datorn startar",
+ "끝내기|앱": "Avsluta"
 }

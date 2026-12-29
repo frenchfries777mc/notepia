@@ -639,5 +639,15 @@
  "{0} 시각": "{0} (tijd)",
  "압축 파일이 깨졌거나 열 수 없는 형식이에요.": "Het zipbestand is beschadigd of heeft een indeling die niet kan worden geopend.",
  "암호가 걸린 파일이에요.": "Dit bestand is beveiligd met een wachtwoord.",
- "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "Het Word-bestand is beschadigd of heeft een indeling die niet kan worden geopend."
+ "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "Het Word-bestand is beschadigd of heeft een indeling die niet kan worden geopend.",
+ "빠른 메모": "Snelle notitie",
+ "Notepia 열기": "Notepia openen",
+ "큰 창에서 열기": "Openen in hoofdvenster",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "Een andere app gebruikt deze sneltoets. Kies een andere.",
+ "새 단축키 누르기": "Druk nieuwe sneltoets",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Druk twee van deze toetsen ({0}) samen met een andere toets in.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Actief blijven na sluiten en openen met sneltoets",
+ "단축키": "Sneltoets",
+ "컴퓨터를 켤 때 같이 켜기": "Starten met de computer",
+ "끝내기|앱": "Afsluiten"
 }

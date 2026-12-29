@@ -639,5 +639,15 @@
  "{0} 시각": "{0} time",
  "압축 파일이 깨졌거나 열 수 없는 형식이에요.": "This ZIP file is damaged or in a format that can’t be opened.",
  "암호가 걸린 파일이에요.": "This file is password-protected.",
- "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "This Word file is damaged or in a format that can’t be opened."
+ "워드 파일이 깨졌거나 열 수 없는 형식이에요.": "This Word file is damaged or in a format that can’t be opened.",
+ "빠른 메모": "Quick note",
+ "Notepia 열기": "Open Notepia",
+ "큰 창에서 열기": "Open in main window",
+ "다른 앱이 쓰는 단축키예요. 다른 것으로 정해 주세요.": "Another app uses this shortcut. Choose a different one.",
+ "새 단축키 누르기": "Press new shortcut",
+ "{0} 가운데 둘과 다른 키 하나를 함께 눌러 주세요.": "Press two of {0} together with one other key.",
+ "창을 닫아도 켜 두고 단축키로 열기": "Keep running after closing the window, open with shortcut",
+ "단축키": "Shortcut",
+ "컴퓨터를 켤 때 같이 켜기": "Start when the computer starts",
+ "끝내기|앱": "Quit"
 }
