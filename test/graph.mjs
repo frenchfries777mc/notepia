@@ -43,7 +43,7 @@ try {
   });
   await step('AI 가 그래프를 넣고, 고쳐도 남음', async () => {
     ai = (r) => (r.prompt.startsWith('<said>') ? 'CHANGE' : '<add after="end">\n아래는 사인 곡선이에요.\n\n```graph\ny = sin x\n```\n\n끝\n</add>\n넣었어요.'); await p.locator('.ai-tab').click(); await p.locator('.ai textarea').fill('사인 그래프 넣어 줘'); await p.keyboard.press('Enter'); await wait(async () => (await ed.locator('.graph').count()) === 3, 'AI 그래프');
-    assert.ok((await nums(ed.locator('.graph').nth(2))).includes('π')); const c = f.aiCalls.find((x) => x.prompt.includes('<message>')); assert.ok(c.prompt.includes('```graph\ny = x² - 2\ny = 2x + 1\n```'), c.prompt); assert.ok(c.system.includes('```graph')); console.log('   AI 지시문', Buffer.byteLength(JSON.stringify(c)), '바이트');
+    assert.ok((await nums(ed.locator('.graph').nth(2))).includes('π')); const c = f.aiCalls.find((x) => x.prompt.includes('<message>')); assert.ok(c.prompt.includes('```graph\ny = x² - 2\ny = 2x + 1\n```'), c.prompt); assert.ok(c.prompt.includes('language graph')); console.log('   AI 지시문', Buffer.byteLength(JSON.stringify(c)), '바이트');
     ai = (r) => (r.prompt.startsWith('<said>') ? 'CHANGE' : '<edit at="1">\n```graph -4,4,-3,5\ny = x^2\n```\n\n```graph\ny = kx\n```\n</edit>\n바꿨어요.'); await p.locator('.ai textarea').fill('바꿔 줘'); await p.keyboard.press('Enter'); await wait(async () => (await doc())[0].attrs?.view === '-4,4,-3,5', 'AI 고치기'); assert.equal((await doc())[1].type, 'codeBlock'); await p.getByLabel('대화창 닫기').click();
   });
   await step('다섯 형식으로 내보내기', async () => {
