@@ -26,6 +26,8 @@ import { graphBox, canDraw } from './graph.js';
 import { startDrawing } from './draw.js';
 import { PdfView } from './pdfview.js';
 import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from './i18n.js';
+import { Recorder } from './record.js';
+import { canRecord } from './sound.js';
 import { langPick, beforeLang } from './langpick.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
 
@@ -64,7 +66,8 @@ const map = new NoteMap({ main, state, bodies, titleOf, menuBtn: () => menuBtn()
 root.append(side, main);
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': tr('메모 목록 열기'), onclick: () => root.classList.add('open') }, icon('back'));
 
-beforeLang(() => closeNote());
+const recorder = new Recorder({ box: () => off, cur: () => state.cur, upload, go: (id) => { location.hash = '#/n/' + id; } });
+beforeLang(async () => { await recorder.stop(true); await closeNote(); });
 
 // ---------- 목록 ----------
 async function refresh() {
@@ -156,7 +159,7 @@ function drawAccount() {
 }
 async function leave(e) {
   const o = off, uid = state.user.id, btn = e.currentTarget; btn.disabled = true;
-  await Promise.race([closeNote().then(() => o.drain()), new Promise((r) => setTimeout(r, 5000))]); await relist();
+  await recorder.stop(true); await Promise.race([closeNote().then(() => o.drain()), new Promise((r) => setTimeout(r, 5000))]); await relist();
   const left = new Set(await o.unsent()), names = state.notes.filter((n) => left.has(n.id)).map(titleOf);
   if (left.size && !(await confirmBox(tr('로그아웃'), tr('아직 저장되지 않은 메모: {0}. 로그아웃하면 사라져요.', (names.slice(0, 5).join(', ') || tr('{0}개', left.size)) + (names.length > 5 ? ' ' + tr('외 {0}개', names.length - 5) : '')), tr('로그아웃')))) { btn.disabled = false; route(); return; }
   await o.wipe(); dropChats(uid); await logout(); onSession(null);
@@ -274,7 +277,7 @@ async function route(pass) {
         error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
     await sync.open();
     if (turn !== state.opening) { sync.close(); return; }
-    show(c); state.cur = c; map.here = id; if (key) { c.lease = new Lease({ rpc, id, shut: () => shutNote(c) }); o.drain(); } drawList(); if (state.jump === id) jump(c.editor, matcher(state.q), textOf); state.jump = null;
+    show(c); state.cur = c; map.here = id; recorder.flush(); if (key) { c.lease = new Lease({ rpc, id, shut: () => shutNote(c) }); o.drain(); } drawList(); if (state.jump === id) jump(c.editor, matcher(state.q), textOf); state.jump = null;
     if (kept && !info.local) reload(c, true);
     if (state.user && main.querySelector('.note-link')) refresh();   // 그 사이 바뀐 제목
   } catch (e) {
@@ -341,7 +344,7 @@ function show(c) {
 
   const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': tr('편집 도구') });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
-  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'draw' ? startDrawing(c.editor) : what === 'clip' ? clipBox(clip) : picker.click());
+  const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'draw' ? startDrawing(c.editor) : what === 'clip' ? clipBox(clip) : what === 'record' ? recorder.toggle(c) : picker.click());
   async function addFiles(files, pos) {
     if (c.info.local || !navigator.onLine) { toast(tr('사진과 파일은 인터넷에 연결된 뒤에 올릴 수 있어요.')); return; }
     const fresh = [];
@@ -430,7 +433,7 @@ function drawTools(ed, box, act) {
     btn(tr('밑줄'), h('u', {}, 'U'), run((c) => c.toggleUnderline()), () => ed.isActive('underline')), btn(tr('취소선'), h('s', {}, 'S'), run((c) => c.toggleStrike()), () => ed.isActive('strike')),
     btn(tr('글머리 목록'), icon('list'), run(byId('ul')), () => ed.isActive('bulletList')), btn(tr('번호 목록'), icon('num'), run(byId('ol')), () => ed.isActive('orderedList')), btn(tr('할 일 목록'), icon('todo'), run(byId('todo')), () => ed.isActive('taskList')),
     btn(tr('인용'), icon('quote'), run(byId('quote')), () => ed.isActive('blockquote')), btn(tr('코드'), icon('code'), run(byId('code')), () => ed.isActive('codeBlock')),
-    btn(tr('표'), icon('table'), run(byId('table')), () => ed.isActive('table')), btn(tr('데이터베이스'), icon('database'), run(byId('database')), () => ed.isActive('database')), btn(tr('수식'), icon('math'), () => act('math')), btn(tr('그래프'), icon('graph'), () => act('graph')), btn(tr('손글씨'), icon('pen'), () => act('draw')), btn(tr('사진·파일 올리기'), icon('image'), () => act('file')),
+    btn(tr('표'), icon('table'), run(byId('table')), () => ed.isActive('table')), btn(tr('데이터베이스'), icon('database'), run(byId('database')), () => ed.isActive('database')), btn(tr('수식'), icon('math'), () => act('math')), btn(tr('그래프'), icon('graph'), () => act('graph')), btn(tr('손글씨'), icon('pen'), () => act('draw')), btn(tr('사진·파일 올리기'), icon('image'), () => act('file')), ...(canRecord ? [btn(tr('녹음'), icon('mic'), () => act('record'), () => !!recorder.on)] : []),
     btn(tr('되돌리기'), icon('undo'), run((c) => c.undo())), btn(tr('다시 하기'), icon('redo'), run((c) => c.redo())),
     btn(tr('이전 버전'), icon('history'), () => act('history'))];
   const cell = (t, f) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: run(f) }, t);
@@ -440,7 +443,7 @@ function drawTools(ed, box, act) {
     all.forEach((b) => { if (b.active) b.setAttribute('aria-pressed', String(b.active())); });
     head.value = [1, 2, 3].map((l) => ed.isActive('heading', { level: l }) && 'h' + l).find(Boolean) || 'p'; table.hidden = !ed.isActive('table');
   };
-  ed.on('transaction', draw); draw();
+  recorder.onDraw = draw; ed.on('transaction', draw); draw();
 }
 
 // ---------- 잠금 ----------
@@ -503,7 +506,7 @@ async function onSession(session) {
   const user = (session && session.user) || storedUser();
   if ((user && user.id) === (state.user && state.user.id)) return;
   const old = off, stay = () => state.user === user; state.user = user; state.opening++; off = null; state.notes = []; state.name = '';
-  await closeNote(false); if (old) await old.leave().catch(() => {}); forget(); forgetNames(); locks.reset(); shelf.reset(); map.reset(); bodies.clear(); texts.clear(); state.q = search.value = '';
+  recorder.reset(); await closeNote(false); if (old) await old.leave().catch(() => {}); forget(); forgetNames(); locks.reset(); shelf.reset(); map.reset(); bodies.clear(); texts.clear(); state.q = search.value = '';
   if (!stay()) return;
   let list = null, k = null;
   if (user) {
@@ -514,21 +517,22 @@ async function onSession(session) {
     if (!stay()) return;
   }
   drawAccount(); connector.session(); if (list) { state.notes = list; setNotes(list); if (k.shelf) shelf.take(k.shelf); drawList(); refresh(); } else await refresh();
-  if (stay()) { state.opening++; route(); }
+  if (stay()) { state.opening++; route().then(() => recorder.recover()).catch(console.error); }
 }
 // 기기에서 만든 메모가 서버의 번호를 받으면, 열어 둔 채로 번호만 바꾼다
 function moved(from, id) {
   const c = state.cur; if (!c || c.id !== from) return;
   c.id = map.here = id; c.info = { ...c.info, id, local: false }; c.sync.move(id); c.panel.move(id); if (c.history) c.history.id = id; c.drawInfo(); if (c.comments) c.comments.load();
   if (idFromHash() === from) history.replaceState(null, '', '#/n/' + id);
+  setTimeout(() => recorder.flush(), 500);
 }
 window.addEventListener('hashchange', route);
 // 끊긴 동안에는 기기에 다 적혀 있으므로 그냥 닫아도 된다
 const resting = (c) => off && off.solid && c.sync.safe && (c.sync.state === 'offline' || !navigator.onLine);
-window.addEventListener('beforeunload', (e) => { const c = state.cur; if (c && (c.sync.dirty || c.saveName)) { c.sync.flush(); if (c.saveName) c.saveName(); if (!resting(c)) e.preventDefault(); } });
-beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName) || resting(c)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
+window.addEventListener('beforeunload', (e) => { if (recorder.on) e.preventDefault(); const c = state.cur; if (c && (c.sync.dirty || c.saveName)) { c.sync.flush(); if (c.saveName) c.saveName(); if (!resting(c)) e.preventDefault(); } });
+beforeClose(() => { if (recorder.on) return recorder.stop(true).then(() => state.cur && state.cur.sync.flush()); const c = state.cur; if (!c || !(c.sync.dirty || c.saveName) || resting(c)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast(tr('Google 로그인을 마치지 못했어요. 다시 해 주세요.')); else if (loginDlg) loginDlg.close(); }).catch(console.error);
-const idle = () => { const c = state.cur; return !document.querySelector('dialog[open], .db-pop, .pdf') && !state.shut && !(c && (c.key || (c.comments && c.comments.drafts.size) || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
+const idle = () => { const c = state.cur; return !recorder.on && !recorder.opening && !recorder.job && !document.querySelector('dialog[open], .db-pop, .pdf') && !state.shut && !(c && (c.key || (c.comments && c.comments.drafts.size) || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') freshen(idle); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); if (state.cur && state.cur.comments) state.cur.comments.load(); } });
 window.addEventListener('online', () => { if (state.user) refresh(); freshen(idle); });

@@ -211,6 +211,25 @@ dialog.graphing { width: min(598px, calc(100vw - 32px)); --plot-bg: var(--pop); 
 .attachment button { max-width: 100%; min-height: 42px; }
 .attachment .name { overflow: hidden; text-overflow: ellipsis; }
 .attachment.broken button { color: var(--dim); text-decoration: line-through; }
+.sound { max-width: 460px; padding-block: 6px; padding-inline: 12px 6px; border: 1px solid var(--line); border-radius: 4px; user-select: none; }
+.sound button { min-height: 34px; min-width: 34px; padding: 0; }
+.sound .icon { width: 18px; height: 18px; }
+.snd-name, .snd-row { display: flex; align-items: center; gap: 6px; }
+.snd-name .name { flex: 1; white-space: nowrap; }
+.snd-name button { color: var(--dim); }
+.snd-row { margin-inline-start: -8px; }
+.snd-time { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.snd-rate { font-size: 13px; }
+.sound input[type=range] { flex: 1; min-width: 40px; min-height: 34px; padding: 0; border: 0; background: none; appearance: none; cursor: pointer; }
+.sound input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--second) var(--at, 0%), var(--line) 0); }
+[dir=rtl] .sound input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to left, var(--second) var(--at, 0%), var(--line) 0); }
+.sound input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--second); }
+.sound input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+.sound input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--second); }
+.sound input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--second); }
+.sound.broken .snd-row { display: none; }
+.sound.broken button { text-decoration: none; }
+.sound.broken::after { content: attr(data-broken); display: block; font-size: 13px; color: var(--dim); padding-bottom: 4px; }
 .collaboration-carets__caret { position: relative; border-left: 2px solid; margin-left: -1px; margin-right: -1px; pointer-events: none; }
 .collaboration-carets__label { position: absolute; top: -1.5em; left: -2px; padding: 0 5px; border-radius: 4px; color: #fff; font-size: 12px; line-height: 1.5; font-weight: 400; white-space: nowrap; user-select: none; }
 
@@ -597,6 +616,14 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
 .ver-page .tiptap { min-height: 0; }
 .ver-page .photo-bar { display: none; }
 .ver-page .tiptap-mathematics-render { pointer-events: none; }
+/* 녹음하는 동안 맨 위에 붙는 막대. 다른 메모로 가도 남는다 */
+.rec-bar { position: fixed; inset: 0 0 auto; z-index: 35; display: flex; align-items: center; justify-content: center; gap: 10px; height: calc(var(--rec) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; background: var(--side); border-bottom: 1px solid var(--line); }
+:root { --rec: 0px; }
+:root.rec { --rec: 45px; }
+.rec #app { margin-top: calc(var(--rec) + env(safe-area-inset-top)); height: calc(100dvh - var(--rec) - env(safe-area-inset-top)); }
+.rec-dot { width: 8px; height: 8px; margin-inline-end: 4px; border-radius: 50%; background: var(--err); transition: transform .12s; }
+.held .rec-dot { background: var(--dim); }
+.rec-time { min-width: 44px; font-variant-numeric: tabular-nums; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 5px; background: var(--ink); color: var(--ink-text); opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 40; }
 #toast.on { opacity: 1; }
 #toast.on:has(button) { pointer-events: auto; }
@@ -643,6 +670,7 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
   .ai { --chat-w: 100%; z-index: 25; border: 0; padding-top: env(safe-area-inset-top); }
   input:not([type=checkbox]), textarea, select { font-size: 16px; }
 }
+@media (max-width: 760px) { .rec aside { inset: calc(var(--rec) + env(safe-area-inset-top)) 0 0; padding-top: 0; } .rec main, .rec .ai { padding-top: 0; } .rec-bar { gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* 언어 고르기 */

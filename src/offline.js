@@ -3,6 +3,7 @@
 // 잠근 메모(목록의 locked)는 본문도 사진도 기기에 두지 않는다. 못 올린 편집만 잠금 열쇠로 감춰서 두고, 다음에 열 때 올린다.
 //   list 서버에서 받은 목록 / shelf 폴더와 즐겨찾기 / name 내 이름 / doc/<메모> 본문과 정보 / up/<메모>/<시각-…> 아직 못 올린 편집
 //   title/<메모> 못 올린 제목 / new/<메모> 기기에서 만든 메모(번호는 임시) / moved/<임시 번호> 서버가 준 번호 / photo/<경로> 본 사진 / text/<경로> 사진과 파일 속 글자
+//   rec/<녹음> 메모에 아직 못 넣은 녹음의 정보 / recd/<녹음>/<차례> 그 소리
 import { tr } from './i18n.js';
 import * as Y from 'yjs';
 import { Device } from './device.js';
@@ -52,9 +53,10 @@ export class Offline {
   // 잠그거나(열쇠) 잠금을 없앤다(null)
   async lock(id, key) {
     this.raw = this.raw.map((x) => (x.id === id ? { ...x, locked: !!key } : x)); await this.box.write({ put: [['list', this.raw]] });
-    if (!key) { const ups = await this.hidden(id); this.shut.delete(id); this.keys.delete(id); await this.box.write({ put: ups.map((p) => [p.k, p.u]) }); return; }
+    if (!key) { const ups = await this.hidden(id); await this.recSeal(id, this.keys.get(id), null); this.shut.delete(id); this.keys.delete(id); await this.box.write({ put: ups.map((p) => [p.k, p.u]) }); return; }
     this.shut.add(id); this.keys.set(id, key); await this.hide(id);
     const { rows } = await this.box.read([], 'up/' + id + '/'); for (const [k, v] of rows) if (!v.ct) { const s = await seal(key, v); await this.box.write({ fix: [[k, (x) => (x ? s : undefined)]] }); }
+    await this.recSeal(id, null, key);
   }
   // 감춰 둔 못 올린 편집. 읽지 못하는 것은 건너뛴다
   async hidden(id) {
@@ -92,7 +94,7 @@ export class Offline {
     if (this.shut.has(info.id)) return this.box.write({ del: sent });
     return this.box.write({ del: sent, fix: [['doc/' + info.id, (d) => (d && d.seq > seq ? d : { at: d && d.at, info: { ...info, linked: !info.local && !this.raw.some((x) => x.id === info.id) }, seq, snap, state })]] });
   }
-  async drop(id) { await this.box.write({ del: ['doc/' + id, 'title/' + id, 'new/' + id, ...(await this.box.read([], 'up/' + id + '/', true)).rows] }); }
+  async drop(id) { for (const m of await this.recs()) if (m.note === id) await this.recDrop(m.id); await this.box.write({ del: ['doc/' + id, 'title/' + id, 'new/' + id, ...(await this.box.read([], 'up/' + id + '/', true)).rows] }); }
   async create(folder) {
     const id = crypto.randomUUID();
     await this.box.write({ put: [['new/' + id, { at: new Date().toISOString(), folder }], ['doc/' + id, { seq: 0, snap: 0, state: Y.encodeStateAsUpdate(new Y.Doc()), info: { id, title: '', role: 'owner', is_public: false, default_role: 'view', local: true } }]] });
@@ -100,7 +102,25 @@ export class Offline {
   }
   async unsent() {
     const all = await Promise.all(['new/', 'title/', 'up/'].map((p) => this.box.read([], p, true)));
-    return [...new Set(all.flatMap((r) => r.rows.map(idOf)))];
+    return [...new Set([...all.flatMap((r) => r.rows.map(idOf)), ...(await this.recs()).map((m) => m.note)])];
+  }
+
+  // ---- 녹음: 메모에 넣을 때까지 둔다. 잠근 메모의 것은 편집처럼 감추고, 열쇠가 없으면 두지 않는다 ----
+  async recs() {
+    const { rows } = await this.box.read([], 'rec/'), notes = rows.map(([, m]) => m.note), { vals } = await this.box.read(notes.map((x) => 'moved/' + x));
+    return rows.map(([k, m], i) => ({ ...m, id: idOf(k), note: vals[i] || m.note }));
+  }
+  async recPut(m, i, data) {
+    const { vals: [old, to] } = await this.box.read(['rec/' + m.id, 'moved/' + m.note]), note = old ? old.note : to || m.note, key = this.keys.get(note); if (data && this.shut.has(note) && !key) return false;
+    return this.box.write({ fix: [['rec/' + m.id, (x) => ({ ...m, note: x ? x.note : note })]], put: data ? [['recd/' + m.id + '/' + String(i).padStart(6, '0'), key ? await seal(key, new Uint8Array(data)) : data]] : [] });
+  }
+  async recData(id, note) { const { rows } = await this.box.read([], 'recd/' + id + '/'), out = []; for (const [, v] of rows) out.push(await unseal(this.keys.get(note), v)); return out; }
+  async recDrop(id) { await this.box.write({ del: ['rec/' + id, ...(await this.box.read([], 'recd/' + id + '/', true)).rows] }); }
+  async recSeal(note, from, to) {
+    for (const m of await this.recs()) if (m.note === note) for (const k of (await this.box.read([], 'recd/' + m.id + '/', true)).rows) {
+      const { vals: [v] } = await this.box.read([k]); if (!v || (to && v.ct)) continue;
+      try { const u = await unseal(from, v), s = to ? await seal(to, new Uint8Array(u)) : u; await this.box.write({ fix: [[k, (x) => (x ? s : undefined)]] }); } catch (e) { console.warn(e); }
+    }
   }
 
   // ---- 제목: 나중에 쓴 쪽이 이긴다. 끊긴 동안 남이 바꿨으면 둘 다 남긴다 ----
@@ -131,6 +151,11 @@ export class Offline {
       for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) { const { vals: [to] } = await this.box.read(['moved/' + id]); if (to) await this.rekey(id, to); }
       for (const k of (await this.box.read([], 'title/', true)).rows) try { if ((await this.sendTitle(idOf(k), true)) != null) did = true; } catch (e) { if (!/forbidden|not_found|locked/.test(e.code)) throw e; }
       for (const id of new Set((await this.box.read([], 'up/', true)).rows.map(idOf))) if (id !== this.on.cur() && !this.shut.has(id) && !(await this.box.read(['new/' + id])).vals[0] && (await this.push(id))) did = true;
+      for (const id of new Set((await this.recs()).filter((m) => m.done).map((m) => m.note))) {   // 녹음을 넣을 메모가 없어졌거나 고칠 수 없게 됐으면 새 메모로
+        if (this.shut.has(id) || id === this.on.cur() || (await this.box.read(['new/' + id])).vals[0]) continue;
+        const x = this.raw.find((r) => r.id === id); let role = x && x.role; if (!x) try { role = (await this.rpc('info', { p_note: id })).role; } catch (e) { if (e.code !== 'notepia_not_found') throw e; }
+        if ((!role || role === 'view') && (await this.settle(id))) { await this.adoptAll(); did = true; }
+      }
     } finally { if (did) this.on.synced(); }
   }
   async push(id) {
@@ -166,11 +191,11 @@ export class Offline {
   }
   // 더는 고칠 수 없는 메모. 못 올린 편집이 있으면 내 새 메모로 옮겨 담고, 기기에 둔 것은 버린다
   async settle(id) {
-    const { vals: [d, t], rows } = await this.box.read(['doc/' + id, 'title/' + id], 'up/' + id + '/'), saved = rows.length > 0;
+    const { vals: [d, t], rows } = await this.box.read(['doc/' + id, 'title/' + id], 'up/' + id + '/'), takes = (await this.recs()).filter((m) => m.note === id), saved = rows.length + takes.length > 0;
     if (saved) {
-      const to = crypto.randomUUID(), state = merge([...(d ? [d.state] : []), ...rows.map((r) => r[1])]), info = { id: to, title: '', role: 'owner', is_public: false, default_role: 'view', local: true };
+      const to = crypto.randomUUID(), state = merge([...(d ? [d.state] : []), ...rows.map((r) => r[1]), ...(d || rows.length ? [] : [Y.encodeStateAsUpdate(new Y.Doc())])]), info = { id: to, title: '', role: 'owner', is_public: false, default_role: 'view', local: true };
       await this.box.write({ put: [['new/' + to, { at: new Date().toISOString() }], [this.key(to), state], ['doc/' + to, { seq: 0, snap: 0, state, info }], ['title/' + to, { base: '', t: (((t && t.t) || (d && d.info.title) || tr('제목 없음')) + ' ' + tr('(사본)')).slice(-200) }]],
-        del: ['doc/' + id, 'title/' + id, ...rows.map((r) => r[0])] });
+        del: ['doc/' + id, 'title/' + id, ...rows.map((r) => r[0])], fix: takes.map((m) => ['rec/' + m.id, (x) => x && { ...x, note: to }]) });
       this.on.copied();
     } else await this.drop(id);
     return saved;
@@ -216,4 +241,10 @@ export async function fileKept(path) {
 export async function photoUrl(path) {
   if (!now || !now.solid) return fileUrl(path);
   try { return URL.createObjectURL(await fileKept(path)); } catch (e) { return fileUrl(path); }
+}
+// 녹음과 소리 파일. 커서 기기에는 두지 않는다. 잠근 메모의 것은 브라우저에도 남기지 않는다
+export async function soundBlob(path) {
+  const url = await fileUrl(path), shut = now && now.shut.has(path.split('/')[0]); let r;
+  try { r = await fetch(url, shut ? { cache: 'no-store' } : {}); } catch (e) { throw Object.assign(e, { code: 'net' }); }
+  if (!r.ok) throw Object.assign(new Error('audio ' + r.status), r.status >= 500 ? { code: 'net' } : {}); return r.blob();
 }
