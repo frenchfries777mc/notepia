@@ -6,6 +6,7 @@ import { sb, rpc, ApiError, loginFF, loginGoogle, finishLogin, logout, storedUse
 import { Offline } from './offline.js';
 import { NoteSync } from './sync.js';
 import { makeEditor, BLOCKS, anchor } from './editor.js';
+import { fillDown } from './calc.js';
 import { h, icon, tap, toast, dialog, confirmBox } from './dom.js';
 import { AiPanel, dropChat, dropChats } from './panel.js';
 import { forget, filesIn } from './library.js';
@@ -437,11 +438,12 @@ function drawTools(ed, box, act) {
     btn(tr('되돌리기'), icon('undo'), run((c) => c.undo())), btn(tr('다시 하기'), icon('redo'), run((c) => c.redo())),
     btn(tr('이전 버전'), icon('history'), () => act('history'))];
   const cell = (t, f) => h('button', { type: 'button', onmousedown: (e) => e.preventDefault(), onclick: run(f) }, t);
-  const table = h('div', { class: 'table-tools', hidden: true }, cell(tr('합계'), byId('sum')), cell(tr('평균'), byId('avg')), cell(tr('행 추가'), (c) => c.addRowAfter()), cell(tr('열 추가'), (c) => c.addColumnAfter()), cell(tr('행 지우기'), (c) => c.deleteRow()), cell(tr('열 지우기'), (c) => c.deleteColumn()), cell(tr('칸 합치기·나누기'), (c) => c.mergeOrSplit()), cell(tr('제목 행'), (c) => c.toggleHeaderRow()), cell(tr('데이터베이스로 바꾸기'), (c) => c.tableToDatabase()), cell(tr('표 지우기'), (c) => c.deleteTable()));
+  const fill = cell(tr('아래로 채우기'), (c) => c.command(fillDown()));
+  const table = h('div', { class: 'table-tools', hidden: true }, cell(tr('합계'), byId('sum')), cell(tr('평균'), byId('avg')), cell(tr('계산'), byId('calc')), fill, cell(tr('행 추가'), (c) => c.addRowAfter()), cell(tr('열 추가'), (c) => c.addColumnAfter()), cell(tr('행 지우기'), (c) => c.deleteRow()), cell(tr('열 지우기'), (c) => c.deleteColumn()), cell(tr('칸 합치기·나누기'), (c) => c.mergeOrSplit()), cell(tr('제목 행'), (c) => c.toggleHeaderRow()), cell(tr('데이터베이스로 바꾸기'), (c) => c.tableToDatabase()), cell(tr('표 지우기'), (c) => c.deleteTable()));
   box.append(head, ...all, table);
   const draw = () => {
     all.forEach((b) => { if (b.active) b.setAttribute('aria-pressed', String(b.active())); });
-    head.value = [1, 2, 3].map((l) => ed.isActive('heading', { level: l }) && 'h' + l).find(Boolean) || 'p'; table.hidden = !ed.isActive('table');
+    head.value = [1, 2, 3].map((l) => ed.isActive('heading', { level: l }) && 'h' + l).find(Boolean) || 'p'; table.hidden = !ed.isActive('table'); fill.hidden = table.hidden || !ed.can().command(fillDown());
   };
   recorder.onDraw = draw; ed.on('transaction', draw); draw();
 }

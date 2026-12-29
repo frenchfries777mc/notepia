@@ -5,6 +5,7 @@
 // 마크다운으로 적을 수 없는 것(사진, 파일, 앞으로 생길 블록)은 [Photo: 이름](notepia:block/번호) 한 줄로 주고, 그 줄이 돌아오면 원래 것을 그대로 둔다.
 import * as Y from 'yjs';
 import { toMd } from '../src/dbdata.js';
+import { bare, shield } from '../src/cells.js';
 import { getSchema, Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
@@ -77,9 +78,9 @@ const safe = (href) => /^(https?:|mailto:|tel:)/i.test(String(href || '').trim()
 const clean = (list) => list.map((n) => ({ ...n, ...(n.marks && { marks: n.marks.filter((m) => m.type !== 'link' || safe(m.attrs && m.attrs.href)) }), ...(n.content && { content: clean(n.content) }) }));
 // 마크다운을 줄(블록)들로. 되돌아온 [..](notepia:block/번호) 는 { keep: 번호 }
 function parse(text) {
-  const src = String(text).replace(/\r\n?/g, '\n').replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
+  const src = shield(String(text).replace(/\r\n?/g, '\n')).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
   const { md, schema } = tools(), out = [];
-  for (const n of md.parse(src).content || []) {
+  for (const n of bare(md.parse(src).content || [])) {
     const kids = n.type === 'paragraph' ? n.content || [] : [], keeps = kids.map(linkOf).filter((x) => String(x || '').startsWith(BLOCK));
     if (keeps.length) { for (const k of new Set(keeps)) out.push({ keep: k.slice(BLOCK.length) }); continue; }
     const node = clean(links([n]))[0];
