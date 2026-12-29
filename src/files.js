@@ -19,6 +19,8 @@ async function openPdf(buf, use) {
   const task = (await pdfjs())(buf);
   try { return await use(await task.promise, task.OPS); } catch (e) { throw e.name === 'PasswordException' ? new Error('암호가 걸린 PDF 예요') : e; } finally { task.destroy(); }
 }
+// 화면에 오래 띄워 둘 PDF(pdfview.js). 다 보면 close()
+export async function pdfOpen(blob) { const task = (await pdfjs())(await blob.arrayBuffer()); try { return { doc: await task.promise, close: () => task.destroy() }; } catch (e) { task.destroy(); throw e; } }
 // 쪽마다의 글과, 글이 거의 없어 그림으로 봐야 하는 쪽 번호(scans)
 const pdfRead = (buf) => openPdf(buf, async (doc, OPS) => {
   const n = Math.min(PAGES, doc.numPages), scans = [], pages = [];

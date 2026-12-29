@@ -6,6 +6,7 @@ import { toDocx } from './docx.js';
 import { toHtml } from './html.js';
 import { toTable } from '../dbdata.js';
 import { drawingKey, strokesOf } from '../drawdata.js';
+export { markPdf } from './pdfmark.js';
 
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', md: 'text/markdown', zip: 'application/zip', html: 'text/html', txt: 'text/plain' };
 // 윈도우·맥·안드로이드에서 모두 쓸 수 있는 파일 이름

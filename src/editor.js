@@ -59,19 +59,21 @@ const Photo = Node.create({
 });
 const Attachment = Node.create({
   name: 'attachment', group: 'block', atom: true, draggable: true,
+  addOptions: () => ({ onPdf: null }),   // PDF 는 앱 안에서 연다(pdfview.js)
   addAttributes: () => ({ path: str('path'), name: str('name'), bytes: { default: 0, parseHTML: (el) => Number(el.getAttribute('data-bytes')) || 0, renderHTML: (a) => ({ 'data-bytes': a.bytes }) } }),
   parseHTML: () => [{ tag: 'div[data-attachment]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-attachment': '' })],
   renderMarkdown: (n) => '[파일: ' + (n.attrs.name || '이름 없음') + ']',
-  addNodeView: () => ({ node }) => {
+  addNodeView() { const { onPdf } = this.options; return ({ node }) => {
     const open = async () => {
+      if (onPdf && /\.pdf$/i.test(node.attrs.name) && !dom.closest('dialog')) { onPdf(node.attrs); return; }   // 이전 버전 창에서는 내려받는다
       if (inApp) { try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); await openOutside(u.href); } catch (e) { dom.classList.add('broken'); } return; }
       const w = window.open('', '_blank');   // 누른 순간에 열어야 팝업으로 막히지 않는다
       try { const u = new URL(await fileUrl(node.attrs.path)); u.searchParams.set('download', node.attrs.name); w.opener = null; w.location = u.href; } catch (e) { if (w) w.close(); dom.classList.add('broken'); }
     };
     const dom = h('div', { class: 'attachment' }, h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || tr('파일')), h('span', { class: 'dim' }, sizeText(node.attrs.bytes))));
     return { dom, ignoreMutation: () => true };
-  }
+  }; }
 });
 
 export const BLOCKS = [
@@ -118,7 +120,7 @@ const Slash = Extension.create({
 const COLORS = ['#8a5a44', '#4c6b8a', '#5f7a4e', '#7d5a86', '#8a7a3c', '#3f7f7a'];
 export const colorOf = (id) => COLORS[id % COLORS.length];
 
-export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath, clip }) {
+export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath, onPdf, clip }) {
   const math = { katexOptions: { throwOnError: false, maxSize: 20, maxExpand: 200 } };
   const editor = new Editor({
     element, editable: canEdit,
@@ -129,7 +131,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       Placeholder.configure({ placeholder: canEdit ? tr('내용') : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
-      Photo.configure({ onScan }), Attachment, Markdown,
+      Photo.configure({ onScan }), Attachment.configure({ onPdf }), Markdown,
       ...DatabaseKit, ...drawingKit({ onScan }), Slash.configure({ act: onAct }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
       Collaboration.configure({ document: sync.doc }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
