@@ -23,6 +23,7 @@ import { Trash } from './trash.js';
 import { NoteMap } from './map.js';
 import { clipBox } from './clip.js';
 import { makeNote } from './newnote.js';
+import { importBox } from './import.js';
 import { graphBox, canDraw } from './graph.js';
 import { startDrawing } from './draw.js';
 import { PdfView } from './pdfview.js';
@@ -59,12 +60,18 @@ const newBtn = h('button', { type: 'button', class: 'primary new', onclick: crea
 const todayBtn = h('button', { type: 'button', class: 'ghost', title: tr('오늘 메모'), 'aria-label': tr('오늘 메모'), onclick: openToday }, icon('today'), tr('오늘'));
 const mapBtn = h('button', { type: 'button', class: 'ghost map-btn', title: tr('메모 지도'), 'aria-label': tr('메모 지도'), onclick: () => { root.classList.remove('open'); location.hash = '#/map'; } }, icon('map'));
 const shelf = new Shelf({ rpc, say, keep: (v) => { if (off) off.setShelf(v); }, draw: () => drawList(), create: (folder) => create(null, folder) });
-const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search, todayBtn, mapBtn), listEl, account);
+const bring = (files) => importBox({ rpc, shelf, notes: () => state.notes, refresh: () => refresh(), open: (id) => { root.classList.remove('open'); location.hash = '#/n/' + id; } }, files);
+const importBtn = h('button', { type: 'button', class: 'ghost', title: tr('가져오기'), 'aria-label': tr('가져오기'), onclick: () => bring() }, icon('import'));
+const side = h('aside', {}, h('div', { class: 'brand' }, h('strong', {}, 'Notepia'), themeBtn, shelf.addBtn, newBtn), h('div', { class: 'side-tools' }, search, todayBtn, mapBtn, importBtn), listEl, account);
 const main = h('main', {});
 const connector = new Connector({ main, root, rpc, say, state, when, loginForm: () => loginForm(), menuBtn: () => menuBtn() }); account.before(connector.row);
 const trash = new Trash({ main, state, rpc, say, when, titleOf, menuBtn: () => menuBtn(), refresh: () => refresh(), wipe: wipeNote });
 const map = new NoteMap({ main, state, bodies, titleOf, menuBtn: () => menuBtn() });
 root.append(side, main);
+// 왼쪽 목록이나 첫 화면에 파일을 끌어다 놓으면 가져오기. 열린 메모에 놓으면 전처럼 그 메모의 첨부 파일이 된다
+const landing = (e) => !!state.user && !document.querySelector('dialog[open]') && !!e.dataTransfer && [...e.dataTransfer.types].includes('Files') && (side.contains(e.target) || (!state.cur && !!main.querySelector('.blank')));
+root.addEventListener('dragover', (e) => { if (landing(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+root.addEventListener('drop', (e) => { if (landing(e)) { e.preventDefault(); const files = [...e.dataTransfer.files]; if (files.length) bring(files); } });
 const menuBtn = () => h('button', { type: 'button', class: 'ghost menu-btn', 'aria-label': tr('메모 목록 열기'), onclick: () => root.classList.add('open') }, icon('back'));
 
 const recorder = new Recorder({ box: () => off, cur: () => state.cur, upload, go: (id) => { location.hash = '#/n/' + id; } });
@@ -90,7 +97,7 @@ function checkLock() {
 async function relist() { const o = off, list = o && (await o.overlay(true)); if (o && o === off) { state.notes = list; setNotes(list); drawList(); } }
 function drawList() {
   trash.draw(); const notes = state.notes.filter((n) => !n.trashed);   // 휴지통의 메모는 목록에도 찾기에도 나오지 않는다
-  newBtn.hidden = todayBtn.hidden = mapBtn.hidden = search.hidden = !state.user;
+  newBtn.hidden = importBtn.hidden = todayBtn.hidden = mapBtn.hidden = search.hidden = !state.user;
   const m = matcher(state.q), cur = state.cur, live = m && cur ? plain(cur.editor.getJSON()) : '', body = (n) => (cur && cur.id === n.id ? live : n.locked ? '' : bodies.text(n.id));
   if (m) bodies.fill(notes.filter((n) => !cur || cur.id !== n.id));
   const shut = new Set(state.notes.filter((n) => n.locked).map((n) => n.id)), liveFiles = m && cur ? filesIn(cur.editor.getJSON()) : [];   // 잠근 메모의 파일은 읽지도 찾지도 않는다
@@ -183,7 +190,7 @@ function blank(...kids) { main.replaceChildren(h('header', { class: 'top' }, men
 function home() {
   document.title = 'Notepia';
   if (!state.user) return blank(h('h1', {}, 'Notepia'), loginForm());
-  blank(h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), tr('새 메모')), h('button', { type: 'button', class: 'ghost', onclick: () => { location.hash = '#/trash'; } }, icon('trash'), tr('휴지통')));
+  blank(h('button', { type: 'button', class: 'primary', onclick: create }, icon('plus'), tr('새 메모')), h('button', { type: 'button', class: 'ghost', onclick: () => bring() }, icon('import'), tr('가져오기')), h('button', { type: 'button', class: 'ghost', onclick: () => { location.hash = '#/trash'; } }, icon('trash'), tr('휴지통')));
 }
 
 // ---------- 메모 ----------

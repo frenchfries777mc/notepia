@@ -5,7 +5,7 @@ import { isOld, oldText, rtf } from './oldfiles.js';
 const TEXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|ya?ml|toml|ini|log|html?|css|jsx?|mjs|cjs|tsx?|py|java|kt|swift|c|h|cc|cpp|hpp|cs|go|rs|rb|php|lua|sh|sql|tex|srt|vtt|ics)$/i;
 const PAGES = 200, CHARS = 400000;
 
-function plain(buf) {
+export function plain(buf) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { /* 한국어 윈도우에서 만든 글과 CSV */ }
   return new TextDecoder(new Uint8Array(buf, 0, Math.min(2, buf.byteLength)).join() === '255,254' ? 'utf-16le' : 'euc-kr').decode(buf);
 }

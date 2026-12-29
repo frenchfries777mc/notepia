@@ -5,7 +5,7 @@
   "scripts": {
     "tauri": "tauri",
     "build": "node build.mjs",
-    "test": "node test/files.mjs && node test/formula.mjs && node test/cells.mjs && node server/note.test.mjs && sh test/db.sh keep && node build.mjs && node test/lang.mjs && node test/screens.mjs && node test/e2e.mjs && node test/change.mjs && node test/other.mjs && node test/slash.mjs && node test/calc.mjs && node test/graph.mjs && node test/pdf.mjs && node test/draw.mjs && node test/database.mjs && node test/clip.mjs && node test/versions.mjs && node test/comments.mjs && node test/texts.mjs && node test/offline.mjs && node test/export.mjs && node test/today.mjs && node test/map.mjs && node test/api.mjs && node test/mcp.mjs && node test/connect.mjs && node test/lock.mjs && node test/record.mjs"
+    "test": "node test/files.mjs && node test/formula.mjs && node test/cells.mjs && node server/note.test.mjs && sh test/db.sh keep && node build.mjs && node test/lang.mjs && node test/screens.mjs && node test/e2e.mjs && node test/change.mjs && node test/other.mjs && node test/slash.mjs && node test/calc.mjs && node test/graph.mjs && node test/pdf.mjs && node test/draw.mjs && node test/database.mjs && node test/clip.mjs && node test/versions.mjs && node test/comments.mjs && node test/texts.mjs && node test/offline.mjs && node test/export.mjs && node test/import.mjs && node test/today.mjs && node test/map.mjs && node test/api.mjs && node test/mcp.mjs && node test/connect.mjs && node test/lock.mjs && node test/record.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
