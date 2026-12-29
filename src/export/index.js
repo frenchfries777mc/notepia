@@ -5,6 +5,7 @@ import { toPdf } from './pdf.js';
 import { toDocx } from './docx.js';
 import { toHtml } from './html.js';
 import { toTable } from '../dbdata.js';
+import { drawingKey, strokesOf } from '../drawdata.js';
 
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', md: 'text/markdown', zip: 'application/zip', html: 'text/html', txt: 'text/plain' };
 // 윈도우·맥·안드로이드에서 모두 쓸 수 있는 파일 이름
@@ -98,7 +99,7 @@ function toMarkdown({ json, title, markdown }, pics) {
     return { ...t, content: t.content.map((r, y) => ({ ...r, content: grid[y] })) };
   };
   const split = (n) => (n.type === 'blockMath' && n.attrs.graph ? [{ ...n, attrs: { latex: n.attrs.latex } }, ...(pics.has(graphKey(n.attrs)) ? [{ type: 'photo', attrs: { path: graphKey(n.attrs), name: tr('그래프') } }] : [])] : [n]);
-  const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.content ? { ...n, content: n.content.flatMap(split).map(walk) } : n);
+  const walk = (n) => (n.content && n.content.some((c) => c.type === 'database') ? walk({ ...n, content: n.content.flatMap((c) => (c.type === 'database' ? toTable(c) : [c])) }) : n.type === 'table' && n.content ? { ...n, content: flat(n).content.map(walk) } : n.type === 'photo' ? { type: 'paragraph', content: [{ type: 'text', text: mark(n.attrs) }] } : n.type === 'drawing' ? { type: 'paragraph', content: strokesOf(n).length ? [{ type: 'text', text: mark({ path: drawingKey(n), name: tr('손글씨') }) }] : [] } : n.content ? { ...n, content: n.content.flatMap(split).map(walk) } : n);
   let md = labels(markdown(walk(json))).replace(/^&nbsp;$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
   md = md.replace(/\]\((#\/n\/[\w-]+)\)/g, (_, u) => '](' + HOME + u + ')').replace(/NOTEPIAPHOTO(\d+)X/g, (all, i) => marks[i] ?? all);
   return { md: (title ? '# ' + title.replace(/([\\`*_[\]~])/g, '\\$1') + '\n\n' : '') + md + '\n', files };
@@ -114,9 +115,19 @@ async function graphs(src, pics, kind) {
   }
 }
 
+// 손글씨는 그림으로 넣는다. 텍스트에는 이름만 남긴다
+async function drawings(src, pics, kind) {
+  for (const d of src.dom.querySelectorAll('div[data-drawing]')) {
+    const j = JSON.parse(d.getAttribute('data-drawing')), key = drawingKey(j); if (!strokesOf(j).length) { d.remove(); continue; }
+    if (kind === 'txt') { d.replaceWith(el('p', {}, '[' + tr('손글씨') + ']')); continue; }
+    try { if (!pics.has(key)) pics.set(key, await src.drawing(j)); } catch (e) { console.warn(e); }
+    d.replaceWith(el('figure', { 'data-photo': '', 'data-path': key, 'data-name': tr('손글씨'), 'data-size': 'full' }));
+  }
+}
+
 export async function make(kind, src) {
   const title = String(src.title || '').normalize('NFC').trim(), pics = await pictures(src.dom, src.fileBlob), base = fileName(title);
-  await graphs(src, pics, kind);
+  await graphs(src, pics, kind); await drawings(src, pics, kind);
   const all = src.dom.querySelectorAll('figure[data-photo]'), missing = [...all].filter((f) => !pics.has(f.getAttribute('data-path'))).length;
   const done = (ext, data) => ({ name: base + '.' + ext, blob: new Blob([data], { type: TYPES[ext] }), missing });
   if (kind === 'md') {

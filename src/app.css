@@ -214,6 +214,31 @@ dialog.graphing { width: min(598px, calc(100vw - 32px)); --plot-bg: var(--pop); 
 .collaboration-carets__caret { position: relative; border-left: 2px solid; margin-left: -1px; margin-right: -1px; pointer-events: none; }
 .collaboration-carets__label { position: absolute; top: -1.5em; left: -2px; padding: 0 5px; border-radius: 4px; color: #fff; font-size: 12px; line-height: 1.5; font-weight: 400; white-space: nowrap; user-select: none; }
 
+/* 손글씨. 색은 밝은 화면과 어두운 화면에서 같은 이름의 색으로 보인다 */
+:root { --pen-1: #d32f2f; --pen-2: #1d5bd8; --pen-3: #12805c; --pen-4: #b87f00; --mark-0: #8a8a8a; --mark-1: #ff6b6b; --mark-2: #6fa0ff; --mark-3: #4fd1a0; --mark-4: #ffd23d; }
+:root[data-theme=dark] { --pen-1: #ff6b6b; --pen-2: #6fa0ff; --pen-3: #35c08f; --pen-4: #f2b827; }
+.pen-0 { color: var(--text); } .pen-1 { color: var(--pen-1); } .pen-2 { color: var(--pen-2); } .pen-3 { color: var(--pen-3); } .pen-4 { color: var(--pen-4); }
+.mark { opacity: .5; }
+.mark.pen-0 { color: var(--mark-0); } .mark.pen-1 { color: var(--mark-1); } .mark.pen-2 { color: var(--mark-2); } .mark.pen-3 { color: var(--mark-3); } .mark.pen-4 { color: var(--mark-4); }
+.draw { position: relative; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.tiptap > .draw { margin: .4em 0; }
+.draw-sheet { display: block; max-width: 100%; height: auto; overflow: hidden; border-radius: 4px; }
+.draw-sheet .rubbed { opacity: .2; }
+[contenteditable=true] .draw:not(.on) .draw-sheet { cursor: pointer; }
+[contenteditable=true] .draw:not(.on):hover .draw-sheet { background: color-mix(in srgb, var(--hover) 35%, transparent); }
+.draw.on .draw-sheet, .draw.empty .draw-sheet { background: radial-gradient(circle, var(--line) 1px, transparent 1.2px) 0 0 / 24px 24px; }
+.draw.on .draw-sheet { cursor: crosshair; }
+.draw.on { box-shadow: 0 0 0 1px var(--second); border-radius: 4px; }
+.draw-grip { display: none; position: absolute; inset-inline: 0; bottom: -9px; height: 18px; cursor: ns-resize; touch-action: none; }
+.draw-grip::after { content: ''; position: absolute; left: calc(50% - 22px); top: 6px; width: 44px; height: 6px; border-radius: 3px; background: var(--second); }
+.draw.on .draw-grip { display: block; }
+.draw-color { width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.draw-bar > button[aria-pressed=true] { background: var(--on); }
+.draw-bar > button[aria-pressed=true] .draw-color { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--second); }
+.draw-size { width: 18px; border-radius: 4px; background: currentColor; }
+.draw-gap { width: 10px; }
+.tools > .draw-done { width: auto; margin-inline-start: auto; padding: 0 12px; position: sticky; inset-inline-end: 0; background: var(--bg); box-shadow: 8px 0 var(--bg), -8px 0 var(--bg); border-radius: 0; color: var(--second); font-weight: 600; }
+
 /* 데이터베이스 */
 .db { font-size: 15px; line-height: 1.5; cursor: default; }
 .tiptap > .db { margin: .4em 0 1.2em; }
@@ -576,6 +601,7 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
   .wide-only, .top .status:not(.off), .ai-tab { display: none; }
   .tools { padding: 4px 8px; flex-wrap: nowrap; overflow-x: auto; }
   .tools > * { flex: none; }
+  .tools > .draw-done { width: auto; }
   .table-tools { width: auto; padding: 0; overflow: visible; }
   .page { padding: 16px 16px 50vh; }
   .ver { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(96px, 28%) minmax(0, 1fr); gap: 0; }
