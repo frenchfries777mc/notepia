@@ -13,9 +13,10 @@ const nameOf = (n) => n.attrs.name || '이름 없음';
 // 화면의 덩어리와 하나씩 짝이 되는 Yjs 덩어리. 빈 메모처럼 짝이 안 맞으면 null
 function kids(editor) { const { type } = ySyncPluginKey.getState(editor.state); return type.length === editor.state.doc.childCount ? type.toArray() : null; }
 
+// 덩어리마다 마크다운으로
+export function blocksMd(editor, doc) { const md = []; withResults(doc, true).doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '['))); return md; }
 export function snapshot(editor) {
-  const doc = editor.state.doc, md = [];
-  withResults(doc, true).doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '[')));
+  const doc = editor.state.doc, md = blocksMd(editor, doc);
   const empty = doc.childCount === 1 && blankP(doc.firstChild);
   return { doc, md, els: kids(editor), text: empty ? '' : md.map((t, i) => '⟦' + (i + 1) + '⟧\n' + t).join('\n\n') + '\n\n⟦end⟧' };
 }

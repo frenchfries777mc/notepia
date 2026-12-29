@@ -506,6 +506,7 @@
  "대화 지우기": "Rensa chatten",
  "되돌렸어요.": "Ångrat.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Något har redigerats efter det. Använd Ångra i redigeringsverktygen.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "”{0}” har redigerats efter det. Återställ den från anteckningens tidigare versioner.",
  "새 메모 열기": "Öppna den nya anteckningen",
  "새 메모 만들기": "Skapa en ny anteckning",
  "생각하는 중…": "Tänker…",

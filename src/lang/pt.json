@@ -506,6 +506,7 @@
  "대화 지우기": "Limpar conversa",
  "되돌렸어요.": "Desfeito.",
  "그 뒤에 고친 글이 있어요. 편집 도구의 되돌리기를 눌러 주세요.": "Houve edições depois disso. Use Desfazer nas ferramentas de edição.",
+ "\"{0}\" 메모에는 그 뒤에 고친 글이 있어요. 그 메모의 이전 버전에서 되돌려 주세요.": "“{0}” foi editada depois disso. Restaure pelas versões anteriores dessa nota.",
  "새 메모 열기": "Abrir a nova nota",
  "새 메모 만들기": "Criar nova nota",
  "생각하는 중…": "Pensando…",
