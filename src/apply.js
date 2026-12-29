@@ -7,15 +7,16 @@ import { fromGrid, gridOf } from './dbdata.js';
 import { withResults } from './calc.js';
 
 const CHANGED = tr('그 사이 글이 바뀌어서 고치지 않았어요. 다시 말해 주세요.');
-const MEDIA = { photo: '사진', attachment: '파일' };
+const MEDIA = { photo: '사진', attachment: '파일', drawing: '그림' };
 const blankP = (n) => n.type.name === 'paragraph' && !n.content.size;
-const nameOf = (n) => n.attrs.name || '이름 없음';
+const nameOf = (n) => (n.type.name === 'drawing' ? '손글씨' : n.attrs.name) || '이름 없음';
 // 화면의 덩어리와 하나씩 짝이 되는 Yjs 덩어리. 빈 메모처럼 짝이 안 맞으면 null
 function kids(editor) { const { type } = ySyncPluginKey.getState(editor.state); return type.length === editor.state.doc.childCount ? type.toArray() : null; }
 
+// 덩어리마다 마크다운으로
+export function blocksMd(editor, doc) { const md = []; withResults(doc, true).doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '['))); return md; }
 export function snapshot(editor) {
-  const doc = editor.state.doc, md = [];
-  withResults(doc, true).doc.forEach((n) => md.push(editor.markdown.serialize({ type: 'doc', content: [n.toJSON()] }).trim().replace(/^&nbsp;$/, '').replace(/⟦/g, '[')));
+  const doc = editor.state.doc, md = blocksMd(editor, doc);
   const empty = doc.childCount === 1 && blankP(doc.firstChild);
   return { doc, md, els: kids(editor), text: empty ? '' : md.map((t, i) => '⟦' + (i + 1) + '⟧\n' + t).join('\n\n') + '\n\n⟦end⟧' };
 }
@@ -27,7 +28,7 @@ const basesIn = (node) => { const out = []; node.descendants((n) => { if (n.type
 // 마크다운 → 노드. bases: { mine: 고치는 자리의 데이터베이스, all: 메모의 데이터베이스 }. 고친 표는 원래 것의 열 종류와 보기를 이어받고, 빠졌으면 끝에 남긴다. "[사진: 이름]" 줄은 메모에 있던 그 사진으로 되살리고, 고친 글에서 빠진 사진과 파일은 지우지 않고 끝에 남긴다
 function toNodes(editor, md, all, mine, bases) {
   const free = [...bases.mine], heir = (title) => { const k = free.findIndex((n) => n.attrs.title === title), i = k < 0 && free.length === 1 ? 0 : k; return i >= 0 ? free.splice(i, 1)[0] : title ? bases.all.find((n) => n.attrs.title === title) : null; };
-  const used = [], text = md.replace(/^[ \t]*\[(사진|파일): (.+)\][ \t]*$/gm, (line, kind, name) => {
+  const used = [], text = md.replace(/^[ \t]*\[(사진|파일|그림): (.+)\][ \t]*$/gm, (line, kind, name) => {
     const same = (n) => MEDIA[n.type.name] === kind && nameOf(n) === name, hit = mine.find((n) => same(n) && !used.includes(n)) || all.find((n) => same(n) && !used.includes(n)) || all.find(same);
     return hit ? '\n\nNPMEDIA' + (used.push(hit) - 1) + 'X\n\n' : line;
   }).replace(/\n{2,}(NPMEDIA\d+X)(?=\n)/g, '\n\n$1').replace(/(NPMEDIA\d+X)\n{2,}/g, '$1\n\n').trim();   // 빈 줄이 겹치면 빈 문단이 생긴다

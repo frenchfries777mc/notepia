@@ -5,7 +5,7 @@ import { isOld, oldText, rtf } from './oldfiles.js';
 const TEXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|xml|ya?ml|toml|ini|log|html?|css|jsx?|mjs|cjs|tsx?|py|java|kt|swift|c|h|cc|cpp|hpp|cs|go|rs|rb|php|lua|sh|sql|tex|srt|vtt|ics)$/i;
 const PAGES = 200, CHARS = 400000;
 
-function plain(buf) {
+export function plain(buf) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { /* 한국어 윈도우에서 만든 글과 CSV */ }
   return new TextDecoder(new Uint8Array(buf, 0, Math.min(2, buf.byteLength)).join() === '255,254' ? 'utf-16le' : 'euc-kr').decode(buf);
 }
@@ -19,6 +19,8 @@ async function openPdf(buf, use) {
   const task = (await pdfjs())(buf);
   try { return await use(await task.promise, task.OPS); } catch (e) { throw e.name === 'PasswordException' ? new Error('암호가 걸린 PDF 예요') : e; } finally { task.destroy(); }
 }
+// 화면에 오래 띄워 둘 PDF(pdfview.js). 다 보면 close()
+export async function pdfOpen(blob) { const task = (await pdfjs())(await blob.arrayBuffer()); try { return { doc: await task.promise, close: () => task.destroy() }; } catch (e) { task.destroy(); throw e; } }
 // 쪽마다의 글과, 글이 거의 없어 그림으로 봐야 하는 쪽 번호(scans)
 const pdfRead = (buf) => openPdf(buf, async (doc, OPS) => {
   const n = Math.min(PAGES, doc.numPages), scans = [], pages = [];

@@ -1,6 +1,7 @@
 // AI 가 보는 메모 전체. 내가 열 수 있는 메모(내 메모와 공유받은 메모)만 있고, 권한은 읽을 때마다 DB 가 다시 확인한다.
 // AI 가 답 대신 <look>find 낱말</look> 처럼 쓰면 여기서 찾아 돌려준다. 읽은 글은 이 탭의 메모리에만 두고, 메모가 바뀌었을 때만 다시 읽는다.
 import { tr } from './i18n.js';
+import { drawPicture, drawingKey } from './drawdata.js';
 import * as Y from 'yjs';
 import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { fromB64 } from './sync.js';
@@ -17,6 +18,11 @@ export function filesIn(json) {
   const out = [], walk = (n) => { if ((n.type === 'photo' || n.type === 'attachment') && n.attrs && n.attrs.path) out.push({ photo: n.type === 'photo', path: n.attrs.path, name: String(n.attrs.name || tr('이름 없음')) }); (n.content || []).forEach(walk); };
   walk(json); return out;
 }
+// AI 가 볼 수 있는 것: 사진과 파일, 그리고 손글씨(그림으로 바꿔 보여 준다)
+export function mediaIn(json) {
+  const out = filesIn(json), walk = (n) => { if (n.type === 'drawing' && n.content && n.content.length) out.push({ photo: true, drawing: n, path: drawingKey(n), name: tr('손글씨') }); (n.content || []).forEach(walk); };
+  walk(json); return out;
+}
 const day = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString('sv-SE'); };
 const one = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
@@ -30,10 +36,12 @@ export async function readDoc(rpc, id) {
 }
 
 export class Library {
-  // here: { id, json(), md(), title() } 지금 연 메모. toMd: 문서 → 마크다운
-  constructor({ rpc, here, toMd }) { Object.assign(this, { rpc, here, toMd, notes: [] }); }
+  // here: { id, json(), md(), title() } 지금 연 메모. toMd: 문서 → 마크다운. edit(메모, 번호): 열지 않은 메모를 고치는 것(other.js)
+  constructor({ rpc, here, toMd, edit }) { Object.assign(this, { rpc, here, toMd, edit, notes: [], others: new Map() }); }
+  // 이 질문 동안 메모마다 하나
+  other(k) { const n = this.notes[k - 1]; if (n && !this.others.has(n.id)) this.others.set(n.id, Object.assign(this.edit(n, k), { date: day(n.updated_at) })); return n ? this.others.get(n.id) : null; }
   async refresh(question) {
-    this.question = question;
+    this.question = question; this.others = new Map();
     this.broken = false;   // 목록을 못 받아도 연 메모에 대한 답은 한다
     try { this.notes = (await this.rpc('list')).filter((n) => !n.trashed && n.id !== this.here.id); this.shut = this.notes.filter((n) => n.locked).length; this.notes = this.notes.filter((n) => !n.locked); } catch (e) { this.broken = true; this.notes = []; }
   }
@@ -49,13 +57,16 @@ export class Library {
   async read(n) {
     const hit = texts.get(n.id);
     if (hit && hit.at === n.updated_at) return hit;
-    const json = await readDoc(this.rpc, n.id), v = { at: n.updated_at, md: json.content && json.content.length ? this.toMd(json) : '', files: filesIn(json) };
+    const json = await readDoc(this.rpc, n.id), v = { at: n.updated_at, md: json.content && json.content.length ? this.toMd(json) : '', files: mediaIn(json) };
     texts.set(n.id, v); return v;
   }
   // 0 은 지금 연 메모. 화면에 있는 그대로 읽는다
-  async note(k) {
-    if (k === 0) return { title: this.here.title(), md: this.here.md(), files: filesIn(this.here.json()), date: '' };
-    const n = this.notes[k - 1]; return n ? { ...(await this.read(n)), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role } : null;
+  // 고칠 수 있는 메모를 열 때(edit)는 고칠 자리를 말할 수 있게 덩어리 번호를 붙인다
+  async note(k, edit) {
+    if (k === 0) return { title: this.here.title(), md: this.here.md(), files: mediaIn(this.here.json()), date: '' };
+    const n = this.notes[k - 1];
+    if (n && edit && n.role !== 'view') try { const o = await this.other(k).load(); return { md: o.text, files: mediaIn(o.json), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role }; } catch (e) { if (!e.told) throw e; }   // 이 화면이 모르는 덩어리가 있으면 읽기만 한다
+    return n ? { ...(await this.read(n)), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role } : null;
   }
   fileList(k, list) { return list.map((f, i) => k + '.' + (i + 1) + ' ' + (f.photo ? 'photo' : 'file') + ' "' + one(f.name).slice(0, 80) + '"').join('; '); }
 
@@ -64,7 +75,7 @@ export class Library {
     try {
       if (kind === 'find') return await this.find(arg, signal);
       if (kind === 'list') { const from = (Math.max(1, k || 1) - 1) * PAGE, rows = this.notes.slice(from, from + PAGE); return rows.length ? rows.map((n, i) => this.line(n, from + i)).join('\n') : 'No more notes.'; }
-      const n = num === undefined ? null : await this.note(k);
+      const n = num === undefined ? null : await this.note(k, kind === 'open');
       if (!n) return 'There is no note with that number.';
       if (kind === 'open') {
         const all = parts(n.md); if (p > all.length) return 'There is no such part.';
@@ -92,7 +103,7 @@ export class Library {
     }
     if (pdf) key += ' p' + from;
     if (!files.has(key) || (again && asked.get(key) !== this.question)) {
-      const blob = await fileBlob(f.path), doc = pdf && (await pdfPages(blob, from, 4)); if (doc && !doc.pages.length) return { text: 'The file has only ' + doc.total + ' pages.' };
+      const blob = f.drawing ? (await drawPicture(f.drawing)).blob : await fileBlob(f.path), doc = pdf && (await pdfPages(blob, from, 4)); if (doc && !doc.pages.length) return { text: 'The file has only ' + doc.total + ' pages.' };
       const text = await see(doc ? doc.pages : [blob], this.question, signal), to = doc && from + doc.pages.length - 1;
       files.set(key, (doc ? '(pages ' + from + '-' + to + ' of ' + doc.total + ', seen as pictures' + (to < doc.total ? '; for the next ones add p' + (to + 1) : '') + ')\n' : '') + text); asked.set(key, this.question);
     }

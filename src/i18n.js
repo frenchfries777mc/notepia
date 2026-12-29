@@ -20,7 +20,7 @@ export function trNodes(key, ...args) {
 export const told = (message) => Object.assign(new Error(message), { told: true });
 export const isTold = (e) => !!(e && e.message && (e.told || e.code));
 // AI 와 주고받는 글의 표시([사진: 이름])는 늘 한국어다. 화면에 보일 때만 바꾼다
-export const labels = (s) => s.replace(/\[(사진|파일|데이터베이스)(?=[:\]])/g, (_, k) => '[' + tr(k));
+export const labels = (s) => s.replace(/\[그림: 손글씨\]/g, () => '[' + tr('손글씨') + ']').replace(/\[(사진|파일|데이터베이스)(?=[:\]])/g, (_, k) => '[' + tr(k));
 
 export const dayMonth = (d) => d.toLocaleDateString(locale, { month: 'long', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 const ago = new Intl.RelativeTimeFormat(locale);

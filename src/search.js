@@ -1,6 +1,7 @@
 // 목록의 찾기. 본문은 DB 에 Yjs 조각으로만 있어서 화면이 읽어 와서 찾는다. 내가 열 수 있는 메모만 있고, 권한은 읽을 때마다 DB 가 다시 확인한다.
 // 읽은 글은 이 탭의 메모리에만 두고, 찾기 시작했을 때만, 바뀐 메모만 다시 읽는다.
 import { readDoc, filesIn } from './library.js';
+import { linksIn } from './map.js';
 
 const JOBS = 6;
 // 문서 → 찾을 글. 문단마다 줄을 나누고, 수식은 LaTeX, 사진과 파일은 이름으로
@@ -39,8 +40,9 @@ export class Bodies {
   clear() { this.texts = new Map(); this.failed = new Map(); this.queue = []; this.busy = new Set(); this.turn = {}; clearTimeout(this.t); this.t = null; }
   text(id) { const v = this.texts.get(id); return v ? v.text : ''; }
   files(id) { const v = this.texts.get(id); return v ? v.files : []; }
+  links(id) { const v = this.texts.get(id); return v ? v.links : []; }
   // 닫는 메모는 화면에 있던 글을 그대로 쓴다(마지막 저장보다 새 글)
-  keep(id, at, json) { this.texts.set(id, { at, text: plain(json), files: filesIn(json) }); }
+  keep(id, at, json) { this.texts.set(id, { at, text: plain(json), files: filesIn(json), links: linksIn(json) }); }
   drop(id) { this.texts.delete(id); }
   retry() { this.failed.clear(); }
   stop() { this.queue = []; }
@@ -53,11 +55,11 @@ export class Bodies {
   }
   async load(n) {
     const turn = this.turn; this.busy.add(n.id);
-    let text = '', files = [], bad = false;
-    try { const json = await readDoc(this.rpc, n.id); text = plain(json); files = filesIn(json); } catch (e) { bad = !/not_found|locked/.test(e.code); }   // 그 사이 볼 수 없게 된 메모는 빈 글
+    let text = '', files = [], links = [], bad = false;
+    try { const json = await readDoc(this.rpc, n.id); text = plain(json); files = filesIn(json); links = linksIn(json); } catch (e) { bad = !/not_found|locked/.test(e.code); }   // 그 사이 볼 수 없게 된 메모는 빈 글
     if (turn !== this.turn) return;   // 로그인한 사람이 바뀌었다
     this.busy.delete(n.id);
-    if (bad) this.failed.set(n.id, n.updated_at); else { this.failed.delete(n.id); this.texts.set(n.id, { at: n.updated_at, text, files }); }
+    if (bad) this.failed.set(n.id, n.updated_at); else { this.failed.delete(n.id); this.texts.set(n.id, { at: n.updated_at, text, files, links }); }
     if (this.queue.length) this.load(this.queue.shift());
     if (!this.t) this.t = setTimeout(() => { this.t = null; this.onChange(); }, 80);
   }

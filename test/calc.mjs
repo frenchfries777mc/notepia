@@ -25,7 +25,7 @@ async function open(user, id, opts) {
 }
 const make = async () => (await f.as(A.id, '', (c) => c.query('select notepia_create() v'))).rows[0].v;
 try {
-  const id = await make(), a = await open(A, id, { acceptDownloads: true, ai: (r) => { told = JSON.stringify(r); return '네'; } }), { p, ed, cell, press, paste, reads } = a;
+  const id = await make(), a = await open(A, id, { acceptDownloads: true, ai: (r) => { if (r.prompt.startsWith('<said>')) return 'CHANGE'; told = JSON.stringify(r); return /표 만들어/.test(told) ? '<add after="end">| 물건 | 값 | 수 | 할인 | 금액 |\n|---|---|---|---|---|\n| 귤 | 1,000원 | 3 | 0.5 | =B2*C2*$D$2 → 9원 |</add>넣었어요.' : '네'; } }), { p, ed, cell, press, paste, reads } = a;
   await step('숫자 칸에서 누르면 맨 아래에 줄이 생기고, 숫자를 고치면 바로 바뀜', async () => {
     await paste(table([['물건', '2026'], ['사과', '3,000원'], ['배', '2,000원']])); await cell(1, 1).click(); await press('합계');
     await reads(3, 1, '5,000원'); await reads(3, 0, '합계'); await press('합계'); assert.equal(await ed.locator('tr').count(), 4);
@@ -54,6 +54,22 @@ try {
     await p.waitForTimeout(150); await cdp.send('Input.insertText', { text: '균' }); await wait(async () => /^=평균\s*1\.75$/.test((await cell(3, 0).innerText()).trim()), '조합'); await cell(1, 0).click(); await reads(3, 0, '1.75');
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await wait(async () => (await cell(3, 0).innerText()).includes('=평균'), '화살표로 들어감');
   });
+  await step('칸 주소로 쓴 식: 칸을 눌러 넣고, 아래로 채우고, 줄이 바뀌면 주소도 따라감', async () => {
+    const src = async (r, c, want) => wait(async () => (await cell(r, c).evaluate((e) => (e.querySelector('.calc-src') || e).textContent)) === want, `${r},${c} 식 ${want}`).catch(async (e) => { throw new Error(e.message + ' / ' + await cell(r, c).innerHTML()); });
+    await paste(table([['물건', '값', '수', '금액'], ['사과', '3,000원', '2', ''], ['배', '2,000원', '3', ''], ['감', '500원', '10', '']])); await cell(1, 1).click(); await press('계산');
+    assert.equal(await cell(1, 3).innerText(), '='); assert.equal(await cell(2, 1).getAttribute('data-cell'), 'B3'); assert.equal(await ed.locator('[data-cell]').count(), 16);
+    await cell(1, 1).click(); await p.keyboard.type(' * '); await cell(1, 2).click(); await src(1, 3, '=B2 * C2'); await p.keyboard.type(' * 1'); await src(1, 3, '=B2 * C2 * 1'); assert.equal(await ed.locator('em').count(), 0); assert.equal(await ed.locator('.calc-used').count(), 2);
+    if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-cell.png' });
+    await press('아래로 채우기'); await src(2, 3, '=B3 * C3 * 1'); await reads(3, 3, '5,000원'); assert.ok(!(await p.locator('.table-tools').getByText('아래로 채우기').isVisible()));
+    await p.keyboard.press('Enter'); await wait(async () => (await cell(2, 3).innerText()).includes('=B3'), '엔터로 아래 칸'); await reads(1, 3, '6,000원');
+    await cell(1, 1).click(); assert.equal(await ed.locator('[data-cell]').count(), 0); await press('합계'); await cell(1, 3).click(); await press('합계'); await cell(1, 0).click(); await reads(4, 3, '17,000원');
+    await cell(1, 0).click(); await press('행 추가'); await src(3, 3, '=B4 * C4 * 1'); await reads(3, 3, '6,000원'); await src(1, 3, '=B2 * C2 * 1');
+    await p.waitForTimeout(700); await cell(1, 0).click(); await press('열 추가'); await src(1, 4, '=C2 * D2 * 1'); await reads(1, 4, '6,000원');
+    await p.getByRole('button', { name: '되돌리기', exact: true }).click(); await wait(async () => (await ed.locator('tr').first().locator('th').count()) === 4, '되돌림'); await src(1, 3, '=B2 * C2 * 1');
+    await cell(3, 3).click(); for (let i = 0; i < 4; i++) await p.keyboard.press('Backspace'); await cell(1, 0).click();
+    await cell(1, 2).click(); await press('열 지우기'); await cell(1, 0).click(); await reads(1, 2, '지운 칸이 들어 있어요');
+    await p.locator('.title').click(); await cell(1, 2).click(); await p.keyboard.press('End'); for (let i = 0; i < 20; i++) await p.keyboard.press('Backspace'); await p.keyboard.type('=B2 / '); assert.ok(!(await p.locator('.slash').isVisible())); await p.keyboard.type('3'); await cell(1, 0).click(); await reads(1, 2, '1,000원');
+  });
   await step('친구 화면에서도 바뀌고, 읽기만 하는 사람은 답만 봄', async () => {
     await paste(table([['물건', '값'], ['사과', '100'], ['배', '200']])); await cell(1, 1).click(); await press('합계'); await reads(3, 1, '300'); await wait(async () => (await p.locator('.status').innerText()) === '저장됨', '저장');
     await f.as(A.id, '', (c) => c.query('select notepia_invite($1, $2, $3)', [id, B.name, 'view']));
@@ -66,6 +82,10 @@ try {
     await f.as(A.id, '', async (c) => { const t = (x) => ({ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: x }] }] }] }); await c.query('select notepia_version_save($1, $2, $3, null, true)', [id, '옛것', JSON.stringify({ type: 'doc', content: [{ type: 'table', content: ['7', '8', '=합계'].map(t) }] })]); });
     await p.getByLabel('이전 버전').click(); await wait(async () => (await p.locator('.ver-page td').last().innerText()).trim() === '15', '이전 버전'); await p.keyboard.press('Escape');
   });
+  await step('AI 가 적은 식의 * 와 $ 가 기울임이나 수식이 되지 않음', async () => {
+    await p.locator('.ai-tab').click(); await p.locator('.ai textarea').fill('메모에 표 만들어 넣어 줘'); await p.keyboard.press('Enter'); const last = ed.locator('table').last().locator('td').last(); await wait(async () => (await ed.locator('table').count()) === 2 && (await last.innerText()).trim() === '1,500원', 'AI 의 식'); assert.equal(await last.evaluate((e) => e.querySelector('.calc-src').textContent), '=B2*C2*$D$2');
+    await p.getByRole('button', { name: '되돌리기', exact: true }).first().click(); await wait(async () => (await ed.locator('table').count()) === 1, '되돌림'); await p.getByLabel('대화창 닫기').click();
+  });
   await step('데이터베이스로 바꾸면 식 대신 답이 남음', async () => {
     await cell(1, 1).click(); await press('데이터베이스로 바꾸기'); const db = ed.locator('.db'); await db.waitFor(); const t = await db.locator('tbody').innerText(); assert.ok(t.includes('1,200') && !t.includes('='), t);
     await p.getByRole('button', { name: '되돌리기', exact: true }).click(); await db.waitFor({ state: 'detached' }); await reads(3, 1, '1,200');
@@ -77,6 +97,8 @@ try {
   if (process.env.SHOT) for (const dark of [0, 1]) { await p.evaluate((d) => { document.documentElement.dataset.theme = d ? 'dark' : 'light'; }, dark); await cell(3, 1).click(); await p.screenshot({ path: process.env.SHOT + '-pc' + dark + '.png' }); }
   await step('휴대폰에서 단추로', async () => {
     const t = await open(A, await make(), { hasTouch: true, isMobile: true, viewport: { width: 390, height: 760 } }); await t.paste(table([['물건', '값'], ['사과', '10'], ['배', '20']])); await t.cell(1, 1).tap(); await t.p.locator('.table-tools').getByRole('button', { name: '합계' }).tap(); await t.reads(3, 1, '30');
+    await t.paste(table([['물건', '값', '수', '금액'], ['사과', '10', '3', '']])); await t.cell(1, 3).tap(); await t.p.locator('.table-tools').getByRole('button', { name: '계산', exact: true }).tap(); await t.cell(1, 1).tap(); await t.p.keyboard.type('*'); await t.cell(1, 2).tap(); await wait(async () => /^=B2\*C2\s*30$/.test((await t.cell(1, 3).innerText()).trim()), '눌러서 주소 넣기'); if (process.env.SHOT) await t.p.screenshot({ path: process.env.SHOT + '-phone-cell.png' });
+    await t.paste(table([['물건', '값'], ['사과', '10'], ['배', '20']])); await t.cell(1, 1).tap(); await t.p.locator('.table-tools').getByRole('button', { name: '합계' }).tap(); await t.reads(3, 1, '30');
     await t.cell(3, 1).tap(); await wait(async () => (await t.cell(3, 1).innerText()).includes('=합계'), '눌러서 식 보기'); if (process.env.SHOT) await t.p.screenshot({ path: process.env.SHOT + '-phone.png' });
   });
   assert.deepEqual(pages.flatMap((x) => x.errors), []); console.log('CALC_OK');
