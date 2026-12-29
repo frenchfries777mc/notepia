@@ -29,7 +29,7 @@ function fresh() {
   c.sync = new NoteSync({ id, canEdit: true, rpc, local: true, kept: { state: Y.encodeStateAsUpdate(new Y.Doc()), ups: [], seq: 0, snap: 0 },
     store: { key: () => o.key(c.id), put: (...a) => make().then(() => o.put(...a)), save: (...a) => o.save(c.info, ...a) },
     channel: (n) => sb.channel('notepia:' + n, { config: { private: true, broadcast: { self: false } } }),
-    on: { status: (s) => { if (c.status) c.status(s); }, meta: () => reload(c), denied: () => lost(c, true), locked: () => lost(c), error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
+    on: { status: (s) => { if (c.status) c.status(s); }, meta: () => reload(c), comments: () => {}, denied: () => lost(c, true), locked: () => lost(c), error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
 
   const title = c.title = h('input', { class: 'title', maxlength: '200', placeholder: tr('제목 없음'), 'aria-label': tr('제목') });
   title.addEventListener('input', () => { clearTimeout(c.nameT); c.named = rename(c, title.value); c.nameT = setTimeout(() => sendName(c), 500); });

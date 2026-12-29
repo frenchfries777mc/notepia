@@ -82,5 +82,16 @@ try {
     const now = await read(id); assert.ok(now[0].endsWith('앞 고침') && now[2] === 'P:뒤 고침' && now.length >= 80, now.slice(0, 3).join());
     const big = Math.max(...f.aiCalls.map((r) => Buffer.byteLength(JSON.stringify(r)))); console.log('   가장 큰 요청', big); assert.ok(big < 38000, '서버가 받는 크기를 넘음: ' + big);
   });
+  await step('손글씨, 녹음, 칸 식이 있는 열지 않은 메모도 읽고 고치고, 손대지 않은 것은 그대로', async () => {
+    const id = await make('섞인 메모', ['글 하나']); await p.evaluate(() => { const e = document.querySelector('.tiptap').editor, cell = (type, text) => ({ type, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }); e.commands.insertContentAt(e.state.doc.content.size, [
+      { type: 'drawing', attrs: { w: 720, h: 360 }, content: [{ type: 'stroke', attrs: { s: 'p0,35,0:AAAA' } }] }, { type: 'attachment', attrs: { path: 'x/녹음.webm', name: '녹음.webm', bytes: 10, secs: 65 } },
+      { type: 'table', content: [{ type: 'tableRow', content: [cell('tableHeader', '값'), cell('tableHeader', '셈')] }, { type: 'tableRow', content: [cell('tableCell', '4'), cell('tableCell', '=A2*3')] }] }, { type: 'paragraph', content: [{ type: 'text', text: '끝 글' }] }]); }); await saved();
+    const doc = () => p.evaluate(() => document.querySelector('.tiptap').editor.getJSON().content), keep = (d) => d.filter((n) => ['drawing', 'attachment', 'table'].includes(n.type)), was = keep(await doc()); assert.equal(was.length, 3); await go(desk); let k, looked = '';
+    await ask('섞인 메모 끝 글 고쳐 줘', (r) => { k = num(r, '섞인 메모'); if (!r.prompt.includes('# open ')) return `<look>open ${k}</look>`; looked = r.prompt; return `<edit at="${k}#${new RegExp('#(\\d+)⟧\\n끝 글').exec(r.prompt)[1]}">끝 고침</edit>\n고쳤어요.`; });
+    assert.ok(looked.includes('[그림: 손글씨]') && looked.includes('[파일: 녹음.webm]') && /=A2\\?\*3/.test(looked), looked.slice(-900)); assert.match(looked, /Files: .*"손글씨"/);
+    await go(id); const now = await doc(); assert.deepEqual(keep(now), was); assert.ok(JSON.stringify(now).includes('끝 고침') && !JSON.stringify(now).includes('끝 글'));
+    await go(desk); await ask('섞인 메모 표 4를 5로', (r) => { k = num(r, '섞인 메모'); if (!r.prompt.includes('# open ')) return `<look>open ${k}</look>`; const [, at, md] = new RegExp('#(\\d+)⟧\\n(\\| 값[^⟦]*)').exec(r.prompt); return `<edit at="${k}#${at}">${md.trim().replace('| 4 ', '| 5 ')}</edit>\n고쳤어요.`; });
+    await go(id); const cells = JSON.stringify(keep(await doc())); assert.ok(cells.includes('"5"') && cells.includes('"=A2*3"'), cells);   // 본 그대로 돌려준 식이 깨지지 않는다
+  });
   assert.deepEqual(p.errors, []); assert.deepEqual(q.errors, []); console.log('OTHER_OK');
 } catch (e) { console.error(e, p.errors); await p.screenshot({ path: '/tmp/other.png' }).catch(() => {}); process.exitCode = 1; } finally { await b.close(); await f.stop(); }
