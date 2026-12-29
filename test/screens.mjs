@@ -60,6 +60,7 @@ async function walk(code) {
   await p.evaluate(() => { location.hash = '#/apps'; }); await p.locator('.cx-tabs').waitFor(); await look(p, 'connectors');
   await p.evaluate(() => { location.hash = '#/apps/mine'; }); await p.waitForTimeout(300); await look(p, 'my-apps');
   await p.evaluate(() => { location.hash = '#/trash'; }); await p.waitForTimeout(400); await look(p, 'trash');
+  await p.evaluate(() => { location.hash = '#/map'; }); await p.locator('.map-note.mid').waitFor(); await p.waitForTimeout(400); await look(p, 'map');
   await p.setViewportSize({ width: 375, height: 740 }); await p.goto(f.url); await p.waitForTimeout(400); await look(p, 'phone-list');
   await p.locator('.note').first().click(); await p.locator('.title').waitFor(); await p.waitForTimeout(400); await look(p, 'phone-note');
   for (const page of ['mcp', 'privacy', 'developers']) {
