@@ -536,5 +536,18 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Não foi possível obter a página. Verifique a conexão.",
  "출처": "Fonte",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Não foi possível carregar a fonte. Verifique a conexão.",
- "사진을 볼 수 없어요": "Não é possível mostrar a foto"
+ "사진을 볼 수 없어요": "Não é possível mostrar a foto",
+ "그 댓글이 지워졌어요.": "Esse comentário foi excluído.",
+ "한 메모에는 댓글을 1,000개까지 남길 수 있어요.": "Uma nota pode ter até 1.000 comentários.",
+ "댓글": "Comentário",
+ "답글": "Responder",
+ "고침": "editado",
+ "고치기": "Editar",
+ "댓글 지우기": "Excluir comentário",
+ "답글도 함께 지워지고 되돌릴 수 없어요.": "As respostas também serão excluídas, e não é possível desfazer.",
+ "다시 열기|댓글": "Reabrir",
+ "해결": "Resolver",
+ "해결했어요.": "Resolvido.",
+ "답글 {0}개": "{0} {0|resposta|respostas}",
+ "해결한 댓글 {0}개": "{0} {0|comentário resolvido|comentários resolvidos}"
 }

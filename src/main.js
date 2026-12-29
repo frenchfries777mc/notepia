@@ -15,6 +15,7 @@ import { Locks, Lease, lockView, passwordBox, fingerBox, dropFinger, canFinger, 
 import { Bodies, matcher, cut, jump, plain } from './search.js';
 import { setNotes, forgetNames } from './notelink.js';
 import { History } from './history.js';
+import { Comments } from './comments.js';
 import { exportBox } from './export.js';
 import { Connector } from './connect.js';
 import { Trash } from './trash.js';
@@ -187,7 +188,7 @@ async function putAway(c, send, hold) {
   if (c.lease) c.lease.stop();
   if (!c.key) bodies.keep(c.id, (state.notes.find((n) => n.id === c.id) || {}).updated_at, c.editor.getJSON()); jump(null, null);
   c.panel.close(); clearTimeout(c.nameT); const named = c.saveName && c.saveName();
-  if (c.history) c.history.close();
+  if (c.history) c.history.close(); if (c.comments) c.comments.close();
   c.editor.destroy(); await c.sync.close(send).catch(() => {});
   if (c.key && !hold) { await named; await rpc('relock', { p_note: c.id }).catch(() => {}); }   // 못 닫아도 3분 뒤에는 서버가 닫는다
 }
@@ -263,7 +264,7 @@ async function route(pass) {
     const c = { id, info, canEdit, key };
     sync = c.sync = new NoteSync({ id, canEdit, rpc, kept, ups, local: info.local, store: o && { key: () => o.key(c.id), put: (...a) => o.put(...a), save: (...a) => o.save(c.info, ...a) },
       channel: (n) => sb.channel('notepia:' + n, { config: { private: true, broadcast: { self: false } } }),
-      on: { status: (s) => c.status && c.status(s), meta: () => reload(c), denied: () => denied(c), locked: () => (c.sync && state.cur === c ? shutNote(c) : null),
+      on: { status: (s) => c.status && c.status(s), meta: () => reload(c), comments: () => c.comments && c.comments.load(), denied: () => denied(c), locked: () => (c.sync && state.cur === c ? shutNote(c) : null),
         error: (e) => { say(e); if (c.editor) c.editor.setEditable(false); } } });
     await sync.open();
     if (turn !== state.opening) { sync.close(); return; }
@@ -295,7 +296,7 @@ async function reload(c, first) {
     const may = !!state.user && info.role !== 'view', able = may && !info.trashed;   // 휴지통에 있어도 주인이 쓰던 글은 올라간다
     if (!may && c.canEdit && c.sync.dirty) { denied(c); return; }
     if (able !== c.canEdit) { c.stale = true; toast(info.trashed ? tr('휴지통으로 옮긴 메모예요.') : able ? tr('이제 편집할 수 있어요.') : tr('이제 읽기만 할 수 있어요.')); route(); refresh(); return; }
-    c.info = info; c.drawInfo(); if (first && c.history && !c.history.began) c.history.at = info.updated_at; if (!first) refresh();
+    c.info = info; c.drawInfo(); if (c.comments && !first) c.comments.load(); if (first && c.history && !c.history.began) c.history.at = info.updated_at; if (!first) refresh();
   } catch (e) { if (state.cur !== c) return; if (e.code === 'notepia_not_found') denied(c); else if (e.code === 'notepia_locked') shutNote(c); }
 }
 // 제목은 쓰는 대로 기기에 적고, 잠깐 멈추면 올린다
@@ -319,6 +320,7 @@ function show(c) {
   };
   c.status(c.sync.state);
   const people = h('div', { class: 'people', 'aria-label': tr('함께 보는 사람') }), tag = h('span', { class: 'tag' });
+  const remarks = state.user && !info.trashed && h('button', { type: 'button', class: 'ghost cm-btn', title: tr('댓글'), hidden: true });
   const share = info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', onclick: () => shareBox(c) }, icon('share'), h('span', { class: 'wide-only' }, tr('공유')));
   const listed = state.notes.some((n) => n.id === c.id), lock = state.user && locks.on && listed && !info.trashed && h('button', { type: 'button', class: 'ghost lock-btn', 'aria-label': tr('메모 잠금'), title: tr('메모 잠금'), onclick: () => lockMenu(c, lock) }, icon('lock'));
   c.drawInfo = () => {
@@ -388,7 +390,7 @@ function show(c) {
     h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
       h('button', { type: 'button', class: 'ghost ai-btn', 'aria-label': 'AI', onclick: () => c.panel.toggle() }, icon('ai')),
       h('button', { type: 'button', class: 'ghost', 'aria-label': tr('내보내기'), title: tr('내보내기'), onclick: () => exportBox({ editor: c.editor, title: title.value }) }, icon('export')),
-      lock, share,
+      remarks, lock, share,
       info.role === 'owner' && !info.trashed && h('button', { type: 'button', class: 'ghost', 'aria-label': tr('메모 지우기, 휴지통'), title: tr('지우기'), 'aria-haspopup': 'menu', onclick: (e) => trashMenu(c, e.currentTarget) }, icon('trash')),
       state.user && ['view', 'edit'].includes(info.role) && state.notes.some((n) => n.id === c.id) && h('button', { type: 'button', class: 'ghost', onclick: async () => { if (await confirmBox(tr('메모에서 나가기'), tr('다시 보려면 초대받아야 해요.'), tr('나가기'))) rpc('remove', { p_note: c.id, p_user: state.user.id }).then(() => { location.hash = ''; refresh(); }, say); } }, tr('나가기'))),
     ...(info.trashed ? [h('div', { class: 'notice' }, h('button', { type: 'button', onclick: async () => { if (await trash.restore(c.id) && state.cur === c) { c.stale = true; route(); } } }, tr('되살리기')), h('button', { type: 'button', onclick: () => trash.erase(c.id) }, tr('완전히 지우기')))] : []),
@@ -402,6 +404,10 @@ function show(c) {
   c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, setTitle, who: state.name, onNote: refresh, secret: !!c.key });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), tr('물어보기')));   // 눌러도 고른 글이 풀리지 않는다
+  if (remarks) {
+    const offer = h('button', { type: 'button', ...tap(() => c.comments.start()) }, icon('comment'), tr('댓글')); bubble.append(offer);
+    c.comments = new Comments({ editor: c.editor, rpc, say, note: () => (c.info.local ? null : c.id), role: () => c.info.role, when, button: remarks, offer }); c.comments.load();
+  }
   if (canEdit) c.history = new History({ id: c.id, editor: c.editor, sync: c.sync, rpc: (name, args) => (c.info.local ? Promise.reject(new ApiError('net', tr('아직 저장되지 않은 메모예요.'))) : rpc(name, { ...args, p_note: c.id })), at: info.updated_at, title: () => title.value, setTitle });
   if (canEdit) drawTools(c.editor, tools, act);
   c.drawInfo(); drawPeople();
@@ -507,7 +513,7 @@ async function onSession(session) {
 // 기기에서 만든 메모가 서버의 번호를 받으면, 열어 둔 채로 번호만 바꾼다
 function moved(from, id) {
   const c = state.cur; if (!c || c.id !== from) return;
-  c.id = id; c.info = { ...c.info, id, local: false }; c.sync.move(id); c.panel.move(id); if (c.history) c.history.id = id; c.drawInfo();
+  c.id = id; c.info = { ...c.info, id, local: false }; c.sync.move(id); c.panel.move(id); if (c.history) c.history.id = id; c.drawInfo(); if (c.comments) c.comments.load();
   if (idFromHash() === from) history.replaceState(null, '', '#/n/' + id);
 }
 window.addEventListener('hashchange', route);
@@ -516,9 +522,9 @@ const resting = (c) => off && off.solid && c.sync.safe && (c.sync.state === 'off
 window.addEventListener('beforeunload', (e) => { const c = state.cur; if (c && (c.sync.dirty || c.saveName)) { c.sync.flush(); if (c.saveName) c.saveName(); if (!resting(c)) e.preventDefault(); } });
 beforeClose(() => { const c = state.cur; if (!c || !(c.sync.dirty || c.saveName) || resting(c)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast(tr('Google 로그인을 마치지 못했어요. 다시 해 주세요.')); else if (loginDlg) loginDlg.close(); }).catch(console.error);
-const idle = () => { const c = state.cur; return !document.querySelector('dialog[open], .db-pop') && !state.shut && !(c && (c.key || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
+const idle = () => { const c = state.cur; return !document.querySelector('dialog[open], .db-pop') && !state.shut && !(c && (c.key || (c.comments && c.comments.drafts.size) || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') freshen(idle); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); if (state.cur && state.cur.comments) state.cur.comments.load(); } });
 window.addEventListener('online', () => { if (state.user) refresh(); freshen(idle); });
 setTimeout(() => freshen(idle), 8000);   // 연결이 느려 지난 버전으로 열렸으면 새 버전으로
 drawAccount(); drawList();

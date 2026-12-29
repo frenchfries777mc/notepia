@@ -536,5 +536,18 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Nie udało się pobrać strony. Sprawdź połączenie.",
  "출처": "Źródło",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Nie udało się wczytać czcionki. Sprawdź połączenie.",
- "사진을 볼 수 없어요": "Nie można pokazać zdjęcia"
+ "사진을 볼 수 없어요": "Nie można pokazać zdjęcia",
+ "그 댓글이 지워졌어요.": "Ten komentarz został usunięty.",
+ "한 메모에는 댓글을 1,000개까지 남길 수 있어요.": "Notatka może mieć do 1000 komentarzy.",
+ "댓글": "Komentarz",
+ "답글": "Odpowiedz",
+ "고침": "edytowano",
+ "고치기": "Edytuj",
+ "댓글 지우기": "Usuń komentarz",
+ "답글도 함께 지워지고 되돌릴 수 없어요.": "Odpowiedzi też zostaną usunięte i nie można tego cofnąć.",
+ "다시 열기|댓글": "Otwórz ponownie",
+ "해결": "Rozwiąż",
+ "해결했어요.": "Rozwiązano.",
+ "답글 {0}개": "Odpowiedzi: {0}",
+ "해결한 댓글 {0}개": "Rozwiązane komentarze: {0}"
 }

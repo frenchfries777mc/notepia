@@ -536,5 +536,18 @@
  "페이지를 가져오지 못했어요. 연결을 확인해 주세요.": "Couldn't get the page. Check your connection.",
  "출처": "Source",
  "글꼴을 불러오지 못했어요. 연결을 확인해 주세요.": "Couldn't load the font. Check your connection.",
- "사진을 볼 수 없어요": "This photo can't be shown"
+ "사진을 볼 수 없어요": "This photo can't be shown",
+ "그 댓글이 지워졌어요.": "That comment was deleted.",
+ "한 메모에는 댓글을 1,000개까지 남길 수 있어요.": "A note can have up to 1,000 comments.",
+ "댓글": "Comment",
+ "답글": "Reply",
+ "고침": "edited",
+ "고치기": "Edit",
+ "댓글 지우기": "Delete comment",
+ "답글도 함께 지워지고 되돌릴 수 없어요.": "Its replies are deleted too, and this can't be undone.",
+ "다시 열기|댓글": "Reopen",
+ "해결": "Resolve",
+ "해결했어요.": "Resolved.",
+ "답글 {0}개": "{0} {0|reply|replies}",
+ "해결한 댓글 {0}개": "{0} resolved {0|comment|comments}"
 }
