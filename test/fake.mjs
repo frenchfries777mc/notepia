@@ -98,6 +98,9 @@ export async function start() {
       if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
       if (q.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: { on: true, me: { left: opts.left ?? 0.8 } } });
       const b = q.postDataJSON(); aiCalls.push(b);
+      // 진짜 서버(ff-ai)의 한도 그대로. 여기서 봐주면 시험은 지나가고 실제로는 AI 가 통째로 멈춘다(2026-12-27 에 그랬다)
+      const no = b.task !== 'free.ask' ? null : q.postDataBuffer().length > 38000 ? [413, 'big'] : !b.prompt || !b.prompt.trim() || b.prompt.length > 30000 || (b.system || '').length > 6000 ? [400, 'bad'] : null;
+      if (no) { console.error('   AI 한도를 넘음', no[1], 'system', (b.system || '').length, 'prompt', b.prompt.length); return route.fulfill({ status: no[0], headers: cors, json: { error: no[1] } }); }
       const text = opts.ai ? await opts.ai(b) : '**답**이에요';
       if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });
       return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: text.match(/[\s\S]{1,12}/g).map((t) => 'data: ' + JSON.stringify({ t }) + '\n\n').join('') + 'data: ' + JSON.stringify({ done: 1, stop: opts.stop || 'end_turn', q: { left: 0.75 } }) + '\n\n' });

@@ -64,7 +64,7 @@ try {
     await ask('마지막 고쳐 줘', `<edit at="${n}">몰래</edit>\n고쳤어요.`); assert.ok(!(await t.innerText()).includes('몰래')); await c.getByText('읽지 못한 부분은').waitFor(); assert.ok(!(await last().innerText()).includes('고쳤어요'));
     let k = 0; await ask('앞뒤 고쳐 줘', (r) => { k++; if (k === 1) return '<edit at="2">앞 고침</edit><look>open 0:8</look>'; assert.ok(r.prompt.includes('<done>edit 2</done>') && r.prompt.includes(`⟦${n}⟧`)); return `<edit at="${n}">뒤 고침</edit>\n둘 다 고쳤어요.`; });
     const now = await blocks(); assert.equal(now[1], 'P:앞 고침'); assert.equal(now[n - 1], 'P:뒤 고침'); assert.equal(now.length, n);
-    k = 0; w.stop = 'max_tokens'; await ask('표 써 줘', (r) => { k++; if (k === 1) return '<edit at="1">첫 고침</edit><add after="1">| a | b |\n|---|---|\n| 1 | 2 |\n| 3'; w.stop = 'end_turn'; assert.ok(r.system.includes('inside a tag') && r.prompt.includes('| 1 | 2 |') && !r.prompt.includes('| 3')); return '<more>| 3 | 4 |</more>\n넣었어요.'; });
+    k = 0; w.stop = 'max_tokens'; await ask('표 써 줘', (r) => { k++; if (k === 1) return '<edit at="1">첫 고침</edit><add after="1">| a | b |\n|---|---|\n| 1 | 2 |\n| 3'; w.stop = 'end_turn'; assert.ok(r.prompt.includes('inside a tag') && r.prompt.includes('| 1 | 2 |') && !r.prompt.includes('| 3')); return '<more>| 3 | 4 |</more>\n넣었어요.'; });
     assert.equal((await blocks())[0], 'P:첫 고침'); assert.ok((await blocks())[1].startsWith('TABLE')); assert.equal(await t.locator('table tr').count(), 3); assert.equal(await t.locator('table').count(), 1);
     const big = Math.max(...f.aiCalls.map((r) => Buffer.byteLength(JSON.stringify(r)))); console.log('   가장 큰 요청', big); assert.ok(big < 38000, '서버가 받는 크기를 넘음: ' + big);
   });
