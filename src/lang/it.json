@@ -649,5 +649,10 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Resta attivo dopo la chiusura e apri con la scorciatoia",
  "단축키": "Scorciatoia",
  "컴퓨터를 켤 때 같이 켜기": "Avvia all’accensione del computer",
- "끝내기|앱": "Esci"
+ "끝내기|앱": "Esci",
+ "미리보기": "Anteprima",
+ "크게 보기": "Ingrandisci",
+ "실행": "Esegui",
+ "외부 내용 불러오기": "Carica contenuti esterni",
+ "웹 코드 미리보기 html web page code preview": "pagina web codice anteprima html web page code preview"
 }

@@ -107,6 +107,9 @@ const CHANGE = 'You can change the open note yourself, at once, with tags; the u
   'If the note is too long to see at once, change the part you see, then add the lookup tag for its next part (<look>open 0:2</look>); <done> lists the changes already kept, so do not repeat them. ';
 // 그래프는 메모에서만 그려진다
 const GRAPH = 'In a note, so only inside the tags that change it or <new>, a function graph is a code block with the language graph, one equation in x and y per line (no parameters): ```graph\ny = x^2\n```. Write one when the user asks for a graph, and keep the ones that are there. ';
+// HTML 은 메모에서 바로 실행돼 보인다(htmlview.js)
+const PAGE = 'In a note, so only inside the tags that change it or <new>, a code block with the language html is shown as a live page, scripts included. Write one when the user asks for HTML, a web page, a tool, a game, an animation, a simulation or a designed visual (such a request belongs in the note): one complete, compact document with inline CSS and JS, responsive, in the language of the user. ' +
+  'Libraries only from cdn.jsdelivr.net, unpkg.com or cdnjs.cloudflare.com; pictures only as CSS, SVG or emoji; no other outside addresses. Keep the page free of explanations of itself, and never repeat its code outside the tags. ';
 // 열지 않은 메모 고치기: 번호 앞에 메모 번호를 붙여 받는다. 적용은 other.js
 const OTHER = 'You can change the other notes in <notes> at once with the same tags. The blocks of a note you opened are numbered like ⟦3#2⟧ (note 3, block 2), and the tags take that number: <add after="3#2">, <add after="3#end">, <edit at="3#2">, <edit at="3#2-5">, <del at="3#2"/>, <rename note="3">new title</rename>. A number without # always means the open note. ' +
   'Do it only if the <message> asks for a change in that note, by its title or a description ("수학 메모에 이거 추가해 줘"); when it names no other note, it means the open note. ' +
@@ -167,7 +170,7 @@ const wanted = async (...a) => /^\W*yes\b/i.test(await said('Decide whether the 
 // 연 메모를 바꿔도 되는지. 지우는 일은 지워 달라고 했을 때만
 async function allowed(selected, ...a) {
   const t = await said('Decide what the LAST one asks the AI to do to the open note, read together with the earlier ones ("하나 더", "그것도"). ' +
-    'CHANGE: to add, write, continue, fix, reorganize, shorten, translate or retitle something, or to make content that belongs in the note ("회의 안건 써 줘", "표로 만들어 줘"). DELETE: to remove, clear or empty something, or to clean up in a way that drops parts ("지워 줘", "중복 없애 줘", "필요 없는 거 정리해 줘"). NO: only a question, an explanation, an answer or a summary for themselves. ' +
+    'CHANGE: to add, write, continue, fix, reorganize, shorten, translate or retitle something, or to make content that belongs in the note ("회의 안건 써 줘", "표로 만들어 줘", a web page, tool or game such as "타이머 만들어 줘"). DELETE: to remove, clear or empty something, or to clean up in a way that drops parts ("지워 줘", "중복 없애 줘", "필요 없는 거 정리해 줘"). NO: only a question, an explanation, an answer or a summary for themselves. ' +
     (selected ? 'They have selected part of the note, so short words such as "더 짧게" or "영어로" are about that text and mean CHANGE. ' : '') + 'Answer with CHANGE, DELETE, both words, or NO. ', ...a);
   if (/^\W*no\b/i.test(t)) return { change: false, del: false };
   return { change: /\b(CHANGE|DELETE)\b/i.test(t), del: /\bDELETE\b/i.test(t) };
@@ -199,7 +202,7 @@ export function buildPrompt({ request, selection, note, title, history, can, blo
     (title ? 'Note title: ' + safe(title).slice(0, 200) + '\n' : '') + (files ? 'Files in the open note: ' + clip(safe(files), 1200).text + '\n' : '');
   // system 에는 6,000자까지만 들어가서, 쓰는 방법(새 메모, 표의 식, 그래프, 데이터베이스, 이어 쓰기)은 prompt 맨 앞의 <guide> 로 보낸다.
   // 지시를 더하면 test/prompt.mjs 로 한도를 확인한다. ⟦번호⟧ 가 든 글은 <guide> 에 두지 않는다(ask 의 see 가 본 덩어리로 센다)
-  const guide = '<guide>\n' + NEW + CALC + GRAPH + DATABASE + (index && last ? LAST : '') + ({ new: MORE, op: MORE_OP, rest: MORE_REST }[more] || '') + '\n</guide>\n';
+  const guide = '<guide>\n' + NEW + CALC + GRAPH + PAGE + DATABASE + (index && last ? LAST : '') + ({ new: MORE, op: MORE_OP, rest: MORE_REST }[more] || '') + '\n</guide>\n';
   const tail = end(req); let room = PROMPT_BYTES - 600 - less - bytes(tail) - bytes(guide) - bytes(req) - bytes(head);
   const wrote = !draft ? '' : '<draft>\n' + clip('Headings so far: ' + safe((draft.text.match(/^#{1,4} .*/gm) || []).join(' / ')), 1500).text + '\n…\n' + safe(draft.text.slice(-1200)) + '\n</draft>\n'; room -= bytes(wrote);
   const kept = !done.length ? '' : '<done>' + clip(done.map((o) => { const k = o.note ? o.note + '#' : ''; return o.k === 'rename' ? 'rename' + (k && ' note ' + o.note) : o.k + ' ' + (o.k === 'add' ? 'after ' + k + o.after : Array.isArray(o.at) ? k + [...new Set(o.at)].join('-') : 'selection'); }).join('; '), 1500).text + '</done>\n'; room -= bytes(kept);

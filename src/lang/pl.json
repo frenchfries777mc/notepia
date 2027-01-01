@@ -649,5 +649,10 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Działaj po zamknięciu okna i otwieraj skrótem",
  "단축키": "Skrót",
  "컴퓨터를 켤 때 같이 켜기": "Uruchamiaj razem z komputerem",
- "끝내기|앱": "Zakończ"
+ "끝내기|앱": "Zakończ",
+ "미리보기": "Podgląd",
+ "크게 보기": "Powiększ",
+ "실행": "Uruchom",
+ "외부 내용 불러오기": "Wczytaj treści zewnętrzne",
+ "웹 코드 미리보기 html web page code preview": "strona internetowa kod podgląd html web page code preview"
 }
