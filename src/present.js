@@ -7,6 +7,7 @@ import { tr, lang } from './i18n.js';
 import { h, icon, toast } from './dom.js';
 import { Follow, tongue } from './follow.js';
 import { listen, whyNot } from './hear.js';
+import { isHtml } from './htmlview.js';
 
 const key = new PluginKey('present'), HANDS_OFF = 4000;
 const join = (list) => { const out = []; for (const r of [...list].sort((a, b) => a.from - b.from)) { const last = out[out.length - 1]; if (last && r.from <= last.to) last.to = Math.max(last.to, r.to); else out.push({ ...r }); } return out; };
@@ -23,10 +24,10 @@ export class Presenter {
     const on = !!this.on, label = on ? tr('발표 끝내기') : tr('발표 시작'); this.word.textContent = label; this.button.replaceChildren(on ? this.dot : icon('present'), this.word);
     this.button.setAttribute('aria-pressed', String(on)); this.button.setAttribute('aria-label', label); this.button.title = label; this.dot.style.transform = '';
   }
-  // 읽을 글: 제목과 본문의 모든 글
+  // 읽을 글: 제목과 본문의 모든 글. 미리보기 뒤에 숨은 HTML 코드는 뺀다
   parts() {
     const out = [{ text: this.title.value, at: null, block: -1 }]; let block = 0;
-    this.editor.state.doc.descendants((n, pos) => { if (n.isTextblock) block = pos + 1; if (n.isText) out.push({ text: n.text, at: pos, block }); });
+    this.editor.state.doc.descendants((n, pos) => { if (n.type.name === 'codeBlock' && isHtml(n.attrs.language)) return false; if (n.isTextblock) block = pos + 1; if (n.isText) out.push({ text: n.text, at: pos, block }); return true; });
     return out;
   }
   start() {

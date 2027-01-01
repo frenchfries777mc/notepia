@@ -43,6 +43,7 @@
 "p.s3": "<b>GitHub Pages:</b> entrega os arquivos web do app.",
 "p.s4": "<b>Anthropic:</b> quando você pergunta algo ao Taloric ou pede que ele leia uma foto, são enviados sua pergunta e o conteúdo de notas e arquivos necessário para responder. Se você não usa o Taloric, nada é enviado. O uso é contado com um valor de conta que não mostra quem você é, e o conteúdo não fica no registro de uso.",
 "p.s5": "<b>Pessoas com quem você compartilha:</b> os convidados veem a nota compartilhada, e qualquer pessoa com o endereço vê uma nota pública. Só os convidados e quem pode editar veem os comentários.",
+"p.s6": "<b>Prévias de HTML:</b> quando o HTML de uma nota usa bibliotecas ou fontes públicas, os serviços que as hospedam recebem o endereço IP do seu dispositivo. Outros endereços só são acessados quando você toca em “[[외부 내용 불러오기]]”.",
 "p.h4": "Apps conectados e IA (MCP)",
 "p.a1": "Um app conectado, como o Claude, pode buscar, ler e alterar as notas que você consegue abrir, dentro da permissão concedida. Um app de IA com permissão para editar também pode mover suas próprias notas para a lixeira. Só você pode excluí-las para sempre. Ele não vê notas bloqueadas nem altera o compartilhamento. O que o app recebe segue a política do próprio app. O Notepia recebe só o necessário para responder aos pedidos do app, não a sua conversa com a IA. O conteúdo das notas não é gravado nos registros do servidor.",
 "p.a2": "Você pode desconectar um app a qualquer momento em “[[커넥터]]” &gt; “[[연결된 앱]]”. Ele perde na hora o acesso às suas notas.",

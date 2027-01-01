@@ -37,6 +37,10 @@ try {
     const long = Array.from({ length: 40 }, (_, i) => '문단 ' + String.fromCharCode(44032 + i * 588 % 11172, 44060 + i * 300) + ' 이야기'); await make(p, '긴 글', [...long, '마지막으로 호랑이는 줄무늬가 있습니다.']); await p.locator('.scroll').evaluate((e) => { e.scrollTop = 0; }); await btn(p).click(); await p.evaluate(() => sr.say('마지막으로 호랑이는 줄무늬가 있습니다', true));
     await wait(async () => p.locator('.scroll').evaluate((e) => e.scrollTop > 300), '스크롤'); assert.ok(await p.locator('main .tiptap p').last().isVisible()); await btn(p, '발표 끝내기').click();
   });
+  await step('미리보기 뒤에 숨은 HTML 코드는 읽을 글이 아님', async () => {
+    await make(p, 'HTML', ['']); await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '<div><p>숨은 코드 속의 글입니다</p></div>'); document.querySelector('main .tiptap').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+    await wait(async () => p.locator('main .tiptap').evaluate((e) => e.textContent.includes('숨은 코드')), '붙여넣기'); await btn(p).click(); await p.evaluate(() => sr.say('숨은 코드 속의 글입니다', true)); assert.equal(await p.locator('.talk-read').count(), 0); await btn(p, '발표 끝내기').click();
+  });
   const sent = []; let reply = () => ({ json: { text: '' } }); const ears = (ctx) => ctx.route('**/listen?**', async (r) => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }); sent.push({ lang: new URL(r.request().url()).searchParams.get('lang'), b: r.request().postDataBuffer() }); await new Promise((ok) => setTimeout(ok, 150)); return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, ...reply(sent.length) }); });
   await step('아이폰: 말할 때만 소리를 보내고, 알아들은 데까지 초록색', async () => {
     const z = await f.open(b, A, { ...PHONE, ...MIC }), q = z.page; await ears(z.ctx); await q.goto(f.url + '#/n/' + note); await q.locator('main .tiptap p').nth(2).waitFor(); reply = (k) => ({ json: { text: k === 1 ? '안녕하세요' : k === 2 ? '안녕하세요 저는 김민수입니다' : '오늘은 토마토를' } });
@@ -51,5 +55,5 @@ try {
     const z = await f.open(b, A, MIC), q = z.page; await z.ctx.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => this.onerror({ error: 'network' }), 50); } abort() {} }; }); await ears(z.ctx); reply = () => ({ json: { text: '안녕하세요 저는' } }); await q.goto(f.url + '#/n/' + note); await btn(q).click(); await wait(async () => (await green(q))[0].includes('저는'), '서버로'); await z.ctx.close();
     const y = await f.open(b, A, {}), o = y.page; await y.ctx.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => this.onerror({ error: 'not-allowed' }), 50); } abort() {} }; }); await o.goto(f.url + '#/n/' + note); await btn(o).click(); await o.getByText('마이크를 쓸 수 없어요').waitFor(); await btn(o).waitFor(); await y.ctx.close();
   });
-  assert.deepEqual(p.errors, []);
+  assert.deepEqual(p.errors.filter((e) => !/sandboxed/.test(e)), []);   // 미리보기 틀 안에서 나는 것
 } finally { await b.close(); await f.stop(); }

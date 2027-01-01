@@ -655,5 +655,10 @@
 "읽을 글이 없어요.": "There's no text to read.",
 "이 기기에서 발표하려면 로그인해 주세요.": "Log in to present on this device.",
 "오늘 쓸 수 있는 음성 인식을 다 썼어요.": "Today's speech recognition is used up.",
-"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "Speech recognition isn't working. Check your connection and start again."
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "Speech recognition isn't working. Check your connection and start again.",
+ "미리보기": "Preview",
+ "크게 보기": "Open large",
+ "실행": "Run",
+ "외부 내용 불러오기": "Load outside content",
+ "웹 코드 미리보기 html web page code preview": "html web page code preview"
 }

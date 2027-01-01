@@ -655,5 +655,10 @@
 "읽을 글이 없어요.": "Não há texto para ler.",
 "이 기기에서 발표하려면 로그인해 주세요.": "Entre na conta para apresentar neste dispositivo.",
 "오늘 쓸 수 있는 음성 인식을 다 썼어요.": "O reconhecimento de voz de hoje acabou.",
-"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "O reconhecimento de voz não está funcionando. Verifique a conexão e comece de novo."
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "O reconhecimento de voz não está funcionando. Verifique a conexão e comece de novo.",
+ "미리보기": "Prévia",
+ "크게 보기": "Ver em tamanho grande",
+ "실행": "Executar",
+ "외부 내용 불러오기": "Carregar conteúdo externo",
+ "웹 코드 미리보기 html web page code preview": "página web código prévia html web page code preview"
 }

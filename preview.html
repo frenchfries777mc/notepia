@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob: https:; style-src 'unsafe-inline' data: blob: https:; font-src data: blob: https:; img-src data: blob: https:; media-src data: blob: https:; connect-src data: blob: https: wss:; worker-src blob:; frame-src https:; form-action 'none'; base-uri 'none'">
+<script>
+// 메모 속 HTML 을 그리는 빈 화면(src/htmlview.js 가 연다). 남이 쓴 코드가 도는 곳이라 메모 앱과 다른 주소(github.io)에서, 저장소도 로그인도 없는 가둔 틀 안에서만 움직인다.
+(() => {
+  if (self.origin !== 'null' || parent === self) return;   // 가두지 않은 창에서는 아무것도 그리지 않는다
+  // 많이 쓰는 라이브러리와 글꼴만 바로 받는다. 나머지 바깥 주소는 보는 사람이 눌러야 연다
+  const CDN = 'https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://cdn.tailwindcss.com https://esm.sh https://code.jquery.com https://ajax.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com https://cdn.plot.ly https://d3js.org';
+  const LIMIT = `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data: blob: ${CDN}; style-src 'unsafe-inline' data: blob: ${CDN}; font-src data: blob: ${CDN}; img-src data: blob: ${CDN}; media-src data: blob:; connect-src data: blob: ${CDN}; worker-src blob:; frame-src 'none'`;
+  const setup = () => {
+    const up = parent.postMessage.bind(parent), say = (m) => up(m, '*'), root = document.documentElement;
+    // 가둔 틀에서는 localStorage 가 오류를 내서 페이지가 멈춘다. 닫으면 사라지는 것으로 대신한다
+    for (const name of ['localStorage', 'sessionStorage']) {
+      const box = new Map(), api = { getItem: (k) => box.get(String(k)) ?? null, setItem: (k, v) => { box.set(String(k), String(v)); }, removeItem: (k) => { box.delete(String(k)); }, clear: () => box.clear(), key: (i) => [...box.keys()][i] ?? null, get length() { return box.size; } };
+      Object.defineProperty(window, name, { configurable: true, value: new Proxy(api, { get: (t, k) => (k in t || typeof k !== 'string' ? t[k] : box.get(k)), set: (t, k, v) => { box.set(String(k), String(v)); return true; }, deleteProperty: (t, k) => { box.delete(String(k)); return true; } }) });
+    }
+    let note;   // alert 도 막혀 있어서 화면 아래에 보여 준다
+    window.alert = (t) => { clearTimeout(note && note.t); if (!note) { note = document.createElement('div'); note.style.cssText = 'all:initial;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:80%;padding:8px 16px;border-radius:5px;background:#1a1a1a;color:#fff;font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap;z-index:2147483647'; } note.textContent = String(t); (document.body || root).append(note); note.t = setTimeout(() => note.remove(), 4000); };
+    document.addEventListener('securitypolicyviolation', (e) => { if (/^(https?|wss?)/.test(e.blockedURI) && !/^(form-action|base-uri)/.test(e.effectiveDirective)) say({ np: 'blocked' }); });
+    window.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a[href]'), to = a && a.getAttribute('href').trim(); if (!a || e.defaultPrevented || /^(#|javascript:|blob:|data:)/i.test(to)) return;
+      e.preventDefault(); if (/^(https?:|mailto:|tel:|\/\/)/i.test(to)) say({ np: 'open', url: new URL(to, 'https://x').href });
+    });
+    const size = () => say({ np: 'size', h: root.scrollHeight > innerHeight ? root.scrollHeight : Math.ceil(root.getBoundingClientRect().height) });
+    document.addEventListener('DOMContentLoaded', () => { const see = new ResizeObserver(size); see.observe(root); if (document.body) see.observe(document.body); size(); });
+    window.addEventListener('load', () => { size(); setTimeout(() => say({ np: 'ok' }), 300); });
+  };
+  addEventListener('message', (e) => {
+    if (e.source !== parent || !e.data || typeof e.data.html !== 'string') return;
+    const { html, wide } = e.data, top = /^\s*<!doctype[^>]*>/i.exec(html), lead = top ? top[0] : '<!doctype html>';
+    document.open();
+    document.write(lead + '<meta charset="utf-8"><meta name="referrer" content="no-referrer">' + (wide ? '' : '<meta http-equiv="Content-Security-Policy" content="' + LIMIT + '">') + '<script>(' + setup + ')()<' + '/script>' + html.slice(top ? lead.length : 0));
+    document.close();
+  });
+  parent.postMessage({ np: 'ready' }, '*');
+})();
+</script>
+</head>
+<body></body>
+</html>
