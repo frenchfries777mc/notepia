@@ -37,11 +37,14 @@ export function readMarkdown(src) {
 
 // ---------- 노션 HTML ----------
 // → { title, root, rows(속성이 있어 데이터베이스의 한 줄인지) } 또는 노션 것이 아니면 보통 웹 문서로
-export function readHtml(src) {
+// heads: 데이터베이스의 줄이면 그 표의 열 이름들. 표에 있는 속성은 글에 다시 적지 않고, 속성에 붙은 사진과 파일은 글로 옮긴다
+export function readHtml(src, heads) {
   const doc = parseHtml(src), body = doc.querySelector('.page-body'), root = doc.createElement('div'), h1 = doc.querySelector('.page-title, header h1');
   const title = squash((h1 && h1.textContent) || (doc.querySelector('title') || {}).textContent);
-  const props = [...doc.querySelectorAll('table.properties tr')].map((r) => [squash(r.cells[0] && r.cells[0].textContent), r.cells[1] ? cellText(r.cells[1]) : '']).filter(([k, v]) => k && v);
+  const trs = [...doc.querySelectorAll('table.properties tr')], hung = heads ? trs.flatMap((r) => [...(r.cells[1] ? r.cells[1].querySelectorAll('img, a[href]') : [])].filter((e) => e.localName === 'img' ? !e.closest('.user, .icon') : !e.querySelector('img') && !/^[a-z][\w+.-]*:|\.html$/i.test(e.getAttribute('href')))) : [];
+  const props = trs.map((r) => [squash(r.cells[0] && r.cells[0].textContent), r.cells[1] ? cellText(r.cells[1]) : '']).filter(([k, v]) => k && v && !(heads && heads.includes(k)));
   if (props.length) { const p = doc.createElement('p'); props.forEach(([k, v], i) => p.append(...(i ? [doc.createElement('br')] : []), k + ': ' + v)); root.append(p); }
+  for (const e of hung) { const p = doc.createElement('p'); p.append(e); root.append(p); }
   const about = doc.querySelector('.page-description'); if (about && squash(about.textContent)) { const p = doc.createElement('p'); p.append(...about.childNodes); root.append(p); }
   if (body) { root.append(...body.childNodes); for (const t of doc.querySelectorAll('table.collection-content')) root.append(t); newlines(root); } else { const first = doc.body.querySelector('h1'); if (first && squash(first.textContent) === title) first.remove(); root.append(...doc.body.childNodes); }
   return { title, root, notion: !!body, row: !!doc.querySelector('table.properties'), bare: !!body && !squash(root.textContent.slice(props.length ? root.firstChild.textContent.length : 0)) && !root.querySelector('img, table, a, hr, figure') };
@@ -67,7 +70,7 @@ export function readCollection(table) {
 const UP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻', n: 'ⁿ', i: 'ⁱ' }, DOWN = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', '+': '₊', '-': '₋' };
 const JUNK = 'script, style, template, noscript, iframe, object, embed, canvas, button, select, textarea, link, meta, nav, svg, .table_of_contents, .page-header-icon, .page-cover-image, .property-icon, colgroup';
 const KEEP = ['href', 'colspan', 'rowspan', 'start'];
-// ctx.link(주소) → { href } 다른 메모나 웹, { file, name } 묶음 속 파일, { nodes } 데이터베이스, null 이면 글만 남긴다. ctx.wiki(이름) 도 같다. ctx.rows(주소들): 데이터베이스 줄에 딸린 메모 링크들
+// ctx.link(주소) → { href } 다른 메모나 웹, { file, name } 묶음 속 파일, { nodes } 데이터베이스, null 이면 글만 남긴다. ctx.wiki(이름) 도 같다. ctx.rows(주소들, 데이터베이스, 열 이름들): 줄에 본문을 잇고, 이을 수 없는 줄의 메모 링크 [주소, 이름]들을 준다
 export function toNodes(root, ctx, schema) {
   const doc = root.ownerDocument, mine = new WeakSet(), all = (q) => [...root.querySelectorAll(q)], live = (e) => root.contains(e);
   const make = (tag, attrs, ...kids) => { const e = doc.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); mine.add(e); return e; };
@@ -91,10 +94,10 @@ export function toNodes(root, ctx, schema) {
   // 데이터베이스
   for (const t of all('table.collection-content')) {
     const g = readCollection(t), name = t.previousElementSibling && t.previousElementSibling.matches('.collection-title') ? t.previousElementSibling : null, title = name ? squash(name.textContent) : '';
-    if (name) name.remove(); t.replaceWith(database(gridToDatabase(title, g.head, g.body, g.types)), ...list(ctx.rows(g.links)));
+    if (name) name.remove(); const json = gridToDatabase(title, g.head, g.body, g.types), left = ctx.rows(g.links, json, g.head); t.replaceWith(database(json), ...list(left));
   }
   function database(json) { return make('div', { 'data-database': JSON.stringify(json) }); }
-  function list(ids) { return ids.length ? [make('ul', {}, ...ids.map((href) => make('li', {}, make('p', {}, make('a', { href }, '-')))))] : []; }
+  function list(ids) { return ids.length ? [make('ul', {}, ...ids.map(([href, name]) => make('li', {}, make('p', {}, make('a', { href }, name || '-')))))] : []; }
 
   // 노션과 웹의 감싸개
   all('div').forEach((d) => { if (!mine.has(d) && (d.matches('.indented') || /display:\s*contents/.test(d.getAttribute('style') || ''))) d.replaceWith(...d.childNodes); });
