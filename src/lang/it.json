@@ -660,5 +660,11 @@
  "크게 보기": "Ingrandisci",
  "실행": "Esegui",
  "외부 내용 불러오기": "Carica contenuti esterni",
- "웹 코드 미리보기 html web page code preview": "pagina web codice anteprima html web page code preview"
+ "웹 코드 미리보기 html web page code preview": "pagina web codice anteprima html web page code preview",
+ "비어 있음|값": "Vuoto",
+ "속성 추가": "Aggiungi proprietà",
+ "돌아가기": "Indietro",
+ "페이지 지우기": "Elimina pagina",
+ "페이지를 지웠어요.": "Pagina eliminata.",
+ "지워진 페이지예요.": "Questa pagina è stata eliminata."
 }

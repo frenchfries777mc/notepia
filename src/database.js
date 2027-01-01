@@ -1,28 +1,53 @@
 // 데이터베이스 노드. 자료와 계산은 dbdata.js, 화면은 dbview.js.
 // 안에 든 노드의 차례를 가리지 않는다. 둘이 한꺼번에 열과 줄을 만들어 차례가 섞여도 문서 규칙에 어긋나 지워지는 일이 없게.
 import { Node } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { DatabaseView } from './dbview.js';
 import { withResults } from './calc.js';
-import { read, renew, starter, fromGrid, gridOf, toGrid, toMd, linkOf } from './dbdata.js';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { copyPage, pagesOf, putPage, fragOf, withPages, rowsIn } from './dbpages.js';
+import { uid, read, renew, starter, fromGrid, gridOf, toGrid, toMd, linkOf } from './dbdata.js';
 
 const attrs = (o) => () => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { default: v, rendered: false }]));
 // 고를 수 있는 것으로 두어야 화살표가 데이터베이스를 건너뛰지 않고 통째로 고른다(틈 커서가 못 고르는 노드는 지나쳐 간다)
 const inner = (name, content, a) => Node.create({ name, content, draggable: false, addAttributes: attrs(a), renderHTML: () => (content ? ['div', 0] : ['div']) });
 const json = (el) => { try { return JSON.parse(el.getAttribute('data-database')); } catch (e) { return null; } };
 
+const pasted = new Map();   // 붙여 넣는 줄들의 본문. 줄 번호 → JSON
+const ydocOf = (editor) => { const s = editor && !editor.isDestroyed && editor.state && ySyncPluginKey.getState(editor.state); return (s && s.doc) || null; };
+
 const Database = Node.create({
   name: 'database', group: 'block', content: '(dbField | dbView | dbRow)*', atom: true, isolating: true, draggable: false,
   addAttributes: attrs({ id: '', title: '' }),
-  parseHTML: () => [{ tag: 'div[data-database]', priority: 100, getAttrs: (el) => { const j = json(el); return j && j.type === 'database' ? { title: read(j).title } : false; }, getContent: (el, schema) => schema.nodeFromJSON(renew(json(el))).content }],
+  addOptions: () => ({ onRow: null }),   // 줄을 페이지로 열기(main.js)
+  addStorage: () => ({ pages: null }),   // 이전 버전을 볼 때 그 버전의 본문들
+  parseHTML: () => [{ tag: 'div[data-database]', priority: 100, getAttrs: (el) => { const j = json(el); return j && j.type === 'database' ? { title: read(j).title } : false; }, getContent: (el, schema) => {
+    const j = json(el); for (const { row, page } of rowsIn(j)) if (page && row.attrs) try { schema.nodeFromJSON(page).check(); pasted.set(row.attrs.id, page); } catch (e) { console.warn(e); }
+    return schema.nodeFromJSON(renew(j)).content;
+  } }],
   // 다른 앱에 붙이거나 파일로 내보낼 때는 보통 표
-  renderHTML: ({ node }) => {
-    const j = node.toJSON(), { title, fields, head, body } = toGrid(j), line = (tag) => (r) => ['tr', {}, ...r.map((t, i) => { const url = tag === 'td' && fields[i].type === 'url' && linkOf(t); return [tag, {}, ['p', {}, ...(url ? [['a', { href: url }, t]] : t ? [t] : [])]]; })];
-    return ['div', { 'data-database': JSON.stringify(j) }, ...(title ? [['p', {}, ['strong', {}, title]]] : []), ...(head.length ? [['table', {}, ['tbody', {}, line('th')(head), ...body.map(line('td'))]]] : [])];
+  renderHTML({ node }) {
+    const y = ydocOf(this.editor), j = node.toJSON(), { title, fields, head, body } = toGrid(j), line = (tag) => (r) => ['tr', {}, ...r.map((t, i) => { const url = tag === 'td' && fields[i].type === 'url' && linkOf(t); return [tag, {}, ['p', {}, ...(url ? [['a', { href: url }, t]] : t ? [t] : [])]]; })];
+    return ['div', { 'data-database': JSON.stringify(y ? withPages(j, pagesOf(y)) : j) }, ...(title ? [['p', {}, ['strong', {}, title]]] : []), ...(head.length ? [['table', {}, ['tbody', {}, line('th')(head), ...body.map(line('td'))]]] : [])];
   },
   renderText: ({ node }) => { const { title, head, body } = toGrid(node.toJSON()); return [title, ...[head, ...body].map((r) => r.join('\t'))].filter(Boolean).join('\n'); },
   renderMarkdown: (n) => toMd(n),
-  addNodeView: () => (props) => new DatabaseView(props),
+  addNodeView() { return (props) => new DatabaseView({ ...props, onRow: this.options.onRow }); },
+  // 붙여 넣은 데이터베이스: 같은 줄이 이미 있으면 새 번호를 주어 본문이 따로 놀게 하고, 다른 메모에서 온 본문은 함께 넣는다
+  addProseMirrorPlugins() {
+    const { editor } = this; return [new Plugin({ appendTransaction: (trs, old, state) => {
+      if (!trs.some((t) => t.docChanged) || trs.some((t) => { const m = t.getMeta(ySyncPluginKey); return m && m.isChangeOrigin; })) return null;
+      const list = (doc) => { const out = []; doc.descendants((n, pos) => { if (n.type.name === 'database') out.push([n, pos]); return n.type.name !== 'database' && !n.isTextblock; }); return out; }, now = list(state.doc); if (!now.length) return null;
+      const was = new Set(list(old.doc).map(([n]) => n.attrs.id)), fresh = now.filter(([n]) => !was.has(n.attrs.id)), y = ydocOf(editor); if (!fresh.length || !y) return null;
+      const used = new Set(now.filter(([n]) => was.has(n.attrs.id)).flatMap(([n]) => read(n).rows.map((r) => r.id))), t = state.tr;
+      for (const [n, pos] of fresh) n.forEach((r, at) => {
+        if (r.type.name !== 'dbRow') return; let { id } = r.attrs; const from = id;
+        if (used.has(id)) { id = uid(); t.setNodeAttribute(pos + 1 + at, 'id', id); copyPage(y, from, id); }
+        used.add(id); const page = pasted.get(from); if (page && !fragOf(y, id).length) putPage(state.schema, y, id, page);
+      });
+      pasted.clear(); return t.docChanged ? t : null;
+    } })];
+  },
   addCommands: () => ({
     // 목록이나 표 안에서 부르면 그 아래에 넣는다
     insertDatabase: () => ({ tr, dispatch }) => {

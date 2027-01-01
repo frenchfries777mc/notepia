@@ -660,5 +660,11 @@
  "크게 보기": "Groot weergeven",
  "실행": "Uitvoeren",
  "외부 내용 불러오기": "Externe inhoud laden",
- "웹 코드 미리보기 html web page code preview": "webpagina code voorbeeld html web page code preview"
+ "웹 코드 미리보기 html web page code preview": "webpagina code voorbeeld html web page code preview",
+ "비어 있음|값": "Leeg",
+ "속성 추가": "Eigenschap toevoegen",
+ "돌아가기": "Terug",
+ "페이지 지우기": "Pagina verwijderen",
+ "페이지를 지웠어요.": "Pagina verwijderd.",
+ "지워진 페이지예요.": "Deze pagina is verwijderd."
 }

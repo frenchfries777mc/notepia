@@ -174,8 +174,9 @@ export function fromGrid(title, head, body, was, types = []) {
   });
   const rows = gridRows(fields, body); fields = withOptions(fields, rows);
   if (!old) return build({ title, fields, views: viewsFor(fields), rows });
-  const left = [...old.rows], key = fields[0].id;
-  for (const r of rows) { const k = left.findIndex((o) => (o.cells[key] || '') === r.cells[key]); if (k >= 0) r.id = left.splice(k, 1)[0].id; }
+  const left = [...old.rows], key = fields[0].id, loose = [];
+  rows.forEach((r, i) => { const k = left.findIndex((o) => (o.cells[key] || '') === r.cells[key]); if (k >= 0) r.id = left.splice(k, 1)[0].id; else loose.push([r, i]); });
+  if (rows.length === old.rows.length) for (const [r, i] of loose) if (left.includes(old.rows[i])) r.id = old.rows[i].id;   // 이름만 바뀐 줄은 그 자리의 줄이다. 본문이 따라온다
   return build({ id: old.id, title: title || old.title, fields, views: old.views.length ? old.views : viewsFor(fields), rows });
 }
 // 보통 표 → 글자. 합친 칸은 빈 칸으로 채운다

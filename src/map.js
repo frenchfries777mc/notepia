@@ -2,6 +2,7 @@
 // 링크는 찾기가 읽어 둔 본문(search.js 의 Bodies)에서 얻는다. 잠근 메모의 본문은 읽지 않으므로, 다른 메모가 가리킬 때만 제목으로 나온다.
 import { tr } from './i18n.js';
 import { h, icon } from './dom.js';
+import { kidsOf } from './dbpages.js';
 
 const NS = 'http://www.w3.org/2000/svg', MIN = 0.15, MAX = 3, EASE = 260, NAME = 13;
 const el = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
@@ -10,7 +11,7 @@ const radius = (n) => Math.min(16, 5 + 1.8 * Math.sqrt(n.deg));
 
 // 문서 속 메모 링크의 번호들
 export function linksIn(json) {
-  const out = new Set(), walk = (n) => { if (n.type === 'noteLink' && n.attrs && n.attrs.note) out.add(n.attrs.note); (n.content || []).forEach(walk); };
+  const out = new Set(), walk = (n) => { if (n.type === 'noteLink' && n.attrs && n.attrs.note) out.add(n.attrs.note); kidsOf(n).forEach(walk); };
   walk(json); return [...out];
 }
 // 메모들과 링크 → { nodes, edges }. 서로 가리켜도 선은 하나, 목록에 없는 메모(지웠거나 볼 수 없음)와 자기 자신은 뺀다

@@ -21,8 +21,9 @@ export function dayTime(iso) {
 
 export class History {
   // at: 메모를 열었을 때 마지막으로 고친 시각. title(): 지금 제목, setTitle(글): 제목 바꾸기
-  constructor({ id, editor, sync, rpc, at, title, setTitle }) {
-    Object.assign(this, { id, editor, sync, rpc, at, title, setTitle, held: [], began: false, touched: false, quiet: false });
+  // pack(문서): 메모 전체의 JSON, unpack(버전): 그 버전에서 보여 줄 글 { title, doc, pages }, done(버전): 글을 되돌린 뒤 할 일
+  constructor({ id, editor, sync, rpc, at, title, setTitle, pack, unpack, done }) {
+    Object.assign(this, { pack, unpack, done, id, editor, sync, rpc, at, title, setTitle, held: [], began: false, touched: false, quiet: false });
     this.onTr = ({ transaction: t }) => this.watch(t);
     editor.on('transaction', this.onTr);
   }
@@ -38,7 +39,7 @@ export class History {
     this.began = this.touched = true;
     if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this.touched = false; this.add(this.editor.state.doc, null, false); }, EVERY);
   }
-  args(doc, at, keep) { return { p_note: this.id, p_title: this.title(), p_doc: doc.toJSON(), p_at: at, p_keep: keep }; }
+  args(doc, at, keep) { return { p_note: this.id, p_title: this.title(), p_doc: this.pack(doc), p_at: at, p_keep: keep }; }
   add(doc, at, keep) {
     if (this.off || isEmpty(doc)) return;
     this.held.push(this.args(doc, at || new Date().toISOString(), keep)); this.held.splice(0, this.held.length - HELD);
@@ -60,17 +61,18 @@ export class History {
     let view = null, cur = null, turn = 0;
     const page = h('div', { class: 'ver-page', tabindex: '0' }), err = h('p', { class: 'error', role: 'alert' }), go = h('button', { type: 'button', class: 'primary', disabled: true, onclick: async () => {
       go.disabled = true;
-      try { await this.restore(cur); d.close(); toast(tr('되돌렸어요.|버전')); } catch (e) { err.textContent = e.code ? e.message : tr('되돌리지 못했어요.'); if (!e.code) console.error(e); go.disabled = false; }
+      try { await this.restore(cur); d.close(); if (matchMedia('(pointer: fine)').matches) this.editor.view.focus();   // 창이 가져간 글자 자리를 돌려놓는다. 안 그러면 이어서 쓴 글이 들어가지 않는다
+        toast(tr('되돌렸어요.|버전')); } catch (e) { err.textContent = e.code ? e.message : tr('되돌리지 못했어요.'); if (!e.code) console.error(e); go.disabled = false; }
     } }, tr('되돌리기|버전'));
     const drop = () => { if (view) view.destroy(); view = null; };
     const pick = async (v, b) => {
       const mine = ++turn; cur = null; go.disabled = true; err.textContent = '';
       rows.forEach((r) => r.setAttribute('aria-pressed', String(r === b)));
       try {
-        const got = await this.rpc('version', { p_note: this.id, p_id: v.id }); if (mine !== turn || !d.open) return;
+        const got = this.unpack(await this.rpc('version', { p_note: this.id, p_id: v.id })); if (mine !== turn || !d.open) return;
         drop(); const box = h('div', {}); page.replaceChildren(h('h1', {}, got.title || tr('제목 없음')), box); page.scrollTop = 0;
         // 지금 편집기의 글 꼴(노드, 마크)만 가져와 읽기 전용으로 보여 준다
-        view = new Editor({ element: box, editable: false, content: got.doc, extensions: this.editor.extensionManager.extensions.filter((x) => x.type !== 'extension' || x.name === 'calc') });
+        view = new Editor({ element: box, editable: false, content: got.doc, extensions: this.editor.extensionManager.extensions.filter((x) => x.type !== 'extension' || x.name === 'calc') }); view.storage.database.pages = got.pages;
         cur = got; go.disabled = false;
       } catch (e) { if (mine === turn) { drop(); page.replaceChildren(); err.textContent = e.code ? e.message : tr('이 버전을 열지 못했어요.'); } }
     };
@@ -80,7 +82,8 @@ export class History {
     pick(list[0], rows[0]);
   }
   // 지금 글을 먼저 남기고 바꾼다. 남기는 사이에 누가 고치면 그 글까지 다시 남긴다
-  async restore({ title, doc }) {
+  async restore(got) {
+    const { title, doc } = got;
     const { editor } = this, gone = () => { if (this.closed || !editor.isEditable) throw Object.assign(new Error(tr('이 메모에서는 할 수 없는 일이에요.')), { code: 'notepia_forbidden' }); };
     gone(); editor.schema.nodeFromJSON(doc).check();   // 못 읽는 글이면 아무것도 바꾸지 않는다
     await this.sync.pull();
@@ -89,7 +92,7 @@ export class History {
     const undo = yUndoPluginKey.getState(editor.state), cut = () => { if (undo && undo.undoManager) undo.undoManager.stopCapturing(); };
     cut(); this.quiet = true;
     try { editor.commands.setContent(doc, { errorOnInvalidContent: true }); } finally { this.quiet = false; }
-    cut(); if (title && title !== this.title()) this.setTitle(title);
+    this.done(got); cut(); if (title && title !== this.title()) this.setTitle(title);
   }
   close() { this.closed = true; clearTimeout(this.timer); clearTimeout(this.retryT); this.editor.off('transaction', this.onTr); if (this.dlg) this.dlg.close(); }
 }

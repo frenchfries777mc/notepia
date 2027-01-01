@@ -139,7 +139,7 @@ const Slash = Extension.create({
 const COLORS = ['#8a5a44', '#4c6b8a', '#5f7a4e', '#7d5a86', '#8a7a3c', '#3f7f7a'];
 export const colorOf = (id) => COLORS[id % COLORS.length];
 
-export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath, onPdf, clip }) {
+export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct, onFiles, onMath, onPdf, clip, field = 'default', onRow }) {
   const math = { katexOptions: { throwOnError: false, maxSize: 20, maxExpand: 200 } };
   const editor = new Editor({
     element, editable: canEdit,
@@ -151,8 +151,8 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
       Photo.configure({ onScan }), Attachment.configure({ onPdf }), Markdown,
-      ...DatabaseKit, ...drawingKit({ onScan }), Slash.configure({ act: onAct || null }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
-      Collaboration.configure({ document: sync.doc }),
+      ...DatabaseKit.map((x) => (x.name === 'database' ? x.configure({ onRow: onRow || null }) : x)), ...drawingKit({ onScan }), Slash.configure({ act: onAct || null }), NoteLink.configure({ here: sync.id }), ...(clip ? [Clip.configure(clip)] : []),
+      Collaboration.configure({ document: sync.doc, field }),
       ...(canEdit ? [CollaborationCaret.configure({ provider: sync, user: { name: user.name, uid: user.uid, color: colorOf(sync.doc.clientID) } })] : [])
     ],
     editorProps: {

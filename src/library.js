@@ -7,6 +7,7 @@ import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { fromB64 } from './sync.js';
 import { fileBlob } from './api.js';
 import { fileText, pdfPages } from './files.js';
+import { kidsOf, pagesMd, pagesOf, withPages } from './dbpages.js';
 import { bytes, parts, see, unlabel } from './ai.js';
 
 const PAGE = 60, HITS = 8;
@@ -15,12 +16,12 @@ export function forget() { texts.clear(); files.clear(); asked.clear(); }
 
 // 문서 속 사진과 파일, 나온 순서대로
 export function filesIn(json) {
-  const out = [], walk = (n) => { if ((n.type === 'photo' || n.type === 'attachment') && n.attrs && n.attrs.path) out.push({ photo: n.type === 'photo', path: n.attrs.path, name: String(n.attrs.name || tr('이름 없음')) }); (n.content || []).forEach(walk); };
+  const out = [], walk = (n) => { if ((n.type === 'photo' || n.type === 'attachment') && n.attrs && n.attrs.path) out.push({ photo: n.type === 'photo', path: n.attrs.path, name: String(n.attrs.name || tr('이름 없음')) }); kidsOf(n).forEach(walk); };
   walk(json); return out;
 }
 // AI 가 볼 수 있는 것: 사진과 파일, 그리고 손글씨(그림으로 바꿔 보여 준다)
 export function mediaIn(json) {
-  const out = filesIn(json), walk = (n) => { if (n.type === 'drawing' && n.content && n.content.length) out.push({ photo: true, drawing: n, path: drawingKey(n), name: tr('손글씨') }); (n.content || []).forEach(walk); };
+  const out = filesIn(json), walk = (n) => { if (n.type === 'drawing' && n.content && n.content.length) out.push({ photo: true, drawing: n, path: drawingKey(n), name: tr('손글씨') }); kidsOf(n).forEach(walk); };
   walk(json); return out;
 }
 const day = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString('sv-SE'); };
@@ -31,7 +32,7 @@ export async function readDoc(rpc, id) {
   const r = await rpc('pull', { p_note: id, p_after: 0 }), doc = new Y.Doc();
   try {
     Y.transact(doc, () => { if (r.snapshot) Y.applyUpdate(doc, fromB64(r.snapshot)); r.updates.forEach((u) => Y.applyUpdate(doc, fromB64(u))); });
-    return yDocToProsemirrorJSON(doc, 'default');
+    return withPages(yDocToProsemirrorJSON(doc, 'default'), pagesOf(doc));
   } finally { doc.destroy(); }
 }
 
@@ -57,7 +58,7 @@ export class Library {
   async read(n) {
     const hit = texts.get(n.id);
     if (hit && hit.at === n.updated_at) return hit;
-    const json = await readDoc(this.rpc, n.id), v = { at: n.updated_at, md: json.content && json.content.length ? this.toMd(json) : '', files: mediaIn(json) };
+    const json = await readDoc(this.rpc, n.id), v = { at: n.updated_at, md: json.content && json.content.length ? (this.toMd(json) + pagesMd(json, this.toMd)).trim() : '', files: mediaIn(json) };
     texts.set(n.id, v); return v;
   }
   // 0 은 지금 연 메모. 화면에 있는 그대로 읽는다
@@ -65,7 +66,7 @@ export class Library {
   async note(k, edit) {
     if (k === 0) return { title: this.here.title(), md: this.here.md(), files: mediaIn(this.here.json()), date: '' };
     const n = this.notes[k - 1];
-    if (n && edit && n.role !== 'view') try { const o = await this.other(k).load(); return { md: o.text, files: mediaIn(o.json), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role }; } catch (e) { if (!e.told) throw e; }   // 이 화면이 모르는 덩어리가 있으면 읽기만 한다
+    if (n && edit && n.role !== 'view') try { const o = await this.other(k).load(); return { md: o.text, files: mediaIn(o.whole), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role }; } catch (e) { if (!e.told) throw e; }   // 이 화면이 모르는 덩어리가 있으면 읽기만 한다
     return n ? { ...(await this.read(n)), title: n.title, date: day(n.updated_at), owner: n.owner, id: n.id, role: n.role } : null;
   }
   fileList(k, list) { return list.map((f, i) => k + '.' + (i + 1) + ' ' + (f.photo ? 'photo' : 'file') + ' "' + one(f.name).slice(0, 80) + '"').join('; '); }

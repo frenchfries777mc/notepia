@@ -18,13 +18,14 @@ function maker() {
 // 필기를 PDF 안에 그려 넣은 파일. marks 는 src/export/pdfmark.js
 export const markedPdf = async (blob, marks) => (await maker()).markPdf(blob, marks);
 export async function askUpdate() { if (await confirmBox(tr('앱 업데이트'), tr('내보내려면 새 버전이 필요해요.'), tr('받기'))) openOutside('https://github.com/frenchfries777mc/notepia/releases/latest'); }
-export function exportBox({ editor, title }) {
+// before: 본문 앞에 넣을 노드들(페이지의 속성), after: 본문 뒤에 넣을 노드들(데이터베이스 줄의 본문)
+export function exportBox({ editor, title, before = [], after = [] }) {
   const state = h('p', { class: 'dim', role: 'status', hidden: true }, tr('만드는 중…'));
   let open = true;
   const run = async (kind) => {
     buttons.forEach((b) => { b.disabled = true; }); state.hidden = false;
     try {
-      const { make } = await maker(), doc = withResults(editor.state.doc).doc;
+      const { make } = await maker(), whole = before.length || after.length ? editor.schema.nodeFromJSON({ type: 'doc', content: [...before, ...editor.getJSON().content, ...after] }) : editor.state.doc, doc = withResults(whole).doc;
       const r = await make(kind, { katex, graph: picture, drawing: drawPicture, title, fileBlob, json: doc.toJSON(), dom: DOMSerializer.fromSchema(editor.schema).serializeFragment(doc.content), markdown: (json) => editor.markdown.serialize(json) });
       if (!open) return;
       const done = await saveFile(r.name, r.blob, (go) => {   // 홈 화면에 추가한 아이패드·아이폰: 공유 창은 누른 순간에만 열린다

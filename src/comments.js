@@ -8,6 +8,7 @@ import { tr } from './i18n.js';
 import { h, icon, toast, confirmBox } from './dom.js';
 import { pop } from './dbpop.js';
 import { toB64, fromB64 } from './sync.js';
+import { rootOf } from './dbpages.js';
 
 const key = new PluginKey('comments'), DRAFT = 'draft', QUOTE = 300, MOVE_MS = 1000;
 // 문서의 글과, 글자마다 문서 안의 자리. 문단 사이는 줄바꿈 하나(자리는 -1)
@@ -30,8 +31,9 @@ function trim(doc, from, to) {
 
 export class Comments {
   // note(): 메모 번호(기기에서 만든 메모면 null), role(): 내 권한, when(시각), button: 위쪽의 댓글 단추, offer: 고른 글 위의 댓글 단추
-  constructor({ editor, rpc, say, note, role, when, button, offer }) {
-    Object.assign(this, { editor, rpc, say, note, role, when, button, offer, list: [], drafts: new Map(), moves: new Map(), on: false });
+  // field: 이 편집기가 보여 주는 글('default' 또는 데이터베이스 줄의 본문), away(글 이름): 다른 글에 달린 댓글을 누르면 그 글을 연다
+  constructor({ editor, rpc, say, note, role, when, button, offer, field, away }) {
+    Object.assign(this, { field, away, editor, rpc, say, note, role, when, button, offer, list: [], drafts: new Map(), moves: new Map(), on: false });
     const self = this;
     editor.registerPlugin(new Plugin({
       key,
@@ -59,7 +61,10 @@ export class Comments {
     this.draw();
   }
   get where() { return key.getState(this.editor.state) || new Map(); }
-  get roots() { return this.list.filter((c) => !c.parent); }
+  // 메모에서는 모든 댓글을, 페이지에서는 그 페이지의 댓글만
+  get roots() { return this.list.filter((c) => !c.parent && (this.field === 'default' || this.home(c) === this.field)); }
+  // 댓글이 달린 글의 이름. 글이 지워져 알 수 없으면 null
+  home(c) { try { const p = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(fromB64(c.from)), ySyncPluginKey.getState(this.editor.state).doc); return p && rootOf(p.type); } catch (e) { return null; } }
   replies(id) { return this.list.filter((c) => c.parent === id); }
   at(pos) { return [...this.where].filter(([id, r]) => id !== DRAFT && r.from <= pos && pos <= r.to).sort(([, a], [, b]) => (a.to - a.from) - (b.to - b.from)).map(([id]) => id)[0]; }
 
@@ -70,6 +75,7 @@ export class Comments {
     return a.item && b.item ? { from: toB64(Y.encodeRelativePosition(new Y.RelativePosition(a.type, a.tname, a.item, 0))), to: toB64(Y.encodeRelativePosition(new Y.RelativePosition(b.type, b.tname, b.item, -1))) } : null;
   }
   find(c, text) {
+    const home = this.home(c); if (home && home !== this.field) return null;
     const s = ySyncPluginKey.getState(this.editor.state), abs = (v) => { try { return relativePositionToAbsolutePosition(s.doc, s.type, Y.decodeRelativePosition(fromB64(v)), s.binding.mapping); } catch (e) { return null; } };
     const from = abs(c.from), to = abs(c.to), size = this.editor.state.doc.content.size; if (from != null && to != null && from < to && to <= size) return { from, to };
     // 문단을 통째로 다시 쓴 것처럼 자리를 잃었으면 같은 글을 찾는다. 짧거나 여러 곳에 있으면 엉뚱한 곳을 가리킬 수 있어서 두지 않는다
@@ -187,7 +193,8 @@ export class Comments {
   }
   // 댓글이 달린 글로 가서 연다
   go(id) {
-    const r = this.where.get(id);
+    const r = this.where.get(id), c = !r && this.list.find((x) => x.id === id), home = c && this.home(c);
+    if (home && home !== this.field && this.away(home, id)) { if (this.pop) this.pop.close(); return; }
     if (r) { const { node } = this.editor.view.domAtPos(r.from), el = node.nodeType === 3 ? node.parentElement : node; el.scrollIntoView({ block: 'center' }); }
     this.open(id);
   }
