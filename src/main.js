@@ -30,6 +30,8 @@ import { PdfView } from './pdfview.js';
 import { tr, lang, rtl, dayMonth, LANGS, localeOf, minutesAgo, hoursAgo } from './i18n.js';
 import { Recorder } from './record.js';
 import { canRecord } from './sound.js';
+import { Presenter } from './present.js';
+import { canHear } from './hear.js';
 import { langPick, beforeLang } from './langpick.js';
 import { quickNote } from './quickset.js';
 import { webBase, onLoginCode, beforeClose, freshen } from './shell.js';
@@ -204,7 +206,7 @@ function closeNote(send, hold) {
 async function putAway(c, send, hold) {
   state.cur = null; state.shut = null;
   if (!c) return;
-  if (c.lease) c.lease.stop();
+  if (c.talk) c.talk.stop(); if (c.lease) c.lease.stop();
   if (!c.key) bodies.keep(c.id, (state.notes.find((n) => n.id === c.id) || {}).updated_at, c.editor.getJSON()); jump(null, null);
   if (c.pdf) c.pdf.close(); c.panel.close(); clearTimeout(c.nameT); const named = c.saveName && c.saveName();
   if (c.history) c.history.close(); if (c.comments) c.comments.close();
@@ -352,7 +354,7 @@ function show(c) {
   const drawPeople = () => people.replaceChildren(...[...c.sync.awareness.getStates()].filter(([, s], i, all) => s.user && s.user.uid !== (state.user && state.user.id) && all.findIndex(([, o]) => o.user && o.user.uid === s.user.uid) === i).slice(0, 5).map(([, s]) => h('span', { title: String(s.user.name).slice(0, 30), style: 'background:' + (/^#[0-9a-f]{6}$/i.test(s.user.color) ? s.user.color : '#777') }, [...String(s.user.name)][0] || '?')));
   c.sync.awareness.on('change', drawPeople);
 
-  const body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': tr('편집 도구') });
+  const talk = h('span', { class: 'talk' }), body = h('div', { class: 'page' }), bubble = h('div', { class: 'menu bubble' }), tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': tr('편집 도구') });
   const picker = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
   const act = (what) => (what === 'math' ? mathBox() : what === 'history' ? c.history.open() : what === 'graph' ? drawBox() : what === 'draw' ? startDrawing(c.editor) : what === 'clip' ? clipBox(clip) : what === 'record' ? recorder.toggle(c) : picker.click());
   async function addFiles(files, pos) {
@@ -406,7 +408,7 @@ function show(c) {
   }
 
   main.replaceChildren(
-    h('header', { class: 'top' }, menuBtn(), title, tag, status, people,
+    h('header', { class: 'top' }, menuBtn(), title, tag, status, people, talk,
       h('button', { type: 'button', class: 'ghost ai-btn', 'aria-label': 'AI', onclick: () => c.panel.toggle() }, icon('ai')),
       h('button', { type: 'button', class: 'ghost', 'aria-label': tr('내보내기'), title: tr('내보내기'), onclick: () => exportBox({ editor: c.editor, title: title.value }) }, icon('export')),
       remarks, lock, share,
@@ -420,6 +422,7 @@ function show(c) {
   const clip = { title: () => title.value, setTitle, make: async (page) => { const id = await makeNote({ editor: c.editor, rpc, ...page }); if (page.cut) toast(tr('길어서 앞부분만 담았어요.')); await refresh(); if (state.cur === c) location.hash = '#/n/' + id; } };
   c.editor = makeEditor({ element: body, sync: c.sync, user: { name: state.name, uid: state.user && state.user.id }, canEdit, bubble, onAct: act, onFiles: addFiles, onMath: mathBox, onPdf: (file) => { if (c.pdf) c.pdf.close(); c.pdf = new PdfView({ file, sync: c.sync, canEdit, onClose: () => { c.pdf = null; } }); }, clip: state.user && canEdit && clip, onScan: (attrs, after) => c.panel.scan(attrs, after) });
   clip.editor = c.editor;
+  if (canHear(state.user) && !info.trashed) { c.talk = new Presenter({ editor: c.editor, title, scroll: () => body.parentElement, user: () => state.user, alive: () => c.lease && c.lease.touch() }); talk.append(c.talk.button); }
   c.panel = new AiPanel({ editor: c.editor, host: main, uid: state.user && state.user.id, note: c.id, local: info.local, rpc: read, login: loginBox, title: () => title.value, setTitle, who: state.name, onNote: refresh, secret: !!c.key });
   c.panel.auto();
   bubble.append(h('button', { type: 'button', class: 'strong', ...tap(() => { const { from, to } = c.editor.state.selection; if (c.panel.open({ from, to })) c.editor.commands.setTextSelection(to); }) }, icon('ai'), tr('물어보기')));   // 눌러도 고른 글이 풀리지 않는다
@@ -543,7 +546,7 @@ const resting = (c) => off && off.solid && c.sync.safe && (c.sync.state === 'off
 window.addEventListener('beforeunload', (e) => { if (recorder.on) e.preventDefault(); const c = state.cur; if (c && (c.sync.dirty || c.saveName)) { c.sync.flush(); if (c.saveName) c.saveName(); if (!resting(c)) e.preventDefault(); } });
 beforeClose(() => { if (recorder.on) return recorder.stop(true).then(() => state.cur && state.cur.sync.flush()); const c = state.cur; if (!c || !(c.sync.dirty || c.saveName) || resting(c)) return null; if (c.saveName) c.saveName(); return c.sync.sending ? c.sync.sending.then(() => c.sync.flush()) : c.sync.flush(); }).catch(console.error);
 onLoginCode(async (code) => { const { error } = await finishLogin(code); if (error) toast(tr('Google 로그인을 마치지 못했어요. 다시 해 주세요.')); else if (loginDlg) loginDlg.close(); }).catch(console.error);
-const idle = () => { const c = state.cur; return !recorder.on && !recorder.opening && !recorder.job && !document.querySelector('dialog[open], .db-pop, .pdf') && !state.shut && !(c && (c.key || (c.comments && c.comments.drafts.size) || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
+const idle = () => { const c = state.cur; return !(c && c.talk && c.talk.on) && !recorder.on && !recorder.opening && !recorder.job && !document.querySelector('dialog[open], .db-pop, .pdf') && !state.shut && !(c && (c.key || (c.comments && c.comments.drafts.size) || c.sync.dirty || c.sync.sending || c.saveName || c.panel.busy())); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') freshen(idle); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.user) { refresh(); if (state.cur && state.cur.panel) state.cur.panel.pull(); if (state.cur && state.cur.comments) state.cur.comments.load(); } });
 window.addEventListener('online', () => { if (state.user) refresh(); freshen(idle); });

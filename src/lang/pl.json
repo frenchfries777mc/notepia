@@ -649,5 +649,11 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Działaj po zamknięciu okna i otwieraj skrótem",
  "단축키": "Skrót",
  "컴퓨터를 켤 때 같이 켜기": "Uruchamiaj razem z komputerem",
- "끝내기|앱": "Zakończ"
+ "끝내기|앱": "Zakończ",
+"발표 시작": "Rozpocznij prezentację",
+"발표 끝내기": "Zakończ prezentację",
+"읽을 글이 없어요.": "Nie ma tekstu do przeczytania.",
+"이 기기에서 발표하려면 로그인해 주세요.": "Zaloguj się, aby prezentować na tym urządzeniu.",
+"오늘 쓸 수 있는 음성 인식을 다 썼어요.": "Dzisiejszy limit rozpoznawania mowy został wykorzystany.",
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "Rozpoznawanie mowy nie działa. Sprawdź połączenie i zacznij od nowa."
 }

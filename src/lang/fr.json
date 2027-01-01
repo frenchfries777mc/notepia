@@ -649,5 +649,11 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Rester actif après la fermeture et ouvrir avec le raccourci",
  "단축키": "Raccourci",
  "컴퓨터를 켤 때 같이 켜기": "Démarrer avec l'ordinateur",
- "끝내기|앱": "Quitter"
+ "끝내기|앱": "Quitter",
+"발표 시작": "Commencer la présentation",
+"발표 끝내기": "Terminer la présentation",
+"읽을 글이 없어요.": "Il n'y a pas de texte à lire.",
+"이 기기에서 발표하려면 로그인해 주세요.": "Connectez-vous pour présenter sur cet appareil.",
+"오늘 쓸 수 있는 음성 인식을 다 썼어요.": "La reconnaissance vocale du jour est épuisée.",
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "La reconnaissance vocale ne fonctionne pas. Vérifiez la connexion et recommencez."
 }

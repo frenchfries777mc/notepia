@@ -649,5 +649,11 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Keep running after closing the window, open with shortcut",
  "단축키": "Shortcut",
  "컴퓨터를 켤 때 같이 켜기": "Start when the computer starts",
- "끝내기|앱": "Quit"
+ "끝내기|앱": "Quit",
+"발표 시작": "Start presenting",
+"발표 끝내기": "Stop presenting",
+"읽을 글이 없어요.": "There's no text to read.",
+"이 기기에서 발표하려면 로그인해 주세요.": "Log in to present on this device.",
+"오늘 쓸 수 있는 음성 인식을 다 썼어요.": "Today's speech recognition is used up.",
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "Speech recognition isn't working. Check your connection and start again."
 }

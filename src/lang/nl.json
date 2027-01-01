@@ -649,5 +649,11 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Actief blijven na sluiten en openen met sneltoets",
  "단축키": "Sneltoets",
  "컴퓨터를 켤 때 같이 켜기": "Starten met de computer",
- "끝내기|앱": "Afsluiten"
+ "끝내기|앱": "Afsluiten",
+"발표 시작": "Presentatie starten",
+"발표 끝내기": "Presentatie stoppen",
+"읽을 글이 없어요.": "Er is geen tekst om voor te lezen.",
+"이 기기에서 발표하려면 로그인해 주세요.": "Log in om op dit apparaat te presenteren.",
+"오늘 쓸 수 있는 음성 인식을 다 썼어요.": "De spraakherkenning voor vandaag is op.",
+"말을 알아듣지 못하고 있어요. 연결을 확인하고 다시 시작해 주세요.": "De spraakherkenning werkt niet. Controleer de verbinding en begin opnieuw."
 }
