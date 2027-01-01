@@ -649,5 +649,10 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Keep running after closing the window, open with shortcut",
  "단축키": "Shortcut",
  "컴퓨터를 켤 때 같이 켜기": "Start when the computer starts",
- "끝내기|앱": "Quit"
+ "끝내기|앱": "Quit",
+ "미리보기": "Preview",
+ "크게 보기": "Open large",
+ "실행": "Run",
+ "외부 내용 불러오기": "Load outside content",
+ "웹 코드 미리보기 html web page code preview": "html web page code preview"
 }

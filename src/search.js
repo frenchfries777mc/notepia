@@ -92,6 +92,6 @@ export function jump(editor, m, fileText) {
   }
   const a = editor.view.domAtPos(hit.from), b = editor.view.domAtPos(hit.from + hit.len), r = document.createRange();
   r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset);
-  const el = a.node.nodeType === 1 ? a.node : a.node.parentElement; el.scrollIntoView({ block: 'center' });
+  const el = a.node.nodeType === 1 ? a.node : a.node.parentElement, page = el.closest('.html-box[data-mode=view]'); (page || el).scrollIntoView({ block: 'center' }); if (page) page.classList.add('found-file');   // 미리보기에 가려진 코드
   if (marks) marks.set('found', new Highlight(r));
 }

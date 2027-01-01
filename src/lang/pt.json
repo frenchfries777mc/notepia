@@ -649,5 +649,10 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Continuar ativo ao fechar a janela e abrir com o atalho",
  "단축키": "Atalho",
  "컴퓨터를 켤 때 같이 켜기": "Iniciar com o computador",
- "끝내기|앱": "Sair"
+ "끝내기|앱": "Sair",
+ "미리보기": "Prévia",
+ "크게 보기": "Ver em tamanho grande",
+ "실행": "Executar",
+ "외부 내용 불러오기": "Carregar conteúdo externo",
+ "웹 코드 미리보기 html web page code preview": "página web código prévia html web page code preview"
 }

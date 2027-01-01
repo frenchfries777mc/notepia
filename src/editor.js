@@ -27,6 +27,7 @@ import { photoUrl } from './offline.js';
 import { Clip } from './clip.js';
 import { MathBlock, GraphText } from './graph.js';
 import { canRecord, isSound, soundBar } from './sound.js';
+import { HtmlCode, htmlFile, htmlIn, htmlNode, isHtmlFile, pasteHtml } from './htmlview.js';
 import { Calc, putCalc, startFormula, inFormula, withResults, untold } from './calc.js';
 import { bare, shield } from './cells.js';
 
@@ -81,7 +82,12 @@ const Attachment = Node.create({
       bad = () => s.dom.classList.add('broken');
       return { dom: s.dom, destroy: s.destroy, ignoreMutation: () => true, stopEvent: (e) => !!e.target.closest && !!e.target.closest('button, input') };
     }
-    const dom = h('div', { class: 'attachment' }, h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || tr('파일')), h('span', { class: 'dim' }, sizeText(node.attrs.bytes))));
+    const head = h('button', { type: 'button', onclick: open }, icon('file'), h('span', { class: 'name' }, node.attrs.name || tr('파일')), h('span', { class: 'dim' }, sizeText(node.attrs.bytes)));
+    if (isHtmlFile(node.attrs.name)) {
+      const v = htmlFile(node.attrs, { head, bad: () => bad(), remove: () => editor.view.dispatch(editor.state.tr.delete(getPos(), getPos() + node.nodeSize)) }); bad = () => v.dom.classList.add('broken');
+      return { dom: v.dom, destroy: v.destroy, ignoreMutation: () => true, stopEvent: (e) => !!e.target.closest && !!e.target.closest('button') };
+    }
+    const dom = h('div', { class: 'attachment' }, head);
     return { dom, ignoreMutation: () => true };
   }; }
 });
@@ -108,6 +114,7 @@ export const BLOCKS = [
   { id: 'p', label: tr('본문'), icon: 'text', key: tr('텍스트 text'), run: (c) => c.setParagraph() },
   { id: 'quote', label: tr('인용'), icon: 'quote', key: 'quote', run: (c) => c.toggleBlockquote() },
   { id: 'code', label: tr('코드'), icon: 'code', key: 'code', run: (c) => c.toggleCodeBlock() },
+  { id: 'html', label: 'HTML', icon: 'html', key: tr('웹 코드 미리보기 html web page code preview'), run: (c) => c.setNode('codeBlock', { language: 'html' }) },
   { id: 'hr', label: tr('구분선'), icon: 'hr', key: tr('가로줄 line divider hr'), run: (c) => c.setHorizontalRule() }
 ];
 
@@ -137,9 +144,9 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
   const editor = new Editor({
     element, editable: canEdit,
     extensions: [
-      StarterKit.configure({ undoRedo: false, link: { openOnClick: !canEdit, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
+      StarterKit.configure({ undoRedo: false, codeBlock: false, link: { openOnClick: !canEdit, defaultProtocol: 'https', HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } } }),
       TableKit.configure({ table: { resizable: canEdit } }),
-      Calc, TaskList, TaskItem.configure({ nested: true }),
+      HtmlCode, Calc, TaskList, TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: canEdit ? tr('내용') : '' }),
       InlineMath.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }),
       MathBlock.configure({ ...math, onClick: (node, pos) => onMath(node, pos) }), GraphText,
@@ -150,7 +157,7 @@ export function makeEditor({ element, sync, user, canEdit, bubble, onScan, onAct
     ],
     editorProps: {
       attributes: { 'aria-label': tr('메모 내용'), spellcheck: 'false' },
-      handlePaste: (_, e) => take(e, e.clipboardData),
+      handlePaste: (_, e) => take(e, e.clipboardData) || pasteHtml(editor, e.clipboardData, onFiles),
       handleDrop: (view, e) => {
         if (!e.dataTransfer || !e.dataTransfer.files.length) return false;
         const p = view.posAtCoords({ left: e.clientX, top: e.clientY });
@@ -198,8 +205,11 @@ export function findSpot(editor, mark) {
 }
 // 표 위에 [데이터베이스: 이름] 이 있으면 데이터베이스로. base(이름, 열 이름, 줄들): 원래 있던 것을 이어받게 할 때
 export function parseMd(editor, md, base = fromGrid) {
-  const { text: rest, found } = takeMd(untold(md)), text = shield(rest).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
-  return linkNotes(bare(editor.markdown.parse(text).content || [])).map((n) => { const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
+  const whole = htmlIn(md); if (whole) return [htmlNode(whole)];
+  // HTML 코드는 수식이나 표의 식으로 읽혀 바뀌지 않게 먼저 떼어 둔다
+  const pages = [], safe = md.replace(/(^|\n)(`{3,})html?[ \t]*\n([\s\S]*?)(?:\n\2[ \t]*(?=\n|$)|$)/gi, (_, a, f, code) => '\n\nNPHTML' + (pages.push(code) - 1) + 'X\n\n'), cut = pages.length ? safe.replace(/\n*(NPHTML\d+X)\n*/g, '\n\n$1\n\n').replace(/(NPHTML\d+X)\n{3,}/g, '$1\n\n').trim() : md;
+  const { text: rest, found } = takeMd(untold(cut)), text = shield(rest).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => '\n$$' + x.trim() + '$$\n').replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => '$' + x.trim() + '$');
+  return linkNotes(bare(editor.markdown.parse(text).content || [])).map((n) => { const p = pages.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPHTML(\d+)X$/.exec(n.content[0].text || ''); if (p && p[1] in pages) return htmlNode(pages[p[1]]); const m = found.length && n.type === 'paragraph' && n.content && n.content.length === 1 && /^NPDATA(\d+)X$/.exec(n.content[0].text || ''); return m && found[m[1]] ? base(...found[m[1]]) : n; });
 }
 export function insertBelow(editor, pos, md) {
   const $p = editor.state.doc.resolve(Math.min(pos, editor.state.doc.content.size));

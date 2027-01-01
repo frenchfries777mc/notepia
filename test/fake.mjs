@@ -3,7 +3,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
-export const SB = 'https://kebsbuvuutilitwlvxzv.supabase.co', AI = 'https://ff-ai.frenchfries777mc.workers.dev', CLIP = 'https://taloric-knowledge.frenchfries777mc.workers.dev/clip';
+export const SB = 'https://kebsbuvuutilitwlvxzv.supabase.co', AI = 'https://ff-ai.frenchfries777mc.workers.dev', CLIP = 'https://taloric-knowledge.frenchfries777mc.workers.dev/clip', PREVIEW = 'https://frenchfries777mc.github.io/notepia/preview.html';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const sidOf = (auth) => { try { return JSON.parse(Buffer.from(String(auth).split('.')[1], 'base64url')).session_id || ''; } catch (e) { return ''; } };
@@ -105,6 +105,7 @@ export async function start() {
       if (text && text.err) return route.fulfill({ status: 429, headers: cors, json: { error: text.err } });
       return route.fulfill({ status: 200, headers: cors, contentType: 'text/event-stream', body: text.match(/[\s\S]{1,12}/g).map((t) => 'data: ' + JSON.stringify({ t }) + '\n\n').join('') + 'data: ' + JSON.stringify({ done: 1, stop: opts.stop || 'end_turn', q: { left: 0.75 } }) + '\n\n' });
     });
+    await ctx.route(PREVIEW, async (route) => (net.down || opts.noPreview ? route.abort() : route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: await readFile(new URL('../preview.html', import.meta.url)) })));
     await ctx.route(CLIP, async (route) => {   // opts.clip(주소) → { body, type, url } 또는 { error }
       const q = route.request(); if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
       const r = uidOf(q.headers().authorization) ? await opts.clip(q.postDataJSON().url) : { error: 'login' };

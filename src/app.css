@@ -213,6 +213,28 @@ dialog.graphing { width: min(598px, calc(100vw - 32px)); --plot-bg: var(--pop); 
 .attachment button { max-width: 100%; min-height: 42px; }
 .attachment .name { overflow: hidden; text-overflow: ellipsis; }
 .attachment.broken button { color: var(--dim); text-decoration: line-through; }
+/* HTML 미리보기 */
+.html-box { max-width: none; }
+.html-bar { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+.html-tabs { display: flex; margin-inline-start: -4px; }
+.html-tabs button { border-color: transparent; border-radius: 4px 4px 0 0; padding: 4px 8px; font-size: 14px; color: var(--dim); }
+.html-tabs [aria-selected=true] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--gold); }
+.html-bar > .ghost { flex: none; color: var(--dim); }
+.html-bar > :is(.html-tabs, button:first-child) { margin-inline-end: auto; }
+.html-bar > button:first-child { border-color: transparent; padding-inline: 4px; min-width: 0; }
+.html-bar button { min-height: 34px; }
+.html-net { font-size: 14px; }
+.html-bar > .html-net, .dlg-head .html-net { color: var(--second); }
+.html-box[data-mode=view] > pre, .html-box[data-mode=code] > .html-view, .html-box[data-mode=code] .html-net { display: none; }
+.tiptap .html-box > pre { margin: 0; border-top: 0; border-radius: 0 0 4px 4px; max-height: 70vh; overflow-y: auto; }
+.html-stage { min-height: 60px; display: grid; }
+.html-stage > button { place-self: center; }
+.html-stage iframe { display: block; width: 100%; height: 320px; max-height: 75vh; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 4px 4px; background: #fff; color-scheme: light; }
+.html-stage.fill { flex: 1; min-height: 0; }
+.html-stage.fill iframe { height: 100%; max-height: none; border: 0; border-radius: 0; }
+.html-box.broken .html-view { display: none; }
+dialog.html-big[open] { display: flex; flex-direction: column; gap: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border: 0; border-radius: 0; }
+.html-big .dlg-head { padding: 6px 12px 6px 18px; }
 .sound { max-width: 460px; padding-block: 6px; padding-inline: 12px 6px; border: 1px solid var(--line); border-radius: 4px; user-select: none; }
 .sound button { min-height: 34px; min-width: 34px; padding: 0; }
 .sound .icon { width: 18px; height: 18px; }

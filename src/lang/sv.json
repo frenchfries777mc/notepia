@@ -649,5 +649,10 @@
  "창을 닫아도 켜 두고 단축키로 열기": "Fortsätt köra när fönstret stängs och öppna med kortkommando",
  "단축키": "Kortkommando",
  "컴퓨터를 켤 때 같이 켜기": "Starta när datorn startar",
- "끝내기|앱": "Avsluta"
+ "끝내기|앱": "Avsluta",
+ "미리보기": "Förhandsvisning",
+ "크게 보기": "Visa stort",
+ "실행": "Kör",
+ "외부 내용 불러오기": "Läs in externt innehåll",
+ "웹 코드 미리보기 html web page code preview": "webbsida kod förhandsvisning html web page code preview"
 }
