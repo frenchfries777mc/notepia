@@ -38,7 +38,7 @@ function fresh() {
   c.status = (s) => { status.textContent = !c.made ? '' : s === 'saved' ? tr('저장됨') : s === 'saving' || (c.info.local && navigator.onLine) ? tr('저장 중…') : tr('기기에 저장됨'); };
   root.replaceChildren(h('main', {}, h('header', { class: 'top' }, title, status, h('button', { type: 'button', class: 'ghost', title: tr('큰 창에서 열기'), 'aria-label': tr('큰 창에서 열기'), onclick: big }, icon('grow'))), h('div', { class: 'scroll' }, page)));
   c.sync.open();
-  c.editor = makeEditor({ element: page, sync: c.sync, user: { name: '', uid: user.id }, canEdit: true, bubble: h('div', { hidden: true }), onFiles: addFiles, onMath: big });
+  c.editor = makeEditor({ element: page, sync: c.sync, user: { name: '', uid: user.id }, canEdit: true, bubble: h('div', { hidden: true }), onFiles: addFiles, onMath: big, onRow: big });
   cur = c; if (document.hasFocus()) c.editor.commands.focus();
   o.box.read(['list']).then(({ vals: [list] }) => { if (off === o && list) setNotes(list); }, () => {});   // [[ 로 이을 메모. 큰 창이 받아 둔 목록을 쓴다
 }
@@ -110,7 +110,7 @@ const hide = () => invoke('quick_hide').catch(say);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && !document.querySelector('dialog[open], .menu.pop, .db-pop, .slash:not([hidden])')) { e.preventDefault(); hide(); } }, true);
 window.addEventListener('focus', () => { if (cur && document.activeElement !== cur.title) cur.editor.commands.focus(); });
 window.addEventListener('hashchange', () => {   // 메모 링크를 누르면 큰 창에서 연다
-  const id = (/^#\/n\/([0-9a-f-]{36})$/.exec(location.hash) || [])[1]; if (!id) return;
+  const id = (/^#\/n\/([0-9a-f-]{36})(?:\/[\w-]+)?$/.exec(location.hash) || [])[1]; if (!id) return;
   history.replaceState(null, '', location.pathname + location.search); invoke('quick_main', { note: id }).catch(say);
 });
 window.addEventListener('storage', (e) => { if (e.key === 'notepia.theme' && e.newValue) document.documentElement.dataset.theme = e.newValue; if (e.key === 'notepia.lang') { oldLang = true; if (!(cur && cur.made)) location.reload(); } });

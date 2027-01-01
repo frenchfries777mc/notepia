@@ -1,7 +1,7 @@
 // 마크다운과 메모를 서로 바꾸기: node server/note.test.mjs
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
-import { open, fresh, markdown, append, replace, json } from './note.js';
+import { open, fresh, markdown, append, replace, json, plain, databases } from './note.js';
 const b64 = (u) => Buffer.from(u).toString('base64'), apply = (doc, d) => Y.applyUpdate(doc, Buffer.from(d, 'base64'));
 const make = (md) => { const d = fresh(); append(d, md); return d; };
 const kids = (d) => d.getXmlFragment('default').toArray();
@@ -33,4 +33,8 @@ const ALL = '# 제목\n\n본문 **굵게** *기울임* ~~지움~~ `code` [링크
   assert.doesNotMatch(s, /javascript:/); assert.match(s, new RegExp('"noteLink","attrs":\\{"note":"' + id)); assert.match(markdown(d), new RegExp('#/n/' + id)); }
 { // 큰 메모도 금방
   const d = make(Array.from({ length: 1500 }, (_, i) => '줄 ' + i + ' **굵게**').join('\n\n')), t = performance.now(), md = markdown(d); replace(d, md.replace('줄 700 ', '고친 줄 ')); assert.ok(performance.now() - t < 1500); assert.equal(kids(d).length, 1500); }
+{ // 데이터베이스 줄의 본문: 읽기와 찾기에 나오고, 메모를 고쳐도 그대로다
+  const d = make('앞'), el = (n, a, kids = []) => { const x = new Y.XmlElement(n); Object.entries(a).forEach(([k, v]) => x.setAttribute(k, v)); x.insert(0, kids); return x; }, t = new Y.XmlText('묽게 부친다');
+  d.getXmlFragment('default').insert(1, [el('database', { id: 'd', title: '요리' }, [el('dbField', { id: 'f', at: 1, name: '이름', type: 'text' }), el('dbRow', { id: 'r1', at: 1 }, [el('dbCell', { f: 'f', v: '새우전' })])])]); d.getXmlFragment('page:r1').insert(0, [el('paragraph', {}, [t])]);
+  const c = open({ snapshot: b64(Y.encodeStateAsUpdate(d)) }), all = databases(c).join('\n\n'); assert.match(all, /\| 새우전 \|[\s\S]*Page of the row "새우전":\n묽게 부친다/); assert.match(plain(c), /새우전[\s\S]*묽게 부친다/); assert.doesNotMatch(markdown(c), /묽게/); replace(c, markdown(c).replace('앞', '새 앞')); assert.match(plain(c), /묽게/); }
 console.log('note ok');

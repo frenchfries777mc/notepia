@@ -12,6 +12,7 @@ import { drawPicture } from './drawdata.js';
 import { makeNote } from './newnote.js';
 import { Other } from './other.js';
 import { webBase } from './shell.js';
+import { pagesMd } from './dbpages.js';
 import { selectionOf, anchor, insertBelow } from './editor.js';
 import { snapshot, blocksOf, applyOps, doneText, doText, preview } from './apply.js';
 
@@ -22,6 +23,7 @@ export const toHtml = (md) => DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS
 
 // ---- 메모마다 따로 남기는 대화: [{ i: 번호, r: 'me' | 'ai', t: 글, q: 고른 글, a: 시각, s: 서버에 있으면 1 }] ----
 const stamp = (m, a) => ({ ...m, i: m.i || crypto.randomUUID(), a: m.a || a });
+const PAGES = 12000;   // 데이터베이스 줄의 본문을 처음부터 보여 주는 글자 수. 나머지는 AI 가 찾아 읽는다
 let noServer = false;   // DB 에 아직 대화 함수가 없으면 이 기기에만 남긴다
 const KEEP = 80, keyOf = (uid, note) => 'notepia.chat.' + uid + '.' + note;
 function loadChat(key) {
@@ -54,10 +56,11 @@ async function outside(e) {
 const STEP = { find: tr('메모 찾는 중…'), list: tr('메모 찾는 중…'), open: tr('메모 읽는 중…'), file: tr('사진·파일 읽는 중…'), write: tr('메모 고치는 중…') };
 
 export class AiPanel {
-  constructor({ editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
+  // json(): 본문까지 붙인 메모 전체, lead(): 글 앞에 보여 줄 말(페이지의 속성)
+  constructor({ json, lead = () => '', editor, host, uid, note, local, rpc, login, title, setTitle, who, onNote, secret }) {
     Object.assign(this, { editor, host, uid, note, local, rpc, login, title, setTitle, items: new Map(), gen: 0, key: keyOf(uid, note), secret, chat: uid && !secret ? loadChat(keyOf(uid, note)) : [], sel: null });   // secret: 잠근 메모. 대화를 계정에만 두고 이 기기에는 남기지 않는다
-    this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
-    this.lib = new Library({ rpc, here: { id: note, title, json: () => editor.getJSON(), md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); }, edit: (n, k) => new Other({ rpc, editor, n, k }) });
+    this.json = json; this.lead = lead; this.who = who; this.onNote = onNote; this.all = () => selectionOf(editor, 0, editor.state.doc.content.size);
+    this.lib = new Library({ rpc, here: { id: note, title, json, md: () => this.all().md }, toMd: (json) => { let doc = json; try { doc = withResults(editor.schema.nodeFromJSON(json), true).doc.toJSON(); } catch (e) { console.warn(e); } return editor.markdown.serialize(doc).trim(); }, edit: (n, k) => new Other({ rpc, editor, n, k }) });
     this.changed = new Set(); editor.on('destroy', () => Promise.resolve(this.applying).finally(() => this.changed.forEach((o) => o.close())));   // 되돌리려고 들고 있던, 고친 다른 메모들
     if (this.chat.length) this.keep();   // 번호가 없던 옛 말의 번호를 굳혀, 다시 올려도 겹치지 않게
     this.log = h('div', { class: 'ai-log', 'aria-live': 'polite', onclick: outside, onauxclick: outside });
@@ -178,7 +181,7 @@ export class AiPanel {
   send() {
     const request = this.input.value.trim(); if (!request) return;
     const sel = this.sel, can = this.editor.isEditable, snap = snapshot(this.editor), history = this.chat.slice(-12), range = sel && sel.at.range();
-    this.lib.here.md = () => snap.text;   // 이 질문 동안은 번호가 바뀌지 않게, 보낸 때의 글을 보여 준다
+    const more = (room) => pagesMd(this.json(), this.lib.toMd, room), lead = this.lead(); this.lib.here.md = () => lead + snap.text + more();   // 이 질문 동안은 번호가 바뀌지 않게, 보낸 때의 글을 보여 준다
     const lib = this.lib, link = (o) => '[' + ((o.title || '').replace(/[[\]\\]/g, ' ').trim() || tr('제목 없음')) + '](' + webBase + '#/n/' + o.id + ')';
     // 여러 메모를 고칠 때는 다 되거나 하나도 안 된다. 다른 메모를 먼저 만들어 보고, 연 메모를 고친 뒤, 만들어 둔 것을 올린다. 올리다 막히면 한 것을 되돌린다
     const apply = async (all, signal) => {
@@ -201,7 +204,7 @@ export class AiPanel {
     };
     const show = (ops) => [preview(ops.filter((o) => !o.to), snap, sel), ...[...new Set(ops.map((o) => o.to).filter(Boolean))].map((o) => link(o) + '\n\n' + preview(ops.filter((x) => x.to === o), o))].filter(Boolean).join('\n\n');
     this.input.value = '';
-    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: snap.text, count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, mediaIn(this.editor.getJSON())), who: this.who }, on, step, signal),
+    this.run({ r: 'me', t: request, q: sel ? sel.md.slice(0, 600) : undefined }, tr('생각하는 중…'), (on, signal, step) => ask({ request, selection: sel && sel.md, blocks: range && blocksOf(this.editor.state.doc, range), note: lead + snap.text + more(PAGES), count: snap.doc.childCount, title: this.title(), history, can: can && (sel && sel.media ? 'blocks' : 'all'), lib: this.lib, files: this.lib.fileList(0, mediaIn(this.json())), who: this.who }, on, step, signal),
       { apply, show, link, below: () => { const r = sel && sel.at.range(); return r ? r.to : this.editor.state.doc.content.size; } });
   }
   // photo: 사진의 { path, name } 또는 손글씨 노드

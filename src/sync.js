@@ -26,7 +26,7 @@ export class NoteSync {
     this.awareness = new Awareness(this.doc);
     if (!canEdit) this.awareness.setLocalState(null);
     this.applied = 0; this.snapSeq = 0; this.pending = []; this.sending = null; this.batch = []; this.sent = []; this.retry = 0; this.live = false; this.closed = false; this.down = false; this.state = 'saved';
-    this.onUpdate = (u, origin) => { if (origin !== this && this.canEdit) { this.pending.push(this.hold(u)); this.tell('saving'); this.later(PUSH_MS); } };
+    this.onUpdate = (u, origin) => { if (origin !== this && this.canEdit) { this.wrote = true; this.pending.push(this.hold(u)); this.tell('saving'); this.later(PUSH_MS); } };
     this.doc.on('update', this.onUpdate);
     this.onAwareness = (_, origin) => { if (origin !== this) this.sendCursor(); };
     this.awareness.on('update', this.onAwareness);

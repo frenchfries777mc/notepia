@@ -322,6 +322,7 @@ dialog.html-big[open] { display: flex; flex-direction: column; gap: 0; width: 10
 .db-tabs { overflow-x: auto; margin-inline-start: -8px; }
 .db-tools { margin-inline-start: auto; margin-inline-end: -8px; }
 .db-bar button { flex: none; font-size: 14px; color: var(--dim); }
+.db-tabs .icon { width: 16px; height: 16px; }
 .db-bar .lit { color: var(--second); }
 .db-tabs [aria-selected=true] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--gold); border-radius: 4px 4px 0 0; }
 .db-body { overflow-x: auto; }
@@ -411,10 +412,26 @@ tr.db-ghost { display: flex; } tr.db-ghost td { flex: 0 1 200px; padding: 6px 8p
 dialog.db-dlg h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-sheet { display: grid; gap: 4px; }
 .db-sheet .db-in { width: 100%; border-color: transparent; background: none; resize: none; overflow: hidden; line-height: 1.5; }
-.db-sheet .db-in:hover, dialog .db-sheet .db-see:not(.primary, .ghost):hover { background: var(--hover); }
+.db-sheet .db-in:hover, dialog .db-sheet .db-see:not(.primary, .ghost):hover, .db-page button.db-see:hover { background: var(--hover); }
 .db-sheet .db-in:focus { border-color: var(--second); outline: 0; background: none; }
-dialog .db-sheet .db-see:not(.primary, .ghost) { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; min-height: 34px; padding: 5px 10px; background: none; white-space: pre-wrap; text-align: start; }
+dialog .db-sheet .db-see:not(.primary, .ghost), .db-page .db-see { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; min-height: 34px; padding: 5px 10px; background: none; white-space: pre-wrap; text-align: start; }
 .db-see input { pointer-events: none; }
+/* 줄 하나를 페이지로 열었을 때 본문 위의 속성 */
+.page-props { max-width: 820px; margin: 0 auto; padding: 20px 24px 0; }
+.page-props + .page { padding-top: 16px; }
+.db-page { gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.db-page .db-line { grid-template-columns: minmax(104px, 168px) minmax(0, 1fr); }
+.db-page .db-see { width: 100%; border: 1px solid transparent; }
+.db-page .db-in { min-height: 34px; padding: 5px 10px; }
+.db-page .db-in::placeholder { color: var(--dim); opacity: .75; }
+.db-page .db-see > .dim { opacity: .75; }
+.db-line > .db-prop { display: flex; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; min-height: 34px; padding: 4px 8px; margin-inline-start: -8px; color: var(--dim); font-size: 15px; font-weight: 400; }
+.db-page > .db-prop { justify-self: start; margin-inline-start: -8px; font-size: 15px; }
+.db-prop .icon { flex: none; width: 17px; height: 17px; }
+.db-prop .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-old { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.top .crumb { flex: 0 1 auto; min-width: 40px; max-width: 30%; color: var(--dim); }
+.crumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .menu { background: var(--pop); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 4px 16px rgb(0 0 0 / .14); padding: 4px; z-index: 20; }
 .bubble { display: flex; position: absolute; visibility: hidden; width: max-content; }
@@ -443,7 +460,7 @@ dialog .db-sheet .db-see:not(.primary, .ghost) { display: flex; flex-wrap: wrap;
 [data-theme=dark] .ai-tab:hover { background: #0c2412; }
 [data-theme=dark] .ai-tab img { background: #e6f4ea; }
 .asking .ai-tab { display: none; }
-@media (min-width: 761px) { .ai-btn { display: none; } main:not(.asking) .page { padding-inline-end: 56px; } }
+@media (min-width: 761px) { .ai-btn { display: none; } main:not(.asking) :is(.page, .page-props) { padding-inline-end: 56px; } }
 main.asking { padding-inline-end: clamp(320px, 29vw, 440px); }
 .ai header { display: flex; align-items: center; gap: 4px; min-height: 55px; padding-block: 8px; padding-inline: 16px 8px; }
 .ai header img { height: 26px; margin-inline-end: auto; }
@@ -657,7 +674,7 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
 #toast.on:has(button) { pointer-events: auto; }
 #toast button { margin-block: -4px; margin-inline: 12px -8px; min-height: 30px; border-color: transparent; background: transparent; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
-@media (hover: none) { .db-lead .db-grip { opacity: 1; } .db .db-open { display: none; } .db-plus { display: none; } }
+@media (hover: none) { .db-lead .db-grip { opacity: 1; } .db .db-open { opacity: 1; } .db .is-first > div { padding-inline-end: 58px; } .db-plus { display: none; } }
 @media (hover: none) { .item .more { opacity: 1; top: 50%; inset-inline-end: 4px; width: 42px; min-height: 42px; transform: translateY(-50%); } .item :is(.note, .fold) { padding-inline-end: 50px; } .item:hover :is(.marks, .count) { visibility: visible; } }
 @media (any-pointer: coarse) { .photo-bar { opacity: 1; } .photo-bar button { min-height: 40px; padding: 2px 12px; } }
 /* 아이패드에 외장 키보드를 붙이면 화면 자판 대신 아래쪽에 떠 있는 막대가 입력창을 가린다. 쓰는 동안 그 위로 올린다 */
@@ -688,6 +705,8 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
   .tools > .draw-done { width: auto; }
   .table-tools { width: auto; padding: 0; overflow: visible; }
   .page { padding: 16px 16px 50vh; }
+  .page-props { padding: 12px 16px 0; }
+  .top.paged { flex-wrap: wrap; } .top.paged .crumb { flex: 1 1 0; max-width: none; justify-content: flex-start; } .top.paged .title { order: 1; flex: 1 0 100%; font-size: 22px; }   /* 좁은 화면에서는 페이지 이름을 한 줄에 */
   .ver { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(96px, 28%) minmax(0, 1fr); gap: 0; }
   .ver-page { border-inline-start: 0; border-top: 1px solid var(--line); padding: 14px 4px 24px; }
   .db-col { width: min(232px, 68vw); }

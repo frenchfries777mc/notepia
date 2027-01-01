@@ -1,13 +1,16 @@
 // 데이터베이스의 화면: 표, 보드, 달력으로 보기, 정렬, 거르기, 칸 고치기.
 // 바꾼 것은 모두 보통 편집처럼 문서에 넣는다. 그래서 실시간으로 퍼지고, 되돌리기와 이전 버전에 들어가고, 권한은 DB 가 확인한다. 지금 고른 보기만 이 기기에 둔다.
 import { tr, lang, rtl, locale, dayMonth } from './i18n.js';
-import { yUndoPluginKey } from '@tiptap/y-tiptap';
+import { yUndoPluginKey, ySyncPluginKey } from '@tiptap/y-tiptap';
+import { Editor } from '@tiptap/core';
 import { h, icon, dialog } from './dom.js';
 import { inApp, openOutside } from './shell.js';
 import { pop, closePop, draggable } from './dbpop.js';
 import { TYPES, KINDS, COLORS, OPS, STATUS, read, cell, uid, many, checked, toDates, fromDates, toNum, linkOf, show, parse, optionsOf, needsValue, active, arrange, prefill, nextAt, slot, dayOf, asDate, addDays, daysBetween, rowNode, cellNode, fieldAttrs, viewAttrs, toTable } from './dbdata.js';
+import { copyPage, okRow, pageOf } from './dbpages.js';
 
 const PAGE = 100, LANES = 4, TABS = 'notepia.db';
+const SHAPE = { table: 'table', board: 'board', calendar: 'today' }, SIGN = { text: 'text', number: 'hash', select: 'pick', multi: 'list', date: 'today', check: 'checkbox', url: 'globe' };
 const NONE = { id: '', at: 0, name: tr('표'), kind: 'table', group: '', date: '', any: false, sort: [], filters: [], hide: [] };
 const tabs = (() => { try { return new Map(JSON.parse(localStorage.getItem(TABS)) || []); } catch (e) { return new Map(); } })();
 const keepTab = (db, id) => { tabs.delete(db); tabs.set(db, id); try { localStorage.setItem(TABS, JSON.stringify([...tabs].slice(-60))); } catch (e) { /* 저장 못 해도 지금 화면은 바뀐다 */ } };
@@ -38,11 +41,12 @@ class Ops {
 }
 
 export class DatabaseView {
-  constructor({ node, editor, getPos }) {
-    Object.assign(this, { node, editor, getPos, limit: PAGE, fresh: new Set(), rows: new Map(), month: dayOf(new Date()).slice(0, 7) });
+  // onRow(줄, 새 줄인지): 줄을 페이지로 열기. 없으면 작은 창으로 연다. only: 줄 하나의 속성만 그린다(RowPage)
+  constructor({ node, editor, getPos, onRow, only }) {
+    Object.assign(this, { node, editor, getPos, onRow, only, limit: PAGE, fresh: new Set(), rows: new Map(), month: dayOf(new Date()).slice(0, 7) });
     this.title = h('input', { class: 'db-title', maxlength: '100', placeholder: tr('데이터베이스'), 'aria-label': tr('데이터베이스 이름'), oninput: () => this.edit((o) => o.root({ title: this.title.value }), true), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) this.title.blur(); } });
     this.bar = h('div', { class: 'db-bar' }); this.body = h('div', { class: 'db-body' });
-    this.dom = h('div', { class: 'db', contenteditable: 'false' }, this.title, this.bar, this.body);
+    this.dom = only ? h('div', { class: 'db db-sheet db-page', onkeydown: (e) => this.key(e) }) : h('div', { class: 'db', contenteditable: 'false' }, this.title, this.bar, this.body);
     this.body.addEventListener('click', (e) => this.click(e)); this.body.addEventListener('keydown', (e) => this.key(e));
     this.drag = draggable(this.body, (e) => this.grab(e));
     this.flush = () => { if (this.typing) this.typing(); };
@@ -60,6 +64,7 @@ export class DatabaseView {
     this.gone = true; this.drag.stop(); if (this.popped) closePop(); if (this.sheet) this.sheet.dlg.close();
     this.editor.off('destroy', this.flush); window.removeEventListener('beforeunload', this.flush, true); document.removeEventListener('visibilitychange', this.flush, true);
   }
+  get ydoc() { const s = ySyncPluginKey.getState(this.editor.state); return s ? s.doc : null; }
   get able() { return this.editor.isEditable; }
   // 문서를 한 번에 고친다. typing 이면 앞의 입력과 함께 되돌아간다
   edit(fn, typing) {
@@ -95,15 +100,16 @@ export class DatabaseView {
   }
   // items 가운데 하나를 k 번째 앞으로. k 는 옮길 것을 뺀 차례
   move(o, items, id, k) { const rest = items.filter((x) => x.id !== id), at = slot(rest, k); if (at !== null) o.set(id, { at }); else { rest.splice(k, 0, { id }); rest.forEach((x, i) => o.set(x.id, { at: i + 1 })); } }
-  copyRow(id) { const r = this.row(id), n = uid(), k = this.db.rows.indexOf(r), at = slot(this.db.rows, k + 1); this.fresh.add(n); this.edit((o) => o.add(rowNode(n, at ?? r.at, r.cells))); }
+  copyRow(id) { const r = this.row(id), n = uid(), k = this.db.rows.indexOf(r), at = slot(this.db.rows, k + 1); this.fresh.add(n); if (this.ydoc) copyPage(this.ydoc, id, n); this.edit((o) => o.add(rowNode(n, at ?? r.at, r.cells))); }
 
   // ---------- 그리기 ----------
   draw() {
     if (this.drag && this.drag.live) { this.late = true; return; }
     this.late = false;
     const had = document.activeElement, key = this.dom.contains(had) && had.dataset.k, v = this.view;
-    if (had !== this.title) this.title.value = this.db.title; this.title.readOnly = !this.able; this.title.hidden = !this.able && !this.db.title;
     this.colors = new Map(this.db.fields.filter((f) => /^(select|multi)$/.test(f.type)).map((f) => [f.id, new Map(optionsOf(f, this.db.rows).map((o) => [o.n, o.c]))]));
+    if (this.only) { this.drawPage(); return; }
+    if (had !== this.title) this.title.value = this.db.title; this.title.readOnly = !this.able; this.title.hidden = !this.able && !this.db.title;
     this.list = arrange(this.db, v, { keep: this.fresh });
     this.drawBar(v); this.body.className = 'db-body ' + v.kind;
     this.body.replaceChildren(...{ table: () => this.drawTable(), board: () => this.drawBoard(v), calendar: () => this.drawCalendar(v) }[v.kind]());
@@ -114,7 +120,7 @@ export class DatabaseView {
   at(row, f) { return this.by('c:' + row + ':' + f); }
   drawBar(v) {
     const able = this.able, tool = (k, label, on, open) => btn({ class: 'ghost' + (on ? ' lit' : ''), 'data-k': k, 'aria-haspopup': 'dialog', onclick: () => open(rectOf(() => this.by(k)), () => { const b = this.by(k); if (b) b.focus(); }) }, label, on ? ' ' + on : '');
-    this.bar.replaceChildren(h('div', { class: 'db-tabs', role: 'tablist' }, (this.db.views.length ? this.db.views : [NONE]).map((x) => btn({ class: 'ghost', role: 'tab', 'data-k': 't:' + x.id, 'aria-selected': String(x.id === v.id), onclick: () => { if (x.id === v.id) return; this.tab = x.id; keepTab(this.db.id, x.id); this.fresh.clear(); this.limit = PAGE; this.body.scrollLeft = 0; this.draw(); } }, x.name || KINDS.find(([k]) => k === x.kind)[1])),
+    this.bar.replaceChildren(h('div', { class: 'db-tabs', role: 'tablist' }, (this.db.views.length ? this.db.views : [NONE]).map((x) => btn({ class: 'ghost', role: 'tab', 'data-k': 't:' + x.id, 'aria-selected': String(x.id === v.id), onclick: () => { if (x.id === v.id) { if (able) this.setupPop('t:' + x.id); return; } this.tab = x.id; keepTab(this.db.id, x.id); this.fresh.clear(); this.limit = PAGE; this.body.scrollLeft = 0; this.draw(); } }, icon(SHAPE[x.kind]), x.name || KINDS.find(([k]) => k === x.kind)[1])),
       able && btn({ class: 'ghost', 'data-k': 'addview', 'aria-label': tr('보기 추가'), title: tr('보기 추가'), onclick: () => this.addView() }, icon('plus'))),
     able && h('div', { class: 'db-tools' }, tool('filter', tr('거르기'), active(this.db, v).length, (...a) => this.filterPop(...a)), tool('sort', tr('정렬'), v.sort.filter((s) => this.field(s.f)).length, (...a) => this.sortPop(...a)), tool('fields', tr('열'), 0, (...a) => this.fieldsPop(...a)),
       btn({ class: 'ghost', 'data-k': 'more', 'aria-label': tr('보기 설정'), title: tr('보기 설정'), onclick: () => this.setupPop() }, icon('more'))));
@@ -300,7 +306,7 @@ export class DatabaseView {
   rowPop(id) { this.menu('r:' + id, tr('줄 메뉴'), [[tr('열기'), () => this.openRow(id)], [tr('복제'), () => this.copyRow(id)], [tr('지우기'), () => this.edit((o) => o.drop(id))]]); }
   addView() { this.menu('addview', tr('보기 추가'), KINDS.map(([kind, name]) => [name, () => {
     const id = uid(), g = this.groupOf(NONE), d = this.dateOf(NONE); this.tab = id; keepTab(this.db.id, id);
-    this.edit((o) => { if (kind === 'board' && !g) o.add({ type: 'dbField', attrs: fieldAttrs({ id: uid(), at: nextAt(this.db.fields), name: tr('상태'), type: 'select', options: STATUS() }) }); if (kind === 'calendar' && !d) o.add({ type: 'dbField', attrs: fieldAttrs({ id: uid(), at: nextAt(this.db.fields), name: tr('날짜'), type: 'date' }) }); o.add({ type: 'dbView', attrs: viewAttrs({ id, at: nextAt(this.db.views), name, kind, group: g && g.id, date: d && d.id }) }); });
+    this.edit((o) => { if (kind === 'board' && !g) o.add({ type: 'dbField', attrs: fieldAttrs({ id: uid(), at: nextAt(this.db.fields), name: tr('상태'), type: 'select', options: STATUS() }) }); if (kind === 'calendar' && !d) o.add({ type: 'dbField', attrs: fieldAttrs({ id: uid(), at: nextAt(this.db.fields), name: tr('날짜'), type: 'date' }) }); o.add({ type: 'dbView', attrs: viewAttrs({ id, at: nextAt(this.db.views), name, kind, group: g && g.id, date: d && d.id }) }); }); this.setupPop('t:' + id, true);
   }])); }
   listPop(label, ids, k, cells) {
     const rows = ids.map((id) => this.row(id)).filter(Boolean); if (!rows.length && !(cells && this.able)) return;
@@ -315,8 +321,8 @@ export class DatabaseView {
     const name = h('input', { value: f.name, maxlength: '60', 'aria-label': tr('열 이름'), oninput: () => this.edit((o) => o.set(id, { name: name.value }), true), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); p.close(true); } } });
     const shift = (d) => this.edit((o) => { const near = fields[n + d]; this.move(o, this.db.fields, id, this.db.fields.filter((x) => x.id !== id).findIndex((x) => x.id === near.id) + (d > 0 ? 1 : 0)); }), item = (t, fn) => btn({ class: 'ghost', onclick: done(fn) }, t);
     const p = this.pop({ at: rectOf(() => this.by(k)), label: f.name, back: () => { const b = this.by(k); if (b) b.focus(); } }, h('div', { class: 'db-form' }, name, choose(TYPES, f.type, tr('열 종류'), (t) => this.setType(this.field(id), t))),
-      h('div', { class: 'db-list' }, item(tr('오름차순 정렬'), () => this.setView({ sort: JSON.stringify([{ f: id, d: 'asc' }]) })), item(tr('내림차순 정렬'), () => this.setView({ sort: JSON.stringify([{ f: id, d: 'desc' }]) })), v.kind === 'table' && n > 0 && item(tr('왼쪽으로'), () => shift(-1)), v.kind === 'table' && n >= 0 && n < fields.length - 1 && item(tr('오른쪽으로'), () => shift(1)),
-        i > 0 && n >= 0 && item(tr('숨기기'), () => this.setView({ hide: JSON.stringify([...v.hide, id].map((x) => ({ f: x }))) })), this.db.fields.length > 1 && item(tr('지우기'), () => this.dropField(this.field(id)))));
+      h('div', { class: 'db-list' }, ...(this.only ? [] : [item(tr('오름차순 정렬'), () => this.setView({ sort: JSON.stringify([{ f: id, d: 'asc' }]) })), item(tr('내림차순 정렬'), () => this.setView({ sort: JSON.stringify([{ f: id, d: 'desc' }]) })), v.kind === 'table' && n > 0 && item(tr('왼쪽으로'), () => shift(-1)), v.kind === 'table' && n >= 0 && n < fields.length - 1 && item(tr('오른쪽으로'), () => shift(1)),
+        i > 0 && n >= 0 && item(tr('숨기기'), () => this.setView({ hide: JSON.stringify([...v.hide, id].map((x) => ({ f: x }))) }))]), this.db.fields.length > 1 && item(tr('지우기'), () => this.dropField(this.field(id)))));
     if (fine()) name.select();
   }
   fieldsPop(at, back) {
@@ -339,33 +345,80 @@ export class DatabaseView {
       ...(this.db.fields.length ? [btn({ class: 'ghost', onclick: () => { const f = this.db.fields[Math.min(rules.length ? 0 : 1, this.db.fields.length - 1)]; rules = [...rules, { f: f.id, op: OPS[f.type][0][0], v: '' }]; save(); draw(); } }, icon('plus'), tr('조건 추가'))] : [])); };
     draw(); const p = this.pop({ at, back, label: tr('거르기') }, page); if (!rules.length && this.db.fields.length) page.querySelector('button').click(); p.place();
   }
-  setupPop() {
+  // k: 붙을 단추, rename: 새로 만든 보기라서 이름부터 쓴다
+  setupPop(k = 'more', rename) {
     const page = h('div', { class: 'db-form' }), draw = () => {
       const v = this.view, name = h('input', { value: v.name, maxlength: '40', 'aria-label': tr('보기 이름'), oninput: () => this.edit((o) => o.set(v.id, { name: name.value }), true) }), of = (type) => this.db.fields.filter((f) => f.type === type).map((f) => [f.id, f.name]);
       page.replaceChildren(line(tr('이름'), name), line(tr('모양'), choose(KINDS, v.kind, tr('모양'), (kind) => { this.setView({ kind, ...(KINDS.some(([, t]) => t === v.name) && { name: KINDS.find(([k]) => k === kind)[1] }) }); draw(); })), v.kind === 'board' && of('select').length ? line(tr('묶는 열'), choose(of('select'), this.groupOf(v).id, tr('묶는 열'), (group) => this.setView({ group }))) : '', v.kind === 'calendar' && of('date').length ? line(tr('날짜 열'), choose(of('date'), this.dateOf(v).id, tr('날짜 열'), (date) => this.setView({ date }))) : '');
     };
-    draw(); const p = this.pop({ at: rectOf(() => this.by('more')), label: tr('보기 설정'), back: () => this.by('more').focus() }, page, h('div', { class: 'db-list' }, this.db.views.length > 1 && btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.drop(this.view.id)); } }, tr('이 보기 지우기')), h('hr'),
-      btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.tr.replaceWith(o.pos, o.pos + o.node.nodeSize, toTable(o.node.toJSON()).map((n) => o.make(n)))); } }, tr('보통 표로 바꾸기')), btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.tr.delete(o.pos, o.pos + o.node.nodeSize)); } }, tr('데이터베이스 지우기'))));
+    const shift = (d) => { const { views } = this.db, i = views.findIndex((x) => x.id === this.view.id); return views[i + d] && btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => this.move(o, views, this.view.id, i + d)); } }, d < 0 ? tr('왼쪽으로') : tr('오른쪽으로')); };
+    draw(); const p = this.pop({ at: rectOf(() => this.by(k)), label: tr('보기 설정'), back: () => { const b = this.by(k); if (b) b.focus(); } }, page, h('div', { class: 'db-list' }, this.view.id && btn({ class: 'ghost', onclick: () => {
+      const v = this.view, { views } = this.db, i = views.indexOf(v), id = uid(), at = slot(views, i + 1); p.close(); this.tab = id; keepTab(this.db.id, id);
+      this.edit((o) => o.add({ type: 'dbView', attrs: viewAttrs({ ...v, id, at: at ?? nextAt(views), name: v.name + ' 2' }) })); this.setupPop('t:' + id, true);
+    } }, tr('복제')), shift(-1), shift(1), this.db.views.length > 1 && btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.drop(this.view.id)); } }, tr('이 보기 지우기')), h('hr'),
+      btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.tr.replaceWith(o.pos, o.pos + o.node.nodeSize, [...toTable(o.node.toJSON()), ...this.spill()].map((n) => o.make(n)))); } }, tr('보통 표로 바꾸기')), btn({ class: 'ghost', onclick: () => { p.close(); this.edit((o) => o.tr.delete(o.pos, o.pos + o.node.nodeSize)); } }, tr('데이터베이스 지우기'))));
+    if (rename && fine()) { const q = page.querySelector('input'); q.focus({ preventScroll: true }); q.select(); }
   }
+  // 줄의 본문들을 제목을 붙여 펼친다. 보통 표로 바꿀 때 글이 사라지지 않게
+  spill() { const y = this.ydoc; return y ? this.db.rows.flatMap((r) => { const p = pageOf(y, r.id); return p ? [{ type: 'heading', attrs: { level: 3 }, ...(this.nameless(r) ? {} : { content: [{ type: 'text', text: this.nameOf(r) }] }) }, ...p.content] : []; }) : []; }
 
   // ---------- 줄 하나 열기 ----------
   openRow(id, isNew) {
     if (!this.row(id)) return; closePop(); if (this.sheet) this.sheet.dlg.close();
+    if (this.onRow && okRow(id) && !this.dom.closest('dialog')) { this.flush(); this.onRow(id, isNew); return; }   // 이전 버전 창에서는 작은 창으로
     const box = h('div', { class: 'db-sheet' }), able = this.able, sheet = this.sheet = { sig: '', parts: [] };
-    const part = (f) => {
-      if (able && /^(text|number|url)$/.test(f.type)) { const c = this.input(id, f, { class: 'db-in' }); return { el: line(f.name, c.el), sync: c.sync, grow: c.grow, focus: () => c.el.focus() }; }
-      const see = able ? btn({ class: 'db-see', 'aria-label': f.name, onclick: () => this.editCell(id, this.field(f.id), { at: rectOf(() => see), inside: sheet.dlg, back: () => see.focus() }) }) : h('div', { class: 'db-see' }), sync = () => { const v = this.val(id, f); see.replaceChildren(...this.look(this.field(f.id) || f, v)); if (f.type === 'check' && able) see.setAttribute('aria-pressed', String(checked(v))); };
-      sync(); return { el: h('div', { class: 'db-line' }, h('span', {}, f.name), see), sync, focus: () => see.focus() };
-    };
     const head = () => { const r = this.row(id); sheet.dlg.querySelector('h2').textContent = this.nameOf(r); sheet.dlg.setAttribute('aria-label', this.nameOf(r)); };
-    sheet.draw = () => {
-      if (!this.row(id)) { sheet.dlg.close(); return; }
-      const sig = JSON.stringify(this.db.fields.map((f) => [f.id, f.name, f.type]));
-      if (sig !== sheet.sig && !/^(INPUT|TEXTAREA)$/.test(box.contains(document.activeElement) ? document.activeElement.tagName : '')) { sheet.sig = sig; sheet.parts = this.db.fields.map(part); box.replaceChildren(...sheet.parts.map((p) => p.el)); } else sheet.parts.forEach((p) => p.sync());
-      head();
-    };
+    sheet.draw = () => { if (!this.row(id)) { sheet.dlg.close(); return; } this.drawParts(sheet, box, this.db.fields, (f) => this.part(id, f, h('span', {}, f.name), sheet.dlg)); head(); };
     sheet.dlg = dialog(this.nameOf(this.row(id)), box, able && h('div', { class: 'row end' }, btn({ onclick: () => { sheet.dlg.close(); this.edit((o) => o.drop(id)); } }, tr('지우기')))); sheet.dlg.classList.add('db-dlg');
-    sheet.dlg.addEventListener('close', () => { this.flush(); if (this.popped) closePop(); if (this.sheet === sheet) this.sheet = null; if (!this.gone) { const e = this.by('k:' + id) || this.dom.querySelector('[data-r="' + CSS.escape(id) + '"][tabindex]'); if (e) e.focus({ preventScroll: true }); } });
+    const old = (this.editor.storage.database.pages || new Map()).get(id); let text = null;
+    if (old) { const el = h('div', { class: 'db-old' }); sheet.dlg.append(el); text = new Editor({ element: el, editable: false, content: old, extensions: this.editor.extensionManager.extensions }); text.storage.database.pages = this.editor.storage.database.pages; }
+    sheet.dlg.addEventListener('close', () => { if (text) text.destroy(); this.flush(); if (this.popped) closePop(); if (this.sheet === sheet) this.sheet = null; if (!this.gone) { const e = this.by('k:' + id) || this.dom.querySelector('[data-r="' + CSS.escape(id) + '"][tabindex]'); if (e) e.focus({ preventScroll: true }); } });
     sheet.draw(); sheet.parts.forEach((p) => p.grow && p.grow()); if (isNew && sheet.parts[0]) sheet.parts[0].focus(); else if (!fine()) sheet.dlg.querySelector('.dlg-head button').focus();
   }
+  // 속성 한 줄: 이름(label)과 고치는 칸. inside: 작은 창을 띄울 곳(대화상자 안이면 그 안에)
+  part(id, f, label, inside) {
+    const wrap = (el) => h('div', { class: 'db-line' }, label, el), able = this.able;
+    if (able && /^(text|number|url)$/.test(f.type)) { const c = this.input(id, f, { class: 'db-in', ...(this.only && { placeholder: tr('비어 있음|값') }) }); return { el: wrap(c.el), sync: c.sync, grow: c.grow, focus: () => c.el.focus() }; }
+    const see = able ? btn({ class: 'db-see', 'aria-label': f.name, onclick: () => this.editCell(id, this.field(f.id), { at: rectOf(() => see), inside, back: () => see.focus() }) }) : h('div', { class: 'db-see' });
+    const sync = () => { const v = this.val(id, f), now = this.field(f.id) || f, look = this.look(now, v); see.replaceChildren(...(look.length || !this.only ? look : [h('span', { class: 'dim' }, tr('비어 있음|값'))])); if (f.type === 'check' && able) see.setAttribute('aria-pressed', String(checked(v))); };
+    sync(); return { el: wrap(see), sync, focus: () => see.focus() };
+  }
+  // 열이 바뀌었을 때만 다시 만든다. 쓰고 있는 칸은 건드리지 않는다
+  drawParts(keep, box, fields, make, ...more) {
+    const sig = JSON.stringify([fields.map((f) => [f.id, f.name, f.type]), this.able]), on = document.activeElement;
+    if (sig === keep.sig || /^(INPUT|TEXTAREA)$/.test(box.contains(on) ? on.tagName : '')) { keep.parts.forEach((p) => p.sync()); return; }
+    const k = box.contains(on) && on.dataset.k; keep.sig = sig; keep.parts = fields.map(make); box.replaceChildren(...keep.parts.map((p) => p.el), ...more.filter(Boolean)); keep.parts.forEach((p) => p.grow && p.grow()); if (k) { const e = this.by(k); if (e) e.focus({ preventScroll: true }); }
+  }
+  // 페이지 위의 속성들. 첫 열은 페이지의 제목이라 뺀다
+  drawPage() {
+    if (!this.row(this.only)) return; const able = this.able; this.page = this.page || { sig: '', parts: [] };
+    const label = (f) => { const k = 'h:' + f.id, kids = [icon(SIGN[f.type]), h('span', { class: 'name' }, f.name)]; return able ? btn({ class: 'ghost db-prop', 'data-k': k, 'aria-haspopup': 'dialog', onclick: () => this.fieldPop(f.id, k) }, ...kids) : h('span', { class: 'db-prop' }, ...kids); };
+    this.drawParts(this.page, this.dom, this.db.fields.slice(1), (f) => this.part(this.only, f, label(f)), able && btn({ class: 'ghost db-prop dim', 'data-k': 'addfield', onclick: () => this.addField({}, (id) => this.fieldPop(id, 'h:' + id)) }, icon('plus'), tr('속성 추가')));
+  }
+}
+
+// 줄 하나를 페이지로 열었을 때의 속성. editor: 그 줄이 든 글의 편집기(화면에 없어도 된다), onChange(): 값이 바뀜, onGone(): 줄이 없어짐
+export class RowPage {
+  constructor({ editor, row, onChange, onGone }) {
+    Object.assign(this, { editor, row });
+    this.onTr = ({ transaction: t }) => { if (!t.docChanged || this.view.gone) return; const at = this.spot(); if (at == null) { onGone(); return; } this.view.update(editor.state.doc.nodeAt(at)); onChange(); };
+    this.view = new DatabaseView({ node: editor.state.doc.nodeAt(this.spot()), editor, getPos: () => this.spot(), only: row }); this.dom = this.view.dom; editor.on('transaction', this.onTr);
+  }
+  spot() { let at = null; this.editor.state.doc.descendants((n, pos) => { if (at == null && n.type.name === 'database') n.forEach((r) => { if (r.type.name === 'dbRow' && r.attrs.id === this.row) at = pos; }); return at == null && n.type.name !== 'database'; }); return at; }
+  // 이름은 첫 열의 값
+  get key() { return this.view.db.fields[0]; }
+  get name() { return this.key ? this.view.val(this.row, this.key) : ''; }
+  get base() { return this.view.db.title; }
+  get fixed() { return !this.view.able || !this.key || !/^(text|number|url)$/.test(this.key.type); }
+  rename(text) { if (!this.fixed) this.view.edit((o) => o.cell(this.row, this.key.id, parse(this.key.type, text)), true); }
+  // 다 그려져 화면에 붙은 뒤에 여러 줄인 칸의 높이를 맞춘다
+  ready() { this.view.page.parts.forEach((p) => p.grow && p.grow()); }
+  // AI 와 내보내기에 줄 속성들: [이름, 값]
+  values() { const r = this.view.row(this.row); return r ? this.view.db.fields.slice(1).map((f) => [f.name, show(f, cell(r, f))]).filter(([, v]) => v) : []; }
+  // 줄을 지운다. 되살리는 함수를 돌려준다(그때 열려 있는 편집기를 받는다)
+  remove() {
+    const { id } = this.view.db, json = this.view.row(this.row).node.toJSON(); this.view.edit((o) => o.drop(this.row));
+    return (editor) => { let at = null; editor.state.doc.descendants((n, pos) => { if (n.type.name === 'database' && n.attrs.id === id) at = pos; return at == null; }); if (at == null || !editor.isEditable) return false; const o = new Ops(editor.state.tr, at); if (!o.find(json.attrs.id)) o.add(json); editor.view.dispatch(o.tr); return true; };
+  }
+  close() { this.view.flush(); this.editor.off('transaction', this.onTr); this.view.destroy(); }
 }

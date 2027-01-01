@@ -660,5 +660,11 @@
  "크게 보기": "Open large",
  "실행": "Run",
  "외부 내용 불러오기": "Load outside content",
- "웹 코드 미리보기 html web page code preview": "html web page code preview"
+ "웹 코드 미리보기 html web page code preview": "html web page code preview",
+ "비어 있음|값": "Empty",
+ "속성 추가": "Add property",
+ "돌아가기": "Back",
+ "페이지 지우기": "Delete page",
+ "페이지를 지웠어요.": "Page deleted.",
+ "지워진 페이지예요.": "This page was deleted."
 }

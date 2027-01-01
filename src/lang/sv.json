@@ -660,5 +660,11 @@
  "크게 보기": "Visa stort",
  "실행": "Kör",
  "외부 내용 불러오기": "Läs in externt innehåll",
- "웹 코드 미리보기 html web page code preview": "webbsida kod förhandsvisning html web page code preview"
+ "웹 코드 미리보기 html web page code preview": "webbsida kod förhandsvisning html web page code preview",
+ "비어 있음|값": "Tomt",
+ "속성 추가": "Lägg till egenskap",
+ "돌아가기": "Tillbaka",
+ "페이지 지우기": "Ta bort sidan",
+ "페이지를 지웠어요.": "Sidan har tagits bort.",
+ "지워진 페이지예요.": "Den här sidan har tagits bort."
 }

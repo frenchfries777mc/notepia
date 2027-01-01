@@ -21,10 +21,13 @@ function why(e) {
   return tr('마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.');
 }
 
+// 녹음을 시작한 글이 지금 열려 있나. 그 줄을 지웠으면 메모에 넣는다
+const here = (c, m) => !!c && c.id === m.note && (c.page || '') === (m.page && c.has(m.page) ? m.page : '');
+
 export class Recorder {
-  // box(): 기기에 두는 곳, cur(): 지금 연 메모, upload(메모, 파일), go(메모): 그 메모 열기
+  // box(): 기기에 두는 곳, cur(): 지금 연 메모, upload(메모, 파일), go(메모, 줄): 그 메모(나 데이터베이스 줄의 페이지) 열기
   constructor({ box, cur, upload, go }) {
-    Object.assign(this, { box, cur, upload, go }); this.on = null; this.kept = new Map(); this.opening = false; this.job = null;
+    Object.assign(this, { box, cur, upload, go: (m) => go(m.note, m.page) }); this.on = null; this.kept = new Map(); this.opening = false; this.job = null;
     this.dot = h('i', { class: 'rec-dot' }); this.time = h('span', { class: 'rec-time' }); this.word = h('span', { class: 'rec-word', role: 'status' });
     this.hold = h('button', { type: 'button', class: 'ghost', onclick: () => this.pause() }); this.done = h('button', { type: 'button', class: 'ghost', onclick: () => this.stop() }, icon('stop'), tr('끝내기'));
     this.bar = h('div', { class: 'rec-bar', role: 'region', 'aria-label': tr('녹음'), hidden: true }, this.dot, this.word, this.time, this.hold, this.done);
@@ -41,7 +44,7 @@ export class Recorder {
       // 멀리서 말하는 소리까지 담도록, 통화용으로 소리를 깎는 기능은 끈다
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch (e) { console.warn(e); toast(why(e)); return; }
       if (this.cur() !== c || !c.editor.isEditable) { stream.getTracks().forEach((t) => t.stop()); return; }
-      const s = this.on = { stream, off: this.box(), note: c.id, mark: markSpot(c.editor), name: tr('녹음') + ' ' + stamp(new Date()), part: 0, past: 0, paused: false, now: null, ending: [] };
+      const s = this.on = { stream, off: this.box(), note: c.id, page: c.page || '', mark: markSpot(c.editor), name: tr('녹음') + ' ' + stamp(new Date()), part: 0, past: 0, paused: false, now: null, ending: [] };
       try { this.begin(s); } catch (e) { console.warn(e); this.close(s); toast(why(e)); return; }
       this.listen(s); this.awake(); this.draw(); s.timer = setInterval(() => this.tick(), 150);
     } finally { this.opening = false; }
@@ -50,7 +53,7 @@ export class Recorder {
   begin(s) {
     const k = kind(), r = new MediaRecorder(s.stream, k ? { mimeType: k[0], audioBitsPerSecond: k[2] } : {}), type = (r.mimeType || (k && k[0]) || 'audio/mp4').split(';')[0];
     const ext = (KINDS.find(([t]) => t.startsWith(type)) || KINDS[1])[1]; s.part++;
-    const m = { id: crypto.randomUUID(), note: s.note, name: s.name + (s.part > 1 ? ' (' + s.part + ')' : '') + '.' + ext, type, at: Date.now(), secs: 0, bytes: 0, mark: s.mark, done: false };
+    const m = { id: crypto.randomUUID(), note: s.note, page: s.page, name: s.name + (s.part > 1 ? ' (' + s.part + ')' : '') + '.' + ext, type, at: Date.now(), secs: 0, bytes: 0, mark: s.mark, done: false };
     const p = { m, r, blobs: [], n: 0, line: Promise.resolve(), ran: 0, from: performance.now() };
     p.secs = () => (p.ran + (p.from == null ? 0 : performance.now() - p.from)) / 1000;
     if (navigator.locks) p.held = navigator.locks.request(lockName(m.id), () => new Promise((ok) => { p.free = ok; if (p.over) ok(); })).catch(() => {});
@@ -85,7 +88,7 @@ export class Recorder {
     await s.stopping; this.close(s); if (quiet) return;
     if (!s.now.m.bytes && s.part === 1) { toast(tr('녹음된 소리가 없어요.')); return; }   // 켜자마자 끝냈다
     const m = (await this.waiting(s.off)).find((x) => x.id === s.now.m.id), c = this.cur();
-    if (m && s.off === this.box() && (!c || c.id !== m.note)) this.go(m.note); else await this.flush();
+    if (m && s.off === this.box() && !here(c, m)) this.go(m); else await this.flush();
   }
   close(s) {
     clearInterval(s.timer); s.stream.getTracks().forEach((t) => t.stop()); if (s.ctx) s.ctx.close().catch(() => {}); if (this.on === s) this.on = null;
@@ -119,8 +122,8 @@ export class Recorder {
   async recover() {
     const off = this.box(); if (!off) return;
     for (const m of await this.waiting(off)) if (!m.done && !this.kept.has(m.id)) await alone(m.id, () => (m.bytes ? off.recPut({ ...m, done: true }) : off.recDrop(m.id)));
-    await this.flush(); const c = this.cur(), left = (await this.waiting(off)).find((m) => m.done && !(c && c.id === m.note));
-    if (left && off === this.box()) toast(tr('메모에 넣지 못한 녹음이 있어요.'), { label: tr('열기'), run: () => this.go(left.note) });
+    await this.flush(); const c = this.cur(), left = (await this.waiting(off)).find((m) => m.done && !here(c, m));
+    if (left && off === this.box()) toast(tr('메모에 넣지 못한 녹음이 있어요.'), { label: tr('열기'), run: () => this.go(left) });
   }
   flush() {
     if (this.job) { this.again = true; return this.job; }
@@ -130,7 +133,7 @@ export class Recorder {
   async work() {
     clearTimeout(this.t); const c = this.cur(), off = this.box(); if (!c || !off || !c.canEdit) return;
     for (const m of await this.waiting(off)) {
-      if (m.note !== c.id || !m.done) continue;
+      if (!here(c, m) || !m.done) continue;
       if (c.info.local || !navigator.onLine) { if (!this.told) toast(tr('인터넷에 연결되면 녹음을 메모에 넣을게요.')); this.told = true; return this.later(); }
       if ((await alone(m.id, () => this.put(c, off, m))) === 'stop') return;
     }
@@ -147,7 +150,7 @@ export class Recorder {
       try { path = await this.upload(c.id, new File([blob], m.name, { type: m.type })); } catch (e) { if (this.cur() !== c) return 'stop'; if (e.code === 'full') { this.stuck(off, m, blob, e); return 'stop'; } toast(e.message); return this.later(); }
       m.path = path; if (p) p.m.path = path; await off.recPut({ ...m });   // 넣기 전에 꺼져도 두 번 올리지 않는다
     }
-    if (this.cur() !== c || !c.editor.isEditable) return 'stop';
+    if (this.cur() !== c || !here(c, m) || !c.editor.isEditable) return 'stop';
     let there = false; c.editor.state.doc.descendants((n) => { if (n.attrs.path === path) there = true; });
     if (!there) {
       const { doc, schema, tr: t } = c.editor.state; let at = findSpot(c.editor, m.mark); if (at == null) at = doc.content.size;
