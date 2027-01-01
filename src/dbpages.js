@@ -43,6 +43,10 @@ export function nameOf({ db, row }) {
   let f = null; for (const n of db.content || []) if (n.type === 'dbField' && (!f || Number(n.attrs.at) < Number(f.attrs.at))) f = n;
   const c = f && (row.content || []).find((x) => x.type === 'dbCell' && x.attrs.f === f.attrs.id); return String((c && c.attrs.v) || '').replace(/\s+/g, ' ').trim();
 }
+// 그 줄의 지금 이름
+export function rowName(ydoc, row) {
+  const home = homeOf(ydoc, row), hit = home && rowsIn(yXmlFragmentToProsemirrorJSON(ydoc.getXmlFragment(home))).find((r) => r.row.attrs.id === row); return hit ? nameOf(hit) : '';
+}
 // 문서의 노드나 JSON 을 훑을 때 본문까지 들어간다
 export const kidsOf = (n) => (n.page ? [...(n.content || []), n.page] : n.content || []);
 

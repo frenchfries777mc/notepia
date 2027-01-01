@@ -18,6 +18,7 @@ const all = (n, type) => [...(n.type === type ? [n] : []), ...(n.content || []).
 const count = async () => (await f.pool.query('select count(*)::int c from notepia_notes where owner_id = $1', [U.id])).rows[0].c;
 const id = (c) => c.repeat(32), A = id('a'), B = id('b'), D = id('d'), R1 = id('1'), R2 = id('2');
 const enc = encodeURIComponent;
+const openRow = async (name) => { const r = p.locator('.tiptap .db tbody tr').filter({ has: p.locator('td[data-f] > div', { hasText: new RegExp('^' + name + '$') }) }).first(); await r.locator('td[data-f]').first().hover(); await r.locator('.db-open').click(); await p.waitForFunction((n) => document.querySelector('.db-page') && document.querySelector('.title')?.value === n, name); }, backTo = async (name) => { await p.locator('.crumb').click(); await p.waitForFunction((n) => !document.querySelector('.db-page') && document.querySelector('.title')?.value === n, name); };
 
 const MD = [
   [`수업 ${A}.md`, `# 수업 노트\n\n**"광합성"**은 중요하고 $E=h\\nu$ 이다. 값은 $5 와 $10 이다.\n둘째 줄\n\n<aside>\n<img src="https://www.notion.so/icons/light-bulb_yellow.svg" width="40px" />\n\n꼭 외우기\n\n</aside>\n\n![사진](${enc('수업')}/${enc('그림 1')}.png)\n\n[자료.pdf](${enc('수업')}/${enc('자료')}.pdf)\n\n[엽록체 자세히](${enc('수업')}/${enc('엽록체')}%20${B}.md)\n\n[할 일 표](${enc('수업')}/${enc('할 일')}%20${D}.csv)\n\n[없는 글](nowhere.md) [웹](https://example.com/) [노션 주소](https://www.notion.so/x-${B}?pvs=4)\n\n- [ ] 숙제\n- [x] 예습\n- 보통 줄\n    - 안쪽\n\n$$\na^2+b^2\n$$\n`],
@@ -51,28 +52,45 @@ const HTML = [
 try {
   await step('노션 마크다운: 묶음 속 묶음, 링크, 사진, 데이터베이스', async () => {
     await pick(file(`0f8fad5b-d9cb-469f-a165-70867728950e_Export-1.zip`, zip([['ExportBlock-1-Part-1.zip', zip(MD.slice(0, 4))], ['ExportBlock-1-Part-2.zip', zip(MD.slice(4))], ['__MACOSX/x.md', 'x']])));
-    await box.locator('.import-list').waitFor(); assert.deepEqual((await box.locator('.import-list .name').allInnerTexts()).sort(), ['나', '수업 노트', '엽록체'].sort());
+    await box.locator('.import-list').waitFor(); assert.deepEqual((await box.locator('.import-list .name').allInnerTexts()).sort(), ['수업 노트', '엽록체'].sort());
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-list.png' });
-    await box.getByText('메모 3개 가져오기').click(); await p.getByText('메모 3개를 가져왔어요.').waitFor(); assert.equal(await box.count(), 0); assert.equal(await count(), 3);
-    assert.equal(await side.locator('.folder .fold .name').innerText(), 'Notion'); assert.equal(await side.locator('.folder .count').innerText(), '3');
+    await box.getByText('메모 2개 가져오기').click(); await p.getByText('메모 2개를 가져왔어요.').waitFor(); assert.equal(await box.count(), 0); assert.equal(await count(), 2);
+    assert.equal(await side.locator('.folder .fold .name').innerText(), 'Notion'); assert.equal(await side.locator('.folder .count').innerText(), '2');
     const j = await json('수업 노트'), t = text(j);
     assert.deepEqual(all(j, 'text').filter((x) => (x.marks || []).some((m) => m.type === 'bold')).map((x) => x.text), ['"광합성"']); assert.deepEqual(all(j, 'inlineMath').map((m) => m.attrs.latex), ['E=h\\nu']); assert.ok(t.includes('$5 와 $10')); assert.equal(all(j, 'blockMath')[0].attrs.latex, 'a^2+b^2');
     assert.equal(all(j, 'hardBreak').length, 1); assert.equal(text(all(j, 'blockquote')[0]), '꼭 외우기'); assert.equal(all(j, 'photo').length, 1); assert.equal(all(j, 'attachment')[0].attrs.name, '자료.pdf'); assert.equal(all(j, 'attachment')[0].attrs.bytes, 3);
-    assert.equal(all(j, 'taskItem').map((x) => x.attrs.checked).join(), 'false,true'); assert.equal(all(j, 'bulletList').length, 3); assert.ok(t.includes('없는 글')); assert.equal(all(j, 'text').filter((x) => (x.marks || []).some((m) => m.type === 'link')).map((x) => x.text).join(), '웹');
-    const links = await p.locator('.tiptap .note-link').allInnerTexts(); assert.deepEqual(links, ['엽록체', '나', '엽록체']);
+    assert.equal(all(j, 'taskItem').map((x) => x.attrs.checked).join(), 'false,true'); assert.equal(all(j, 'bulletList').length, 2); assert.ok(t.includes('없는 글')); assert.equal(all(j, 'text').filter((x) => (x.marks || []).some((m) => m.type === 'link')).map((x) => x.text).join(), '웹');
+    const links = await p.locator('.tiptap .note-link').allInnerTexts(); assert.deepEqual(links, ['엽록체', '엽록체']);
     const db = all(j, 'database')[0], fields = all(db, 'dbField').map((x) => x.attrs), rows = all(db, 'dbRow').map((r) => fields.map((x) => (r.content.find((c) => c.attrs.f === x.id) || { attrs: { v: '' } }).attrs.v));
     assert.equal(db.attrs.title, '할 일'); assert.deepEqual(fields.map((x) => x.name + ':' + x.type), ['이름:text', '상태:select', '마감:date', '태그:multi', '완료:check', '회의:date', '회의 시각:text']);
     assert.deepEqual(rows, [['가', '끝', '2026-12-28', '수학\n과학', '1', '2026-12-28', '15:05 ~ 16:00'], ['나', '할 일', '2026-12-30/2027-01-02', '수학', '', '', ''], ['다', '할 일', '', '과학', '', '', '']]);
-    await p.waitForFunction(() => document.querySelector('.tiptap .photo img')?.naturalWidth === 1); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-note.png' });
+    await p.waitForFunction(() => document.querySelector('.tiptap .photo img')?.naturalWidth === 1);
+    await openRow('나'); assert.equal(text(await doc()), '줄 안에 쓴 글'); await backTo('수업 노트'); await openRow('가'); assert.equal(text(await doc()), ''); await backTo('수업 노트'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '-note.png' });
     await p.locator('.tiptap .note-link').first().click(); await p.waitForFunction(() => document.querySelector('.title')?.value === '엽록체'); const k = await doc(); assert.equal(all(k, 'photo').length, 0); assert.equal(all(k, 'noteLink').length, 1); assert.equal(await p.evaluate(() => window.bad), undefined);
   });
   await step('노션 HTML: 목록 합치기, 토글, 콜아웃, 수식, 표', async () => {
-    await pick(file('Export-x.zip', zip(HTML))); await box.locator('.import-list').waitFor(); assert.deepEqual((await box.locator('.import-list .name').allInnerTexts()).sort(), ['둘째 날', '여행 계획'].sort());
-    await box.locator('.primary').click(); await p.getByText('메모 2개를 가져왔어요.').waitFor(); const j = await json('여행 계획'), t = text(j);
+    await pick(file('Export-x.zip', zip(HTML))); await box.waitFor({ state: 'detached', timeout: 15000 }); assert.equal(await count(), 3); await ed.waitFor(); const j = await json('여행 계획'), t = text(j);
     assert.equal(all(j, 'hardBreak').length, 1); assert.ok(t.includes('December 1, 2026') && !t.includes('@') && !t.includes('📘') && !t.includes('긴 설명')); assert.equal(all(j, 'orderedList').length, 1); assert.equal(all(j, 'orderedList')[0].content.length, 2); assert.equal(all(j, 'taskList').length, 1); assert.equal(all(j, 'taskItem').map((x) => x.attrs.checked + text(x)).join(), 'true표 사기,false짐 싸기');
     assert.ok(t.includes('접힌 것') && t.includes('속 글')); assert.equal(text(all(j, 'heading')[0]), '접는 제목'); assert.equal(text(all(j, 'blockquote')[0]), '💡 알림 글'); assert.equal(all(j, 'blockMath')[0].attrs.latex, 'x^2'); assert.equal(all(j, 'inlineMath')[0].attrs.latex, 'y_1'); assert.equal(all(j, 'photo').length, 1); assert.ok(t.includes('지도 설명') && t.includes('책갈피 제목'));
-    const db = all(j, 'database')[0]; assert.equal(db.attrs.title, '일정'); assert.deepEqual(all(db, 'dbField').map((x) => x.attrs.name + ':' + x.attrs.type), ['이름:text', '태그:multi', '날짜:date', '확정:check']); assert.deepEqual(all(db, 'dbCell').map((x) => x.attrs.v), ['첫날', '바다\n산', '2026-12-05', '1', '둘째 날', '바다']); assert.equal(all(j, 'noteLink').length, 1);
-    assert.ok(text(await json('둘째 날')).startsWith('태그: 바다'));
+    const db = all(j, 'database')[0]; assert.equal(db.attrs.title, '일정'); assert.deepEqual(all(db, 'dbField').map((x) => x.attrs.name + ':' + x.attrs.type), ['이름:text', '태그:multi', '날짜:date', '확정:check']); assert.deepEqual(all(db, 'dbCell').map((x) => x.attrs.v), ['첫날', '바다\n산', '2026-12-05', '1', '둘째 날', '바다']); assert.equal(all(j, 'noteLink').length, 0);
+    await openRow('둘째 날'); assert.equal(text(await doc()), '줄 안의 글'); await backTo('여행 계획');
+  });
+  await step('노션 데이터베이스의 줄이 페이지로: 사진, 서로 잇기, 이름 겹침, 줄 속의 표, 표에 없는 줄', async () => {
+    const n = (c) => id(c), C = (s) => enc(s), made = await count(), D = `레시피 ${n('d')}`, recipe = (c, name, props, body) => [`레시피/${name} ${n(c)}.md`, `# ${name}\n\n${props}\n\n${body}`];
+    const list = [[`${D}.csv`, '\ufeff이름,종류,사진\n새우전,전,\n'], [`${D}_all.csv`, `\ufeff이름,종류,사진\n새우전,전,레시피/${C('새우전')}/food.png\n"*김치*찜",찜,\n새우전,튀김,\n,국,\n감자전,전,\n`],
+      recipe('1', '새우전', '종류: 전\n사진: food.png', `# 만들기\n\n부친다 [찜도 보기](${C('김치찜')}%20${n('2')}.md)\n\n![a](${C('새우전')}/step.png)\n\n[재료](${C('새우전')}/${C('재료')}%20${n('e')}.csv)\n\n[묶음](../${C('레시피')}%20${n('d')}.csv)\n`), ['레시피/새우전/food.png', PNG], ['레시피/새우전/step.png', PNG],
+      [`레시피/새우전/재료 ${n('e')}.csv`, '이름,양\n부추,한 줌\n'], [`레시피/새우전/재료/부추 ${n('6')}.md`, '# 부추\n\n양: 한 줌\n\n씻는다\n'],
+      recipe('2', '김치찜', '종류: 찜', '푹 끓인다'), recipe('3', '새우전', '종류: 튀김', '튀긴다'), recipe('4', 'Untitled', '종류: 국', '이름 없는 국'), recipe('5', '감자전', '종류: 전', ''), recipe('7', '지운 것', '종류: 전', '표에 없음')];
+    await pick(file('Export-r.zip', zip(list))); await box.locator('.import-list').waitFor(); assert.deepEqual((await box.locator('.import-list .name').allInnerTexts()).sort(), ['레시피', '지운 것']); await box.locator('.primary').click(); await p.getByText('메모 2개를 가져왔어요.').waitFor(); assert.equal(await count(), made + 2);
+    await json('레시피'); assert.deepEqual(await p.locator('.tiptap .note-link').allInnerTexts(), ['지운 것']); const rows = p.locator('.tiptap .db tbody tr'), open = async (i) => { await rows.nth(i).locator('td[data-f]').first().hover(); await rows.nth(i).locator('.db-open').click(); await p.locator('.db-page').waitFor(); return doc(); };
+    let j = await open(0); assert.equal(all(j, 'photo').length, 2); assert.equal(text(all(j, 'heading')[0]), '만들기'); assert.ok(!text(j).includes('종류')); await p.waitForFunction(() => [...document.querySelectorAll('.tiptap .photo img')].filter((i) => i.naturalWidth === 1).length === 2); assert.deepEqual(await p.locator('.tiptap .note-link').allInnerTexts(), ['*김치*찜', '레시피']);
+    await openRow('부추'); assert.equal(text(await doc()), '씻는다'); await p.locator('.crumb').click(); await p.waitForFunction(() => document.querySelector('.title')?.value === '새우전'); await p.locator('.tiptap .note-link').first().click(); await p.waitForFunction(() => document.querySelector('.title')?.value === '*김치*찜'); assert.equal(text(await doc()), '푹 끓인다'); await backTo('레시피');
+    for (const [i, t] of [[2, '튀긴다'], [3, '이름 없는 국'], [4, '']]) { assert.equal(text(await open(i)), t); await backTo('레시피'); }
+    // HTML: 줄 안의 글이 같은 표를 다시 보여 줘도 서로 물고 사라지지 않는다. 표에 안 보이는 속성은 글에 남는다
+    const tb = (rows, dir) => `<h4 class="collection-title">책</h4><table class="collection-content"><thead><tr><th>이름</th></tr></thead><tbody>${rows.map(([c, t]) => `<tr><td class="cell-title"><a href="${dir}${C(t)}%20${n(c)}.html">${t}</a></td></tr>`).join('')}</tbody></table>`, pr = '<table class="properties"><tbody><tr><th>쓴 이</th><td>아무개</td></tr></tbody></table>';
+    await pick(file('Export-h.zip', zip([[`책/하나 ${n('1')}.html`, page(n('1'), '하나', '<p>첫째 글</p>' + tb([['2', '둘']], ''), pr)], [`책/둘 ${n('2')}.html`, page(n('2'), '둘', '<p>둘째 글</p>' + tb([['1', '하나']], ''), pr)], [`서재 ${n('a')}.html`, page(n('a'), '서재', tb([['1', '하나'], ['2', '둘']], C('책') + '/'))], [`책.html`, page(n('b'), '빈 글', '')]])));
+    await box.locator('.import-list').waitFor(); const names = (await box.locator('.import-list .name').allInnerTexts()).sort(); await box.locator('.primary').click(); await box.waitFor({ state: 'detached' }); assert.deepEqual(names, ['빈 글', '서재']);
+    await json('서재'); await openRow('둘'); assert.ok(text(await doc()).includes('둘째 글') && text(await doc()).includes('쓴 이: 아무개')); await backTo('서재');
   });
   await step('워드: 제목, 목록 깊이, 수식, 각주, 합친 칸, 고친 자국, 사진', async () => {
     await pick(fixture('pandoc.docx')); await ed.waitFor(); await p.getByText('각주 내용').waitFor(); assert.equal(await title.inputValue(), '실험 보고서'); let j = await doc();

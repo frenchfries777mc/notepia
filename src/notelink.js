@@ -9,6 +9,8 @@ import { rpc } from './api.js';
 import { popup } from './popup.js';
 import { jamo, rank } from './hangul.js';
 import { webBase } from './shell.js';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { rowName } from './dbpages.js';
 
 const KEEP_MS = 60000;
 const listed = new Map(), others = new Map(), asking = new Set(), views = new Set();   // 목록에 있는 메모 / 목록에 없어 따로 물어본 메모(note 가 null 이면 볼 수 없음)
@@ -29,18 +31,20 @@ async function look(id) {
   asking.delete(id); others.set(id, { note, at: Date.now() }); views.forEach((draw) => draw());
 }
 
-const hrefOf = (id) => webBase + '#/n/' + id;
-function idOf(href) {
-  const s = String(href || ''), m = /^#\/n\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(s.startsWith(webBase) ? s.slice(webBase.length) : s);
-  return m ? m[1] : null;
+// row: 그 메모 속 데이터베이스의 줄(페이지). 줄의 이름은 서버가 모르므로 글에 함께 둔다(name). 같은 메모의 줄이면 지금 이름을 보인다
+const hrefOf = ({ note, row }) => webBase + '#/n/' + note + (row ? '/' + row : '');
+function aim(href) {
+  const s = String(href || ''), m = /^#\/n\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/([\w-]{1,64}))?$/.exec(s.startsWith(webBase) ? s.slice(webBase.length) : s);
+  return m ? { note: m[1], row: m[2] || null } : null;
 }
+const labelOf = (a) => (a.row ? a.name || tr('제목 없음') : nameOf(a.note));
 // AI 가 돌려준 글 속의 메모 주소를 메모 링크로 바꾼다. 제목이 글로 박히지 않게
 export function linkNotes(list) {
   const out = []; let before = null;
   for (const n of list) {
-    const link = n.type === 'text' && (n.marks || []).find((m) => m.type === 'link'), id = link ? idOf(link.attrs && link.attrs.href) : null;
+    const link = n.type === 'text' && (n.marks || []).find((m) => m.type === 'link'), to = link ? aim(link.attrs && link.attrs.href) : null, id = to && to.note + (to.row || '');
     if (!id) out.push(n.content ? { ...n, content: linkNotes(n.content) } : n);
-    else if (id !== before) out.push({ type: 'noteLink', attrs: { note: id } });   // 한 링크가 굵은 글씨 때문에 나뉘어 와도 하나로
+    else if (id !== before) out.push({ type: 'noteLink', attrs: { ...to, ...(to.row && { name: n.text }) } });   // 한 링크가 굵은 글씨 때문에 나뉘어 와도 하나로
     before = id;
   }
   return out;
@@ -50,19 +54,19 @@ const key = new PluginKey('noteLink');
 export const NoteLink = Node.create({
   name: 'noteLink', group: 'inline', inline: true, atom: true,
   addOptions: () => ({ here: null }),
-  addAttributes: () => ({ note: { default: null, rendered: false } }),
-  parseHTML: () => [{ tag: 'a[href]', priority: 100, getAttrs: (el) => { const note = idOf(el.getAttribute('href')); return note ? { note } : false; } }],
-  renderHTML: ({ node }) => ['a', { href: hrefOf(node.attrs.note) }, nameOf(node.attrs.note)],
-  renderText: ({ node }) => nameOf(node.attrs.note),
-  renderMarkdown: (n) => '[' + nameOf(n.attrs.note).replace(/[\\[\]]/g, '\\$&') + '](' + hrefOf(n.attrs.note) + ')',
-  addNodeView: () => ({ node }) => {
-    const id = node.attrs.note, name = h('span', {});
-    const open = (e) => { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); location.hash = '#/n/' + id; };
-    const dom = h('a', { class: 'note-link', href: hrefOf(id), draggable: 'false', contenteditable: 'false', ...tap(open) }, icon('file'), name);
-    const draw = () => { const s = stateOf(id); name.textContent = nameOf(id); dom.classList.toggle('gone', !!s && !s.note); look(id); };
+  addAttributes: () => ({ note: { default: null, rendered: false }, row: { default: null, rendered: false }, name: { default: '', rendered: false } }),
+  parseHTML: () => [{ tag: 'a[href]', priority: 100, getAttrs: (el) => { const to = aim(el.getAttribute('href')); return to ? { ...to, ...(to.row && { name: el.textContent.trim().slice(0, 200) }) } : false; } }],
+  renderHTML: ({ node }) => ['a', { href: hrefOf(node.attrs) }, labelOf(node.attrs)],
+  renderText: ({ node }) => labelOf(node.attrs),
+  renderMarkdown: (n) => '[' + labelOf(n.attrs).replace(/[\\[\]]/g, '\\$&') + '](' + hrefOf(n.attrs) + ')',
+  addNodeView() { const { here } = this.options; return ({ node, editor }) => {
+    const { note: id, row } = node.attrs, name = h('span', {});
+    const open = (e) => { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); location.hash = '#/n/' + id + (row ? '/' + row : ''); };
+    const dom = h('a', { class: 'note-link', href: hrefOf(node.attrs), draggable: 'false', contenteditable: 'false', ...tap(open) }, icon('file'), name);
+    const draw = () => { const s = stateOf(id); const y = row && id === here && ySyncPluginKey.getState(editor.state); name.textContent = (y && y.doc && rowName(y.doc, row)) || labelOf(node.attrs); dom.classList.toggle('gone', !!s && !s.note); look(id); };
     views.add(draw); draw();
     return { dom, ignoreMutation: () => true, stopEvent: (e) => /^(mouse|touch|pointer|click|auxclick|drag)/.test(e.type), destroy: () => views.delete(draw) };
-  },
+  }; },
   onBlur() { const s = key.getState(this.editor.state); if (s && s.active) exitSuggestion(this.editor.view, key); },
   addProseMirrorPlugins() {
     if (!this.editor.isEditable) return [];

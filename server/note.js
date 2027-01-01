@@ -18,8 +18,8 @@ import { yXmlFragmentToProsemirrorJSON, prosemirrorJSONToYXmlFragment } from '@t
 const APP = 'https://notepia.frenchfries777.com/', BLOCK = 'notepia:block/', LABEL = { photo: 'Photo', attachment: 'File', database: 'Database', drawing: 'Drawing' };
 const NoteLink = Node.create({
   name: 'noteLink', group: 'inline', inline: true, atom: true,
-  addAttributes: () => ({ note: { default: null } }), renderHTML: () => ['a'],
-  renderMarkdown: (n) => '[Note](' + APP + '#/n/' + n.attrs.note + ')'
+  addAttributes: () => ({ note: { default: null }, row: { default: null }, name: { default: '' } }), renderHTML: () => ['a'],
+  renderMarkdown: (n) => '[' + (n.attrs.row ? String(n.attrs.name || 'Page').replace(/[\\[\]]/g, '\\$&') : 'Note') + '](' + APP + '#/n/' + n.attrs.note + (n.attrs.row ? '/' + n.attrs.row : '') + ')'
 });
 const extensions = [StarterKit.configure({ undoRedo: false }), TableKit, TaskList, TaskItem.configure({ nested: true }), InlineMath, BlockMath, NoteLink];
 let kit = null;
@@ -69,13 +69,13 @@ export function plain(doc) {
 }
 
 // ---------- 쓰기 ----------
-const noteOf = (href) => { const s = String(href || ''), m = /^#\/n\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(s.startsWith(APP) ? s.slice(APP.length) : s); return m && m[1]; };
+const noteOf = (href) => { const s = String(href || ''), m = /^#\/n\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/([\w-]{1,64}))?$/.exec(s.startsWith(APP) ? s.slice(APP.length) : s); return m && { note: m[1], row: m[2] || null }; };
 const linkOf = (n) => { const m = n.type === 'text' && (n.marks || []).find((x) => x.type === 'link'); return m && m.attrs ? m.attrs.href : null; };
 function links(list) {   // 메모 주소는 메모 링크로
   const out = []; let before = null;
   for (const n of list) {
-    const id = noteOf(linkOf(n));
-    if (!id) out.push(n.content ? { ...n, content: links(n.content) } : n); else if (id !== before) out.push({ type: 'noteLink', attrs: { note: id } });
+    const to = noteOf(linkOf(n)), id = to && to.note + (to.row || '');
+    if (!id) out.push(n.content ? { ...n, content: links(n.content) } : n); else if (id !== before) out.push({ type: 'noteLink', attrs: { ...to, ...(to.row && { name: n.text }) } });
     before = id;
   }
   return out;

@@ -76,7 +76,7 @@ export function importBox(o, dropped) {
           put.set('import:' + i, node);
         }
         if (me.stop) return;
-        const fill = (n) => ((n.type === 'photo' || n.type === 'attachment') && put.has(n.attrs.path) ? put.get(n.attrs.path) : n.content ? { ...n, content: n.content.map(fill) } : n);
+        const fill = (n) => ((n.type === 'photo' || n.type === 'attachment') && put.has(n.attrs.path) ? put.get(n.attrs.path) : n.content || n.page ? { ...n, ...(n.content && { content: n.content.map(fill) }), ...(n.page && { page: fill(n.page) }) } : n);
         for (const data of encodeParts(editor, r.nodes.map(fill))) await send('push', { p_note: id, p_data: data });
         await send('rename', { p_note: id, p_title: [...r.title].slice(0, 200).join('') });
       } catch (e) { if (!isTold(e)) console.error(e); ids.delete(p); failed.push([p.title, isTold(e) ? e.message : tr('읽지 못했어요.')]); await drop(id); }
