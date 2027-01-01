@@ -39,7 +39,7 @@
 "p.use": "Tylko do przechowywania notatek, synchronizacji między urządzeniami, wspólnej edycji i wykonywania funkcji AI, o które prosisz. Nie sprzedajemy danych i nie używamy ich do reklam.",
 "p.h3": "Kto otrzymuje dane",
 "p.s1": "<b>Supabase:</b> przechowuje dane logowania, notatki i pliki.",
-"p.s2": "<b>Cloudflare:</b> obsługuje adres i serwery Notepia.",
+"p.s2": "<b>Cloudflare:</b> obsługuje adres i serwery Notepia. Podczas prezentacji zamienia dźwięk z mikrofonu na tekst; ani dźwięk, ani tekst nie są zapisywane. W niektórych przeglądarkach robi to sama przeglądarka (Google w Chrome, Apple w Safari).",
 "p.s3": "<b>GitHub Pages:</b> dostarcza pliki internetowe aplikacji.",
 "p.s4": "<b>Anthropic:</b> gdy pytasz Taloric lub prosisz o odczytanie zdjęcia, wysyłane są pytanie oraz potrzebna do odpowiedzi treść notatek i plików. Jeśli nie używasz Taloric, nic nie jest wysyłane. Użycie liczymy według wartości konta, która nie zdradza, kim jesteś, a treść nie zostaje w dzienniku użycia.",
 "p.s5": "<b>Osoby, którym udostępniasz:</b> udostępnioną notatkę widzą zaproszone osoby, a publiczną każdy, kto zna adres. Komentarze widzą tylko zaproszone osoby i te, które mogą edytować.",

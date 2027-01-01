@@ -39,7 +39,7 @@
 "p.use": "Solo para guardar tus notas, sincronizarlas entre dispositivos, editarlas en grupo y ejecutar las funciones de IA que pides. No vendemos la información ni la usamos para publicidad.",
 "p.h3": "Quién la recibe",
 "p.s1": "<b>Supabase:</b> guarda los inicios de sesión, las notas y los archivos.",
-"p.s2": "<b>Cloudflare:</b> gestiona la dirección y los servidores de Notepia.",
+"p.s2": "<b>Cloudflare:</b> gestiona la dirección y los servidores de Notepia. Mientras presentas, convierte en texto el sonido del micrófono; no se guardan ni el sonido ni el texto. En algunos navegadores lo hace el propio navegador (Google en Chrome, Apple en Safari).",
 "p.s3": "<b>GitHub Pages:</b> entrega los archivos web de la app.",
 "p.s4": "<b>Anthropic:</b> cuando preguntas algo a Taloric o le pides que lea una foto, se envían tu pregunta y el contenido de notas y archivos necesario para responder. Si no usas Taloric, no se envía nada. El uso se cuenta con un valor de cuenta que no revela quién eres, y el contenido no se guarda en el registro de uso.",
 "p.s5": "<b>Personas con las que compartes:</b> las personas invitadas ven la nota compartida, y cualquiera que tenga la dirección ve una nota pública. Los comentarios solo los ven las personas invitadas y quienes pueden editar.",

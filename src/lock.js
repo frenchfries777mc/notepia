@@ -122,7 +122,7 @@ export class Lease {
       if (Date.now() - this.at < KEEP) return;
       this.at = Date.now(); try { if (!(await rpc('lock_keep', { p_note: id }))) end(); } catch (e) { if (e.code !== 'net') end(); }   // 끊긴 동안에는 쓰던 것을 막지 않는다
     };
-    const touch = () => { seen = Date.now(); };
+    const touch = this.touch = () => { seen = Date.now(); };   // 발표하는 동안에는 말소리도 쓰는 것으로 친다
     // 뒤로 간 휴대폰에서는 시계가 멈추므로 돌아왔을 때 다시 본다. 그동안 앱 목록 화면에도 글이 보이지 않게 가린다
     const vis = () => { if (document.visibilityState === 'hidden') { hid = Date.now(); root.classList.add('veil'); } else { if (hid && Date.now() - hid > AWAY) end(); else tick(); hid = 0; root.classList.remove('veil'); } };
     const kinds = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove'];

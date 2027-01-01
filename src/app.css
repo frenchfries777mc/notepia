@@ -1,5 +1,5 @@
-:root { --bg: #fff; --side: #e9e9e9; --line: #d6d6d6; --text: #1a1a1a; --dim: #595959; --hover: #dedede; --on: #e3e3e3; --mark: #ffe48a; --field: #dcdcdc; --sel: #c3d7ff; --ink: #1d5bd8; --ink-text: #fff; --second: #1d5bd8; --gold: #f2b827; --gold-line: #8f6700; --gold-text: #1c1400; --pop: #fff; --err: #b3261e; color-scheme: light; }
-:root[data-theme=dark] { --bg: #000; --side: #242424; --line: #3a3a3a; --text: #efefef; --dim: #a6a6a6; --hover: #303030; --on: #333; --mark: #5c4300; --field: #333; --sel: #7a1558; --ink: #cc1488; --ink-text: #fff; --second: #ff63c3; --gold: #f2b827; --gold-line: #f2b827; --gold-text: #1c1400; --pop: #1a1a1a; --err: #ff8a80; color-scheme: dark; }
+:root { --bg: #fff; --side: #e9e9e9; --line: #d6d6d6; --text: #1a1a1a; --dim: #595959; --hover: #dedede; --on: #e3e3e3; --mark: #ffe48a; --field: #dcdcdc; --sel: #c3d7ff; --ink: #1d5bd8; --ink-text: #fff; --second: #1d5bd8; --gold: #f2b827; --gold-line: #8f6700; --gold-text: #1c1400; --pop: #fff; --err: #b3261e; --read: #0b7d34; color-scheme: light; }
+:root[data-theme=dark] { --bg: #000; --side: #242424; --line: #3a3a3a; --text: #efefef; --dim: #a6a6a6; --hover: #303030; --on: #333; --mark: #5c4300; --field: #333; --sel: #7a1558; --ink: #cc1488; --ink-text: #fff; --second: #ff63c3; --gold: #f2b827; --gold-line: #f2b827; --gold-text: #1c1400; --pop: #1a1a1a; --err: #ff8a80; --read: #3ddc78; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 /* 쓸 때만 보이는 스크롤바. 보이게 하는 쪽은 scrollbar.js */
@@ -645,6 +645,10 @@ dialog.versions { width: min(960px, calc(100vw - 32px)); overflow: hidden; }
 :root { --rec: 0px; }
 :root.rec { --rec: 45px; }
 .rec #app { margin-top: calc(var(--rec) + env(safe-area-inset-top)); height: calc(100dvh - var(--rec) - env(safe-area-inset-top)); }
+.talk { display: contents; }
+.tiptap .talk-read, .tiptap .talk-read *, .top .title.talk-read { color: var(--read); transition: color .2s; }
+.talk-btn[aria-pressed=true] { color: var(--read); }
+.talk-dot { width: 10px; height: 10px; margin: 4px; border-radius: 50%; background: var(--read); transition: transform .12s; }
 .rec-dot { width: 8px; height: 8px; margin-inline-end: 4px; border-radius: 50%; background: var(--err); transition: transform .12s; }
 .held .rec-dot { background: var(--dim); }
 .rec-time { min-width: 44px; font-variant-numeric: tabular-nums; }

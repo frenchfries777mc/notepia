@@ -39,7 +39,7 @@
 "p.use": "Alleen om je notities te bewaren, tussen apparaten te synchroniseren, samen te bewerken en de AI-functies uit te voeren waar je om vraagt. We verkopen niets en gebruiken het niet voor advertenties.",
 "p.h3": "Wie gegevens ontvangt",
 "p.s1": "<b>Supabase:</b> bewaart logins, notities en bestanden.",
-"p.s2": "<b>Cloudflare:</b> beheert het adres en de servers van Notepia.",
+"p.s2": "<b>Cloudflare:</b> beheert het adres en de servers van Notepia. Tijdens het presenteren wordt het geluid van de microfoon omgezet in tekst; geluid en tekst worden niet bewaard. In sommige browsers doet de browser dit zelf (Google bij Chrome, Apple bij Safari).",
 "p.s3": "<b>GitHub Pages:</b> levert de webbestanden van de app.",
 "p.s4": "<b>Anthropic:</b> als je Taloric iets vraagt of een foto laat lezen, worden je vraag en de benodigde inhoud van notities en bestanden verstuurd. Gebruik je Taloric niet, dan wordt er niets verstuurd. Het gebruik wordt geteld met een accountwaarde waaruit niet blijkt wie je bent, en de inhoud blijft niet in het gebruikslogboek.",
 "p.s5": "<b>Mensen met wie je deelt:</b> genodigden zien een gedeelde notitie, en iedereen met het adres ziet een openbare notitie. Alleen genodigden en mensen die kunnen bewerken zien opmerkingen.",

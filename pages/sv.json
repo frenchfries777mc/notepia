@@ -39,7 +39,7 @@
 "p.use": "Bara för att spara dina anteckningar, synka dem mellan enheter, redigera tillsammans och köra de AI-funktioner du ber om. Vi säljer dem inte och använder dem inte för reklam.",
 "p.h3": "Vilka som får uppgifter",
 "p.s1": "<b>Supabase:</b> lagrar inloggningar, anteckningar och filer.",
-"p.s2": "<b>Cloudflare:</b> sköter Notepias adress och servrar.",
+"p.s2": "<b>Cloudflare:</b> sköter Notepias adress och servrar. När du presenterar görs ljudet från mikrofonen om till text; varken ljudet eller texten sparas. I vissa webbläsare gör webbläsaren det själv (Google i Chrome, Apple i Safari).",
 "p.s3": "<b>GitHub Pages:</b> levererar appens webbfiler.",
 "p.s4": "<b>Anthropic:</b> när du frågar Taloric eller låter den läsa ett foto skickas din fråga och det innehåll i anteckningar och filer som behövs för svaret. Använder du inte Taloric skickas inget. Användningen räknas med ett kontovärde som inte visar vem du är, och innehållet sparas inte i användningsloggen.",
 "p.s5": "<b>Personer du delar med:</b> inbjudna ser en delad anteckning, och alla som har adressen ser en offentlig anteckning. Bara inbjudna och de som kan redigera ser kommentarer.",
